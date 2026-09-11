@@ -59,26 +59,45 @@ export async function getSales(filter?: {
     const amountDue = Number(sale.amountDue)
 
     const serializedItems = sale.items.map((item) => ({
-      ...item,
+      id: item.id,
+      saleId: item.saleId,
+      storageLocationId: item.storageLocationId,
+      variety: item.variety,
+      quality: item.quality,
+      sizeGrade: item.sizeGrade,
       quantityKg: Number(item.quantityKg),
       equivalentBags: Number(item.equivalentBags),
       ratePerBag: Number(item.ratePerBag),
       amount: Number(item.amount),
+      storageLocation: {
+        id: item.storageLocation.id,
+        name: item.storageLocation.name,
+      },
     }))
 
     const serializedPayments = sale.payments.map((p) => ({
-      ...p,
+      id: p.id,
       amount: Number(p.amount),
+      paymentDate: p.paymentDate,
+      paymentMethod: p.paymentMethod,
     }))
 
     const totalWeightKg = serializedItems.reduce((acc, it) => acc + it.quantityKg, 0)
     const totalBags = serializedItems.reduce((acc, it) => acc + it.equivalentBags, 0)
 
     return {
-      ...sale,
+      id: sale.id,
+      saleNumber: sale.saleNumber,
+      saleDate: sale.saleDate,
+      customerId: sale.customerId,
       totalAmount,
       amountPaid,
       amountDue,
+      paymentStatus: sale.paymentStatus,
+      notes: sale.notes,
+      createdAt: sale.createdAt,
+      updatedAt: sale.updatedAt,
+      customer: sale.customer,
       totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
       totalBags: Math.round(totalBags * 100) / 100,
       items: serializedItems,
@@ -91,15 +110,34 @@ export async function getSaleById(id: string) {
   const sale = await db.sale.findUnique({
     where: { id },
     include: {
-      customer: true,
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          location: true,
+          contactType: true,
+        },
+      },
       items: {
         include: {
-          storageLocation: true,
-          stock: true,
+          storageLocation: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
         orderBy: { createdAt: 'asc' },
       },
       payments: {
+        select: {
+          id: true,
+          amount: true,
+          paymentDate: true,
+          paymentMethod: true,
+          notes: true,
+        },
         orderBy: [{ paymentDate: 'desc' }, { createdAt: 'desc' }],
       },
       tasks: {
@@ -111,30 +149,53 @@ export async function getSaleById(id: string) {
   if (!sale) return null
 
   const serializedItems = sale.items.map((item) => ({
-    ...item,
+    id: item.id,
+    saleId: item.saleId,
+    storageLocationId: item.storageLocationId,
+    variety: item.variety,
+    quality: item.quality,
+    sizeGrade: item.sizeGrade,
     quantityKg: Number(item.quantityKg),
     equivalentBags: Number(item.equivalentBags),
     ratePerBag: Number(item.ratePerBag),
     amount: Number(item.amount),
+    storageLocation: {
+      id: item.storageLocation.id,
+      name: item.storageLocation.name,
+    },
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
   }))
 
   const serializedPayments = sale.payments.map((p) => ({
-    ...p,
+    id: p.id,
     amount: Number(p.amount),
+    paymentDate: p.paymentDate,
+    paymentMethod: p.paymentMethod,
+    notes: p.notes,
   }))
 
   const totalWeightKg = serializedItems.reduce((acc, it) => acc + it.quantityKg, 0)
   const totalBags = serializedItems.reduce((acc, it) => acc + it.equivalentBags, 0)
 
   return {
-    ...sale,
+    id: sale.id,
+    saleNumber: sale.saleNumber,
+    saleDate: sale.saleDate,
+    customerId: sale.customerId,
     totalAmount: Number(sale.totalAmount),
     amountPaid: Number(sale.amountPaid),
     amountDue: Number(sale.amountDue),
-    totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
-    totalBags: Math.round(totalBags * 100) / 100,
+    paymentStatus: sale.paymentStatus,
+    notes: sale.notes,
+    createdAt: sale.createdAt,
+    updatedAt: sale.updatedAt,
+    customer: sale.customer,
     items: serializedItems,
     payments: serializedPayments,
+    tasks: sale.tasks,
+    totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
+    totalBags: Math.round(totalBags * 100) / 100,
   }
 }
 
