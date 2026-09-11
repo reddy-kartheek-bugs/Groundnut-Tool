@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getContactById } from '@/modules/contacts/queries'
+import { getPurchases } from '@/modules/procurement/queries'
+import { getSales } from '@/modules/sales/queries'
 import DeleteContactButton from './delete-contact-button'
 import {
   ArrowLeft,
@@ -36,6 +38,17 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
   if (!contact) {
     notFound()
   }
+
+  const [purchases, sales] = await Promise.all([
+    getPurchases({ supplierId: id }),
+    getSales({ customerId: id }),
+  ])
+
+  const totalPurchaseAmount = purchases.reduce((acc, p) => acc + Number(p.totalAmount), 0)
+  const totalPurchaseDue = purchases.reduce((acc, p) => acc + Number(p.amountDue), 0)
+
+  const totalSalesAmount = sales.reduce((acc, s) => acc + Number(s.totalAmount), 0)
+  const totalSalesDue = sales.reduce((acc, s) => acc + Number(s.amountDue), 0)
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -127,7 +140,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           </div>
         </div>
 
-        {/* Linked Financial & Transaction Summary (Placeholder for Phase 2 & 4) */}
+        {/* Linked Financial & Transaction Summary */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 shadow-xs space-y-4 flex flex-col justify-between">
           <div>
             <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider pb-3 border-b border-[#DDD8C9]">
@@ -135,35 +148,108 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
             </h2>
 
             <div className="mt-4 space-y-3">
+              {/* Purchases summary */}
               <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-[#3F6B3A]" />
-                  <span className="text-xs text-[#283128]">Purchases</span>
+                  <span className="text-xs font-semibold text-[#283128]">Purchases</span>
                 </div>
-                <span className="text-xs font-bold text-[#65705F]">Phase 2</span>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-[#283128]">
+                    {purchases.length} {purchases.length === 1 ? 'order' : 'orders'}
+                  </span>
+                  {purchases.length > 0 && (
+                    <p className="text-[10px] text-[#65705F]">
+                      ₹{totalPurchaseAmount.toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
               </div>
 
+              {/* Sales summary */}
               <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[#C8943D]" />
-                  <span className="text-xs text-[#283128]">Sales</span>
+                  <span className="text-xs font-semibold text-[#283128]">Sales</span>
                 </div>
-                <span className="text-xs font-bold text-[#65705F]">Phase 4</span>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-[#283128]">
+                    {sales.length} {sales.length === 1 ? 'sale' : 'sales'}
+                  </span>
+                  {sales.length > 0 && (
+                    <p className="text-[10px] text-[#65705F]">
+                      ₹{totalSalesAmount.toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
-                  <span className="text-xs text-[#283128]">Outstanding Balance</span>
+              {/* Balance Summary */}
+              {totalPurchaseDue > 0 && (
+                <div className="p-3 bg-[#FAF4E6] rounded-xl border border-[#E8D5AC] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-[#C8943D]" />
+                    <div>
+                      <p className="text-xs font-bold text-[#8C6418]">We Owe (Payable)</p>
+                      <p className="text-[10px] text-[#8C6418]/70">Pending to pay supplier</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-black text-[#8C6418]">
+                    ₹{totalPurchaseDue.toLocaleString('en-IN')}
+                  </span>
                 </div>
-                <span className="text-xs font-bold text-[#283128]">₹0</span>
-              </div>
+              )}
+
+              {totalSalesDue > 0 && (
+                <div className="p-3 bg-[#EBF2E8] rounded-xl border border-[#C6DCC3] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
+                    <div>
+                      <p className="text-xs font-bold text-[#3F6B3A]">They Owe (Receivable)</p>
+                      <p className="text-[10px] text-[#3F6B3A]/70">Outstanding customer balance</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-black text-[#3F6B3A]">
+                    ₹{totalSalesDue.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+
+              {totalPurchaseDue === 0 && totalSalesDue === 0 && (
+                <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-[#65705F]" />
+                    <span className="text-xs text-[#283128]">Outstanding Balance</span>
+                  </div>
+                  <span className="text-xs font-bold text-[#65705F]">All settled (₹0)</span>
+                </div>
+              )}
             </div>
           </div>
 
-          <p className="text-[11px] text-[#65705F] pt-3 border-t border-[#DDD8C9] text-center">
-            Transactions linked to this contact will automatically appear here once Phase 2 (Purchases) and Phase 4 (Sales) are active.
-          </p>
+          <div className="pt-3 border-t border-[#DDD8C9] flex flex-col gap-2">
+            {sales.length > 0 && (
+              <Link
+                href={`/sales?search=${encodeURIComponent(contact.name)}`}
+                className="text-xs font-bold text-[#3F6B3A] hover:underline text-center"
+              >
+                View all sales for {contact.name} →
+              </Link>
+            )}
+            {purchases.length > 0 && (
+              <Link
+                href={`/purchases?search=${encodeURIComponent(contact.name)}`}
+                className="text-xs font-bold text-[#65705F] hover:underline text-center"
+              >
+                View all purchases for {contact.name} →
+              </Link>
+            )}
+            {sales.length === 0 && purchases.length === 0 && (
+              <p className="text-[11px] text-[#65705F] text-center italic">
+                No purchases or sales recorded yet for this contact.
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getSupplierBalances } from '@/modules/procurement/queries'
+import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import {
   Wallet,
   Search,
@@ -9,6 +10,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ShoppingBag,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -24,7 +27,10 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
   const params = await searchParams
   const search = params.search || ''
 
-  const supplierBalances = await getSupplierBalances({ search })
+  const [supplierBalances, receivablesSummary] = await Promise.all([
+    getSupplierBalances({ search }),
+    getCustomerReceivablesSummary(),
+  ])
 
   // Summary Metrics
   const totalPayablesDue = supplierBalances.reduce(
@@ -50,11 +56,26 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Wallet className="w-7 h-7 text-[#C8943D]" />
-            <span>Supplier Payables & Balances</span>
+            <span>Money & Cashflow Balances</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Track money owed to farmers, brokers, and traders across all groundnut purchases
+            Track money owed to suppliers and money to receive from B2B customers
           </p>
+        </div>
+
+        {/* Dual Cashflow Toggle */}
+        <div className="flex items-center gap-1.5 p-1 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs font-bold">
+          <span className="px-3.5 py-1.5 rounded-lg bg-white text-[#B94A4A] shadow-xs flex items-center gap-1.5">
+            <ArrowUpRight className="w-3.5 h-3.5" />
+            To Pay: ₹{totalPayablesDue.toLocaleString('en-IN')}
+          </span>
+          <Link
+            href="/sales/receivables"
+            className="px-3.5 py-1.5 rounded-lg text-[#3F6B3A] hover:bg-[#EBF2E8] transition-colors flex items-center gap-1.5"
+          >
+            <ArrowDownLeft className="w-3.5 h-3.5" />
+            To Receive: ₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')}
+          </Link>
         </div>
       </div>
 

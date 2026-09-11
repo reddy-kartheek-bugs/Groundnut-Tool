@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import {
-  IndianRupee,
   Warehouse,
   ShoppingBag,
   UserPlus,
@@ -13,21 +12,24 @@ import {
   CheckCircle2,
   Wheat,
   Layers,
+  Tag,
 } from 'lucide-react'
 import { getContactCounts } from '@/modules/contacts/queries'
 import { getSupplierBalances } from '@/modules/procurement/queries'
 import { getStockSummary } from '@/modules/inventory/queries'
 import { getPendingTasks } from '@/modules/tasks/queries'
 import { completeTaskAction } from '@/modules/tasks/actions'
+import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
-  const [contactCounts, supplierBalances, stockSummary, pendingTasks] = await Promise.all([
+  const [contactCounts, supplierBalances, stockSummary, pendingTasks, receivablesSummary] = await Promise.all([
     getContactCounts(),
     getSupplierBalances(),
     getStockSummary(),
     getPendingTasks(4),
+    getCustomerReceivablesSummary(),
   ])
 
   // Total Payables from real supplier balances
@@ -49,25 +51,25 @@ export default async function DashboardPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link
+            href="/sales/new"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Sale</span>
+          </Link>
+          <Link
             href="/purchases/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Record Purchase</span>
           </Link>
-          <Link
-            href="/contacts/new"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Add Contact</span>
-          </Link>
         </div>
       </div>
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Receivables KPI (Phase 4) */}
+        {/* Receivables KPI (Live Data from Phase 4) */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider">To Receive</span>
@@ -76,12 +78,19 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            <p className="text-2xl font-extrabold text-[#283128]">₹0</p>
-            <p className="text-xs text-[#65705F] mt-1">Customer credit outstanding</p>
+            <p className="text-2xl font-extrabold text-[#283128]">
+              ₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-[#65705F] mt-1">
+              Owed by {receivablesSummary.activeDebtorsCount} customer{receivablesSummary.activeDebtorsCount === 1 ? '' : 's'}
+            </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-            <span className="text-[#65705F]">Phase 4 (Sales)</span>
-            <Link href="/sales" className="text-[#3F6B3A] hover:underline font-bold">View Sales →</Link>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6B3A]">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Live Balance
+            </span>
+            <Link href="/sales/receivables" className="text-[#3F6B3A] hover:underline font-bold">To Receive →</Link>
           </div>
         </div>
 
@@ -164,17 +173,17 @@ export default async function DashboardPage() {
       {/* Quick Action Bar */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs">
         <h2 className="text-xs font-bold text-[#65705F] uppercase tracking-wider mb-4">Quick Shortcuts</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <Link
-            href="/contacts/new"
+            href="/sales/new"
             className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#EBF2E8] hover:border-[#3F6B3A] text-[#283128] transition-all group"
           >
             <div className="w-8 h-8 rounded-lg bg-[#3F6B3A] text-white flex items-center justify-center group-hover:bg-[#2F562C] transition-colors">
-              <Plus className="w-4 h-4" />
+              <Tag className="w-4 h-4" />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold">New Contact</p>
-              <p className="text-[10px] text-[#65705F]">Add party/farmer</p>
+              <p className="text-xs font-bold">New Sale</p>
+              <p className="text-[10px] text-[#65705F]">Issue B2B patti</p>
             </div>
           </Link>
 
@@ -186,8 +195,8 @@ export default async function DashboardPage() {
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold">Record Purchase</p>
-              <p className="text-[10px] text-[#65705F]">Procurement patti</p>
+              <p className="text-xs font-bold">New Purchase</p>
+              <p className="text-[10px] text-[#65705F]">Farmer lot patti</p>
             </div>
           </Link>
 
@@ -199,21 +208,34 @@ export default async function DashboardPage() {
               <Layers className="w-4 h-4" />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold">Start Processing</p>
-              <p className="text-[10px] text-[#65705F]">Mill pod run</p>
+              <p className="text-xs font-bold">Mill Pods</p>
+              <p className="text-[10px] text-[#65705F]">Start run</p>
             </div>
           </Link>
 
           <Link
-            href="/money"
+            href="/contacts/new"
+            className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FAF4E6] hover:border-[#C8943D] text-[#283128] transition-all group"
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#FAF4E6] text-[#65705F] border border-[#DDD8C9] flex items-center justify-center">
+              <UserPlus className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-bold">New Contact</p>
+              <p className="text-[10px] text-[#65705F]">Party / Customer</p>
+            </div>
+          </Link>
+
+          <Link
+            href="/sales/receivables"
             className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FAF4E6] hover:border-[#C8943D] text-[#283128] transition-all group"
           >
             <div className="w-8 h-8 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] flex items-center justify-center">
-              <IndianRupee className="w-4 h-4" />
+              <ArrowDownLeft className="w-4 h-4" />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold">Payables / Dues</p>
-              <p className="text-[10px] text-[#65705F]">Supplier balances</p>
+              <p className="text-xs font-bold">To Receive</p>
+              <p className="text-[10px] text-[#65705F]">Customer dues</p>
             </div>
           </Link>
         </div>

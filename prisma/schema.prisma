@@ -94,6 +94,7 @@ model Contact {
 
   suppliedPurchases Purchase[] @relation("SupplierPurchases")
   brokeredPurchases Purchase[] @relation("BrokerPurchases")
+  sales             Sale[]     @relation("CustomerSales")
   tasks             Task[]
 
   @@map("contacts")
@@ -109,6 +110,7 @@ model StorageLocation {
   purchases         Purchase[]
   stocks            Stock[]
   processingOutputs ProcessingOutput[]
+  saleItems         SaleItem[]
 
   @@map("storage_locations")
 }
@@ -164,6 +166,7 @@ model Stock {
   updatedAt                DateTime          @updatedAt @map("updated_at")
 
   processings Processing[]
+  saleItems   SaleItem[]
 
   @@map("stock")
 }
@@ -234,10 +237,68 @@ model Task {
   relatedContact    Contact?   @relation(fields: [relatedContactId], references: [id])
   relatedPurchaseId String?    @map("related_purchase_id")
   relatedPurchase   Purchase?  @relation(fields: [relatedPurchaseId], references: [id])
+  relatedSaleId     String?    @map("related_sale_id")
+  relatedSale       Sale?      @relation(fields: [relatedSaleId], references: [id])
   notes             String?
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
   @@map("tasks")
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  saleNumber    String        @unique @map("sale_number")
+  customerId    String        @map("customer_id")
+  customer      Contact       @relation("CustomerSales", fields: [customerId], references: [id])
+  saleDate      DateTime      @default(now()) @map("sale_date")
+  totalAmount   Decimal       @map("total_amount") @db.Decimal(14, 2)
+  amountPaid    Decimal       @default(0) @map("amount_paid") @db.Decimal(14, 2)
+  amountDue     Decimal       @map("amount_due") @db.Decimal(14, 2)
+  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  items    SaleItem[]
+  payments SalePayment[]
+  tasks    Task[]
+
+  @@map("sales")
+}
+
+model SaleItem {
+  id                String          @id @default(cuid())
+  saleId            String          @map("sale_id")
+  sale              Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  storageLocationId String          @map("storage_location_id")
+  storageLocation   StorageLocation @relation(fields: [storageLocationId], references: [id])
+  stockId           String?         @map("stock_id")
+  stock             Stock?          @relation(fields: [stockId], references: [id], onDelete: SetNull)
+  variety           String          @default("TMV-2")
+  quality           String
+  sizeGrade         String          @map("size_grade")
+  quantityKg        Decimal         @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags    Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
+  ratePerBag        Decimal         @map("rate_per_bag") @db.Decimal(12, 2)
+  amount            Decimal         @db.Decimal(14, 2)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  @@map("sale_items")
+}
+
+model SalePayment {
+  id            String        @id @default(cuid())
+  saleId        String        @map("sale_id")
+  sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  paymentDate   DateTime      @default(now()) @map("payment_date")
+  amount        Decimal       @db.Decimal(14, 2)
+  paymentMethod PaymentMethod @map("payment_method")
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  @@map("sale_payments")
 }
 

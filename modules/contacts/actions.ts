@@ -101,6 +101,65 @@ export async function updateContactAction(
   redirect('/contacts')
 }
 
+export async function quickCreateContactAction(data: {
+  name: string
+  phone?: string
+  location?: string
+  contactType: ContactType
+}): Promise<{
+  success: boolean
+  contact?: {
+    id: string
+    name: string
+    phone: string | null
+    location: string | null
+    contactType: string
+  }
+  error?: string
+}> {
+  await requireAuth()
+
+  const validated = contactSchema.safeParse({
+    name: data.name,
+    phone: data.phone || '',
+    location: data.location || '',
+    contactType: data.contactType,
+  })
+
+  if (!validated.success) {
+    const first = Object.values(validated.error.flatten().fieldErrors)[0]?.[0]
+    return { success: false, error: first || 'Validation failed' }
+  }
+
+  try {
+    const contact = await db.contact.create({
+      data: {
+        name: validated.data.name,
+        phone: validated.data.phone || null,
+        location: validated.data.location || null,
+        contactType: validated.data.contactType,
+      },
+    })
+    revalidatePath('/contacts')
+    return {
+      success: true,
+      contact: {
+        id: contact.id,
+        name: contact.name,
+        phone: contact.phone,
+        location: contact.location,
+        contactType: contact.contactType,
+      },
+    }
+  } catch (error) {
+    console.error('Error quick creating contact:', error)
+    return {
+      success: false,
+      error: 'Failed to create contact. Please try again.',
+    }
+  }
+}
+
 export async function deleteContactAction(contactId: string): Promise<ContactFormState> {
   await requireAuth()
 
@@ -112,6 +171,7 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
           select: {
             suppliedPurchases: true,
             brokeredPurchases: true,
+            sales: true,
             tasks: true,
           },
         },
@@ -125,11 +185,12 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
     if (
       contact._count.suppliedPurchases > 0 ||
       contact._count.brokeredPurchases > 0 ||
+      contact._count.sales > 0 ||
       contact._count.tasks > 0
     ) {
       return {
         error:
-          'Cannot delete this contact because they have linked purchase or task records. Archiving or retaining contact is required for audit history.',
+          'Cannot delete this contact because they have linked purchase, sale, or task records. Archiving or retaining contact is required for audit history.',
       }
     }
 
