@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Groundnut Tool
 
-## Getting Started
+A Next.js application for managing a groundnut procurement, storage, processing, and B2B trading business.
 
-First, run the development server:
+## Requirements
+
+- [Node.js](https://nodejs.org/) 20 or newer
+- Git
+- A Neon PostgreSQL database
+
+## Install on a new laptop
+
+1. Sign in to the same GitHub account that owns this project.
+2. Clone the repository, then open its folder:
+
+   ```bash
+   git clone <repository-url>
+   cd Groundnut-Tool
+   ```
+
+3. Install the project dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Create a `.env` file in the project root. Do not commit this file to GitHub. Add the values from your existing Neon project and deployment settings:
+
+   ```env
+   DATABASE_URL="your-neon-postgresql-connection-string"
+   JWT_SECRET="a-long-random-secret"
+   NEXT_PUBLIC_APP_URL="http://localhost:3000"
+   ```
+
+5. Generate the Prisma database client:
+
+   ```bash
+   npm run db:generate
+   ```
+
+6. Start the app:
+
+   ```bash
+   npm run dev
+   ```
+
+7. Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+Because Neon hosts the database remotely, the existing data will be available after `DATABASE_URL` is configured. Do not run `npm run db:push` on an existing production database unless you are intentionally applying schema changes.
+
+## First-time database setup
+
+Only for a new, empty Neon database:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run db:generate
+npm run db:push
+npm run db:seed
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The seed command creates demonstration data. Do not use its default credentials for a production deployment.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Daily Git workflow
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Before starting work on another computer:
 
-## Learn More
+```bash
+git pull
+```
 
-To learn more about Next.js, take a look at the following resources:
+When you want to save and share your changes:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+git add .
+git commit -m "Describe your change"
+git push
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Useful commands
 
-## Deploy on Vercel
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local development server |
+| `npm run build` | Create a production build |
+| `npm run lint` | Check code quality rules |
+| `npm run db:generate` | Regenerate Prisma Client after schema changes |
+| `npm run db:push` | Apply Prisma schema changes to the configured database |
+| `npm run db:seed` | Add demonstration data to an empty database |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Security notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Never commit `.env`, database credentials, or JWT secrets.
+- Keep the Neon connection string and `JWT_SECRET` private.
+- Use a unique, long `JWT_SECRET` in every deployed environment.
