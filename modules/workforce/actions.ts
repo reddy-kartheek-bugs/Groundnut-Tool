@@ -1,0 +1,205 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/auth'
+import {
+  createWorkerSchema,
+  updateWorkerSchema,
+  recordWorkerPaymentSchema,
+} from './rules'
+
+export type ActionState = {
+  error?: string
+  fieldErrors?: Record<string, string[]>
+  success?: boolean
+  workerId?: string
+}
+
+export async function createWorkerAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    name: (formData.get('name') as string) || '',
+    phone: (formData.get('phone') as string) || null,
+    workerType: formData.get('workerType'),
+    dailyWage: formData.get('dailyWage') || null,
+    monthlySalary: formData.get('monthlySalary') || null,
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = createWorkerSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+      error: 'Please fill in all required worker details properly.',
+    }
+  }
+
+  const data = validated.data
+
+  try {
+    const worker = await db.worker.create({
+      data: {
+        name: data.name,
+        phone: data.phone || null,
+        workerType: data.workerType,
+        dailyWage: data.workerType === 'DAILY' ? data.dailyWage || null : null,
+        monthlySalary: data.workerType === 'MONTHLY' ? data.monthlySalary || null : null,
+        notes: data.notes || null,
+        active: true,
+      },
+    })
+
+    revalidatePath('/workers')
+    revalidatePath('/money')
+    revalidatePath('/')
+
+    return { success: true, workerId: worker.id }
+  } catch (err) {
+    console.error('Failed to create worker:', err)
+    return {
+      error: 'Failed to create worker record. Please try again.',
+    }
+  }
+}
+
+export async function updateWorkerAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    id: (formData.get('id') as string) || '',
+    name: (formData.get('name') as string) || '',
+    phone: (formData.get('phone') as string) || null,
+    workerType: formData.get('workerType'),
+    dailyWage: formData.get('dailyWage') || null,
+    monthlySalary: formData.get('monthlySalary') || null,
+    active: formData.get('active') === 'true',
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = updateWorkerSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+      error: 'Please provide valid worker details.',
+    }
+  }
+
+  const data = validated.data
+
+  try {
+    await db.worker.update({
+      where: { id: data.id },
+      data: {
+        name: data.name,
+        phone: data.phone || null,
+        workerType: data.workerType,
+        dailyWage: data.workerType === 'DAILY' ? data.dailyWage || null : null,
+        monthlySalary: data.workerType === 'MONTHLY' ? data.monthlySalary || null : null,
+        active: data.active,
+        notes: data.notes || null,
+      },
+    })
+
+    revalidatePath(`/workers/${data.id}`)
+    revalidatePath('/workers')
+    revalidatePath('/money')
+
+    return { success: true }
+  } catch (err) {
+    console.error('Failed to update worker:', err)
+    return {
+      error: 'Failed to update worker record. Please try again.',
+    }
+  }
+}
+
+export async function toggleWorkerStatusAction(workerId: string, currentActive: boolean) {
+  await requireAuth()
+
+  try {
+    await db.worker.update({
+      where: { id: workerId },
+      data: { active: !currentActive },
+    })
+
+    revalidatePath(`/workers/${workerId}`)
+    revalidatePath('/workers')
+    revalidatePath('/money')
+    return { success: true }
+  } catch (err) {
+    console.error('Failed to toggle worker active status:', err)
+    return { error: 'Failed to update worker status.' }
+  }
+}
+
+export async function recordWorkerPaymentAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    workerId: (formData.get('workerId') as string) || '',
+    paymentDate: (formData.get('paymentDate') as string) || '',
+    amount: formData.get('amount'),
+    paymentType: formData.get('paymentType'),
+    paymentMethod: formData.get('paymentMethod'),
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = recordWorkerPaymentSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+      error: 'Please provide valid payment information.',
+    }
+  }
+
+  const data = validated.data
+
+  try {
+    const worker = await db.worker.findUnique({
+      where: { id: data.workerId },
+    })
+
+    if (!worker) {
+      return { error: 'Worker not found.' }
+    }
+
+    if (data.amount <= 0) {
+      return { error: 'Payment amount must be greater than zero.' }
+    }
+
+    // Additive payment record
+    await db.workerPayment.create({
+      data: {
+        workerId: data.workerId,
+        paymentDate: new Date(data.paymentDate),
+        amount: data.amount,
+        paymentType: data.paymentType,
+        paymentMethod: data.paymentMethod,
+        notes: data.notes || null,
+      },
+    })
+
+    revalidatePath(`/workers/${data.workerId}`)
+    revalidatePath('/workers')
+    revalidatePath('/money')
+    revalidatePath('/')
+
+    return { success: true }
+  } catch (err) {
+    console.error('Failed to record worker payment:', err)
+    return {
+      error: 'Failed to record worker payment. Please try again.',
+    }
+  }
+}

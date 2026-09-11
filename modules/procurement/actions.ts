@@ -195,7 +195,7 @@ export async function createPurchaseAction(
   revalidatePath('/stock')
   revalidatePath('/processing')
   revalidatePath('/money')
-  revalidatePath('/dashboard')
+  revalidatePath('/')
   redirect(`/purchases/${createdPurchaseId}`)
 }
 
@@ -312,6 +312,6 @@ export async function recordPurchasePaymentAction(
   revalidatePath('/purchases')
   revalidatePath(`/purchases/${purchaseId}`)
   revalidatePath('/money')
-  revalidatePath('/dashboard')
+  revalidatePath('/')
   return { success: true }
 }

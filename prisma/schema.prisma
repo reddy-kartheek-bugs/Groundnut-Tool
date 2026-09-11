@@ -71,6 +71,26 @@ enum ProcessingStatus {
   COMPLETED
 }
 
+enum WorkerType {
+  DAILY
+  MONTHLY
+}
+
+enum WorkerPaymentType {
+  WAGE
+  SALARY
+  ADVANCE
+}
+
+enum ExpenseCategory {
+  MILL_RENT
+  TRANSPORT
+  FUEL
+  PROCESSING
+  LABOUR
+  OTHER
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -300,5 +320,55 @@ model SalePayment {
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
   @@map("sale_payments")
+}
+
+model Worker {
+  id            String          @id @default(cuid())
+  name          String
+  phone         String?
+  workerType    WorkerType      @map("worker_type")
+  dailyWage     Decimal?        @map("daily_wage") @db.Decimal(10, 2)
+  monthlySalary Decimal?        @map("monthly_salary") @db.Decimal(12, 2)
+  active        Boolean         @default(true)
+  notes         String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  payments WorkerPayment[]
+
+  @@map("workers")
+}
+
+model WorkerPayment {
+  id            String            @id @default(cuid())
+  workerId      String            @map("worker_id")
+  worker        Worker            @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  paymentDate   DateTime          @default(now()) @map("payment_date")
+  amount        Decimal           @db.Decimal(12, 2)
+  paymentType   WorkerPaymentType @map("payment_type")
+  paymentMethod PaymentMethod     @default(CASH) @map("payment_method")
+  notes         String?
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  @@index([workerId])
+  @@index([paymentDate])
+  @@map("worker_payments")
+}
+
+model Expense {
+  id            String          @id @default(cuid())
+  expenseDate   DateTime        @default(now()) @map("expense_date")
+  category      ExpenseCategory
+  description   String
+  amount        Decimal         @db.Decimal(12, 2)
+  paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
+  notes         String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  @@index([expenseDate])
+  @@index([category])
+  @@map("expenses")
 }
 

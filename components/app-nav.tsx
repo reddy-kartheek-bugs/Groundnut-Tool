@@ -19,6 +19,7 @@ import {
   X,
   Store,
   Settings,
+  Receipt,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,7 @@ const navItems = [
   { name: 'Sales', href: '/sales', icon: Tag },
   { name: 'Money', href: '/money', icon: IndianRupee },
   { name: 'Workers', href: '/workers', icon: HardHat },
+  { name: 'Expenses', href: '/expenses', icon: Receipt },
   { name: 'Tasks', href: '/tasks', icon: CalendarCheck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Settings', href: '/settings', icon: Settings },

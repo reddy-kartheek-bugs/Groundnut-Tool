@@ -15,8 +15,13 @@ export const db = (() => {
     return createPrismaClient()
   }
 
-  // In development, if cached instance in memory lacks newly added models (like sale), refresh it
-  if (!globalForPrisma.prisma || !('sale' in (globalForPrisma.prisma as unknown as Record<string, unknown>))) {
+  // In development, if cached instance in memory lacks newly added models (like sale, worker, expense), refresh it
+  if (
+    !globalForPrisma.prisma ||
+    !('sale' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
+    !('worker' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
+    !('expense' in (globalForPrisma.prisma as unknown as Record<string, unknown>))
+  ) {
     globalForPrisma.prisma = createPrismaClient()
   }
 

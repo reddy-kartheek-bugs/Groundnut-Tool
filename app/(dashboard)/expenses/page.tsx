@@ -1,0 +1,266 @@
+import Link from 'next/link'
+import {
+  Receipt,
+  Plus,
+  Search,
+  IndianRupee,
+  Building2,
+  Truck,
+  Flame,
+  Cog,
+  Users,
+  Calendar,
+  Layers,
+} from 'lucide-react'
+import {
+  getExpenses,
+  getExpenseSummary,
+  type ExpenseCategory,
+  type ExpenseListItem,
+} from '@/modules/finance/queries'
+
+export const dynamic = 'force-dynamic'
+
+interface ExpensesPageProps {
+  searchParams: Promise<{
+    category?: string
+    search?: string
+  }>
+}
+
+const categoryIcons: Record<string, React.ReactNode> = {
+  MILL_RENT: <Building2 className="w-4 h-4 text-[#8A5A32]" />,
+  TRANSPORT: <Truck className="w-4 h-4 text-[#3F6B3A]" />,
+  FUEL: <Flame className="w-4 h-4 text-[#C8943D]" />,
+  PROCESSING: <Cog className="w-4 h-4 text-[#65705F]" />,
+  LABOUR: <Users className="w-4 h-4 text-[#3F6B3A]" />,
+  OTHER: <Layers className="w-4 h-4 text-[#65705F]" />,
+}
+
+const categoryBadgeStyles: Record<string, string> = {
+  MILL_RENT: 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]',
+  TRANSPORT: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]',
+  FUEL: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]',
+  PROCESSING: 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]',
+  LABOUR: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]',
+  OTHER: 'bg-[#F7F4EA] text-[#65705F] border-[#DDD8C9]',
+}
+
+export default async function ExpensesPage({ searchParams }: ExpensesPageProps) {
+  const params = await searchParams
+  const categoryParam = params.category as ExpenseCategory | 'ALL' | undefined
+  const search = params.search || ''
+
+  const [expenses, summary] = await Promise.all([
+    getExpenses({
+      category:
+        categoryParam &&
+        ['MILL_RENT', 'TRANSPORT', 'FUEL', 'PROCESSING', 'LABOUR', 'OTHER'].includes(
+          categoryParam
+        )
+          ? categoryParam
+          : 'ALL',
+      search,
+    }),
+    getExpenseSummary(),
+  ])
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
+            <Receipt className="w-7 h-7 text-[#3F6B3A]" />
+            <span>Business Expenses</span>
+          </h1>
+          <p className="text-sm text-[#65705F] mt-1">
+            Track mill rent, village transport, vehicle fuel, processing fees, and operational costs
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/money"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#65705F] transition-colors"
+          >
+            <span>Payables (To Pay) →</span>
+          </Link>
+          <Link
+            href="/expenses/new"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-bold text-xs transition-colors shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Expense</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>Total Spent</span>
+            <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
+          </div>
+          <p className="text-2xl font-black text-[#283128]">
+            ₹{summary.totalAllTime.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">{summary.count} recorded expenses</p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>This Month</span>
+            <Calendar className="w-4 h-4 text-[#3F6B3A]" />
+          </div>
+          <p className="text-2xl font-black text-[#3F6B3A]">
+            ₹{summary.totalThisMonth.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">Current billing period</p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>Mill Rent</span>
+            <Building2 className="w-4 h-4 text-[#8A5A32]" />
+          </div>
+          <p className="text-2xl font-black text-[#8A5A32]">
+            ₹{summary.byCategory.MILL_RENT.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">Warehouse & mill leases</p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>Transport & Fuel</span>
+            <Truck className="w-4 h-4 text-[#C8943D]" />
+          </div>
+          <p className="text-2xl font-black text-[#C8943D]">
+            ₹{(summary.byCategory.TRANSPORT + summary.byCategory.FUEL).toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">Procurement vehicle logistics</p>
+        </div>
+      </div>
+
+      {/* Filter and Search */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <form method="GET" action="/expenses" className="w-full sm:w-80 relative">
+          <Search className="w-4 h-4 text-[#65705F] absolute left-3 top-3 pointer-events-none" />
+          <input
+            type="text"
+            name="search"
+            defaultValue={search}
+            placeholder="Search description, notes..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+          />
+        </form>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto p-1 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] text-xs font-bold">
+          <Link
+            href={`/expenses?${new URLSearchParams(search ? { search } : {}).toString()}`}
+            className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+              !categoryParam || categoryParam === 'ALL'
+                ? 'bg-white text-[#283128] shadow-xs'
+                : 'text-[#65705F] hover:text-[#283128]'
+            }`}
+          >
+            All Categories
+          </Link>
+          {(
+            [
+              ['MILL_RENT', 'Mill Rent'],
+              ['TRANSPORT', 'Transport'],
+              ['FUEL', 'Fuel'],
+              ['PROCESSING', 'Processing'],
+              ['LABOUR', 'Labour'],
+              ['OTHER', 'Other'],
+            ] as const
+          ).map(([cat, label]) => (
+            <Link
+              key={cat}
+              href={`/expenses?${new URLSearchParams({ category: cat, ...(search ? { search } : {}) }).toString()}`}
+              className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+                categoryParam === cat
+                  ? 'bg-white text-[#3F6B3A] shadow-xs'
+                  : 'text-[#65705F] hover:text-[#283128]'
+              }`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Expenses Table */}
+      {expenses.length === 0 ? (
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center space-y-3 shadow-xs">
+          <Receipt className="w-12 h-12 text-[#65705F]/40 mx-auto" />
+          <h3 className="text-base font-bold text-[#283128]">No expenses recorded</h3>
+          <p className="text-xs text-[#65705F] max-w-sm mx-auto">
+            {search
+              ? 'No expenses match your search query.'
+              : 'Record monthly mill rent, diesel/petrol for village trips, or machinery maintenance.'}
+          </p>
+          <Link
+            href="/expenses/new"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold hover:bg-[#345830] transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record First Expense</span>
+          </Link>
+        </div>
+      ) : (
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
+          <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
+            <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+              <tr>
+                <th className="py-3.5 px-4">Date</th>
+                <th className="py-3.5 px-4">Category</th>
+                <th className="py-3.5 px-4">Description</th>
+                <th className="py-3.5 px-4">Method</th>
+                <th className="py-3.5 px-4 text-right">Amount (₹)</th>
+                <th className="py-3.5 px-4 hidden md:table-cell">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DDD8C9]">
+              {expenses.map((exp: ExpenseListItem) => (
+                <tr key={exp.id} className="hover:bg-[#F7F4EA]/50 transition-colors">
+                  <td className="py-3.5 px-4 font-medium text-[#283128] whitespace-nowrap">
+                    {new Date(exp.expenseDate).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border uppercase ${
+                        categoryBadgeStyles[exp.category] || 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]'
+                      }`}
+                    >
+                      {categoryIcons[exp.category]}
+                      <span>{exp.category.replace('_', ' ')}</span>
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4 font-bold text-[#283128]">{exp.description}</td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <span className="px-2 py-0.5 bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] rounded font-bold text-[11px]">
+                      {exp.paymentMethod}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4 text-right font-black text-[#B94A4A] text-base whitespace-nowrap">
+                    ₹{exp.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-3.5 px-4 text-xs text-[#65705F] hidden md:table-cell max-w-xs truncate">
+                    {exp.notes || <span className="text-[#65705F]/40">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

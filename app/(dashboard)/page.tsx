@@ -15,7 +15,7 @@ import {
   Tag,
 } from 'lucide-react'
 import { getContactCounts } from '@/modules/contacts/queries'
-import { getSupplierBalances } from '@/modules/procurement/queries'
+import { getPayablesSummary } from '@/modules/finance/queries'
 import { getStockSummary } from '@/modules/inventory/queries'
 import { getPendingTasks } from '@/modules/tasks/queries'
 import { completeTaskAction } from '@/modules/tasks/actions'
@@ -24,22 +24,17 @@ import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
-  const [contactCounts, supplierBalances, stockSummary, pendingTasks, receivablesSummary] = await Promise.all([
-    getContactCounts(),
-    getSupplierBalances(),
-    getStockSummary(),
-    getPendingTasks(4),
-    getCustomerReceivablesSummary(),
-  ])
+  const [contactCounts, payablesSummary, stockSummary, pendingTasks, receivablesSummary] =
+    await Promise.all([
+      getContactCounts(),
+      getPayablesSummary(),
+      getStockSummary(),
+      getPendingTasks(4),
+      getCustomerReceivablesSummary(),
+    ])
 
-  // Total Payables from real supplier balances
-  const totalPayablesDue = supplierBalances.reduce(
-    (acc, item) => acc + item.totalAmountDue,
-    0
-  )
-  const activePayableSuppliersCount = supplierBalances.filter(
-    (item) => item.totalAmountDue > 0
-  ).length
+  const totalPayablesDue = payablesSummary.totalPayablesDue
+  const activePayablesCount = payablesSummary.suppliersCount + payablesSummary.millsCount
 
   return (
     <div className="space-y-6">
@@ -107,7 +102,7 @@ export default async function DashboardPage() {
               ₹{totalPayablesDue.toLocaleString('en-IN')}
             </p>
             <p className="text-xs text-[#65705F] mt-1">
-              Owed to {activePayableSuppliersCount} supplier{activePayableSuppliersCount === 1 ? '' : 's'}
+              Owed to {activePayablesCount} payable part{activePayablesCount === 1 ? 'y' : 'ies'}
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
@@ -336,6 +331,14 @@ export default async function DashboardPage() {
                             className="font-bold text-[#3F6B3A] hover:underline"
                           >
                             {t.relatedPurchase.purchaseNumber}
+                          </Link>
+                        )}
+                        {t.relatedSale && (
+                          <Link
+                            href={`/sales/${t.relatedSale.id}`}
+                            className="font-bold text-[#3F6B3A] hover:underline"
+                          >
+                            {t.relatedSale.saleNumber}
                           </Link>
                         )}
                       </div>

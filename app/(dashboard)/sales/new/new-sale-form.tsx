@@ -283,6 +283,7 @@ export function NewSaleForm({
       setError(first || 'Validation failed. Please verify form inputs.')
     } else if (res?.saleId) {
       router.push(`/sales/${res.saleId}`)
+      router.refresh()
     }
   }
 

@@ -292,6 +292,6 @@ export async function completeProcessingRunAction(
   revalidatePath(`/processing/${processingId}`)
   revalidatePath('/processing')
   revalidatePath('/stock')
-  revalidatePath('/dashboard')
+  revalidatePath('/')
   return { success: true }
 }
