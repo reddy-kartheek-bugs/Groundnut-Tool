@@ -51,6 +51,12 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
 
         <div className="flex items-center gap-2">
           <Link
+            href="/money"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#65705F] transition-colors"
+          >
+            <span>To Pay (Suppliers) →</span>
+          </Link>
+          <Link
             href="/sales/new"
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold shadow-xs hover:bg-[#345830] transition-colors"
           >

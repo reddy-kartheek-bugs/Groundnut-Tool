@@ -119,6 +119,22 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
       </div>
 
       {/* Filter Tabs & Search */}
+      {customerId && (
+        <div className="flex items-center justify-between p-3.5 bg-[#EBF2E8] border border-[#C6DCC3] rounded-xl text-xs">
+          <span className="text-[#3F6B3A] font-bold flex items-center gap-1.5">
+            <span>Filtered by customer:</span>
+            <span className="font-extrabold">{sales.length > 0 ? sales[0].customer.name : 'Selected customer'}</span>
+            <span className="text-[#65705F] font-normal">({sales.length} order{sales.length === 1 ? '' : 's'})</span>
+          </span>
+          <Link
+            href="/sales"
+            className="px-2.5 py-1 bg-white border border-[#C6DCC3] rounded-lg text-xs font-bold text-[#3F6B3A] hover:bg-[#F7F4EA]"
+          >
+            Clear Filter
+          </Link>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 bg-[#F7F4EA] p-1 rounded-xl border border-[#DDD8C9] text-xs font-semibold overflow-x-auto">
           <Link

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Warehouse, Wheat, PackageCheck, Layers, MapPin, ArrowUpRight } from 'lucide-react'
+import { Warehouse, Wheat, PackageCheck, Layers, MapPin, ArrowUpRight, Tag } from 'lucide-react'
 import { getStockSummary, getStorageLocations } from '@/modules/inventory/queries'
 import { NewRoomModal } from './new-room-modal'
 
@@ -35,6 +35,13 @@ export default async function StockPage({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link
+            href="/sales/new"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-semibold text-sm transition-colors shadow-xs"
+          >
+            <Tag className="w-4 h-4" />
+            Sell Stock
+          </Link>
           <Link
             href="/processing/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-semibold text-sm transition-colors shadow-xs"
