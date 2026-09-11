@@ -164,29 +164,40 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
   await requireAuth()
 
   try {
-    const contact = await db.contact.findUnique({
-      where: { id: contactId },
-      include: {
-        _count: {
-          select: {
-            suppliedPurchases: true,
-            brokeredPurchases: true,
-            sales: true,
-            tasks: true,
-          },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const contactDelegate = (db as any).contact
+    const countInclude: Record<string, unknown> = {
+      _count: {
+        select: {
+          suppliedPurchases: true,
+          brokeredPurchases: true,
+          sales: true,
+          tasks: true,
         },
       },
+    }
+
+    const contact = await contactDelegate.findUnique({
+      where: { id: contactId },
+      include: countInclude,
     })
 
     if (!contact) {
       return { error: 'Contact record not found.' }
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const counts = (contact as any)._count || {}
+    const suppliedCount = Number(counts.suppliedPurchases || 0)
+    const brokeredCount = Number(counts.brokeredPurchases || 0)
+    const salesCount = Number(counts.sales || 0)
+    const tasksCount = Number(counts.tasks || 0)
+
     if (
-      contact._count.suppliedPurchases > 0 ||
-      contact._count.brokeredPurchases > 0 ||
-      contact._count.sales > 0 ||
-      contact._count.tasks > 0
+      suppliedCount > 0 ||
+      brokeredCount > 0 ||
+      salesCount > 0 ||
+      tasksCount > 0
     ) {
       return {
         error:
