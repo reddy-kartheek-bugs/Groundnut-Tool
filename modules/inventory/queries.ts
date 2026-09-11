@@ -85,8 +85,15 @@ export async function getStorageLocations() {
       }
     })
 
+    const serializedStocks = loc.stocks.map((s: Stock) => ({
+      ...s,
+      quantityKg: Number(s.quantityKg),
+      equivalentBags: Number(s.equivalentBags),
+    }))
+
     return {
       ...loc,
+      stocks: serializedStocks,
       rawKg: Math.round(rawKg * 1000) / 1000,
       rawBags: Math.round(rawBags * 100) / 100,
       processedKg: Math.round(processedKg * 1000) / 1000,

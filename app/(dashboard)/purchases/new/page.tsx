@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 
 export default async function NewPurchasePage() {
   const contacts = await getContacts({})
-  const locations = await getStorageLocations()
+  const storageLocations = await getStorageLocations()
+  const locations = storageLocations.map((l) => ({ id: l.id, name: l.name }))
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">

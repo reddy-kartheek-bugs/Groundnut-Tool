@@ -17,7 +17,8 @@ export default async function ProcessingDetailPage({
     notFound()
   }
 
-  const locations = await getStorageLocations()
+  const storageLocations = await getStorageLocations()
+  const locations = storageLocations.map((l) => ({ id: l.id, name: l.name }))
 
   return <OutputGradingView run={run} locations={locations} />
 }

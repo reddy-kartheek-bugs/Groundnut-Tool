@@ -39,6 +39,11 @@ export async function getProcessingRuns(statusFilter?: string) {
       inputEquivalentBags: Number(run.inputEquivalentBags),
       processingRatePerBag: run.processingRatePerBag ? Number(run.processingRatePerBag) : null,
       processingCost: run.processingCost ? Number(run.processingCost) : null,
+      sourceStock: {
+        ...run.sourceStock,
+        quantityKg: Number(run.sourceStock.quantityKg),
+        equivalentBags: Number(run.sourceStock.equivalentBags),
+      },
       totalOutputKg: Math.round(totalOutputKg * 1000) / 1000,
       totalOutputBags: Math.round(totalOutputBags * 100) / 100,
       outputCount: run.outputs.length,
@@ -88,6 +93,11 @@ export async function getProcessingRunById(id: string) {
     inputEquivalentBags: Number(run.inputEquivalentBags),
     processingRatePerBag: run.processingRatePerBag ? Number(run.processingRatePerBag) : null,
     processingCost: run.processingCost ? Number(run.processingCost) : null,
+    sourceStock: {
+      ...run.sourceStock,
+      quantityKg: Number(run.sourceStock.quantityKg),
+      equivalentBags: Number(run.sourceStock.equivalentBags),
+    },
     outputs,
     totalOutputKg: Math.round(totalOutputKg * 1000) / 1000,
     totalOutputBags: Math.round(totalOutputBags * 100) / 100,
