@@ -4,7 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
-import { calculateEquivalentBags, DEFAULT_REFERENCE_BAG_WEIGHT_KG } from '../inventory/rules'
+import {
+  calculateEquivalentBags,
+  DEFAULT_REFERENCE_BAG_WEIGHT_KG,
+  PROCESSED_REFERENCE_BAG_WEIGHT_KG,
+} from '../inventory/rules'
 import {
   addProcessingOutputSchema,
   calculateProcessingCost,
@@ -156,7 +160,7 @@ export async function addProcessingOutputAction(
     return { error: 'Cannot add outputs to a completed processing run.' }
   }
 
-  const equivalentBags = calculateEquivalentBags(data.quantityKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
+  const equivalentBags = calculateEquivalentBags(data.quantityKg, PROCESSED_REFERENCE_BAG_WEIGHT_KG)
 
   try {
     await db.processingOutput.create({

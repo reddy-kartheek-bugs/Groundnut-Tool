@@ -85,7 +85,7 @@ export default async function StockPage({
               <span className="text-sm font-semibold text-[#65705F]">kg</span>
             </div>
             <div className="text-xs font-semibold text-[#3F6B3A] mt-1">
-              ≈ {summary.totalProcessedBags.toLocaleString('en-IN')} bags (43kg ref)
+              ≈ {summary.totalProcessedBags.toLocaleString('en-IN')} bags (50kg ref)
             </div>
           </div>
         </div>
@@ -141,7 +141,7 @@ export default async function StockPage({
                     {loc.rawKg.toLocaleString('en-IN')} kg
                   </div>
                   <div className="text-[11px] font-medium text-[#C8943D]">
-                    {loc.rawBags} bags
+                    {loc.rawBags} bags (43kg)
                   </div>
                 </div>
                 <div className="bg-[#EBF2E8]/60 p-2.5 rounded-xl border border-[#C6DCC3]/60">
@@ -152,7 +152,7 @@ export default async function StockPage({
                     {loc.processedKg.toLocaleString('en-IN')} kg
                   </div>
                   <div className="text-[11px] font-medium text-[#3F6B3A]">
-                    {loc.processedBags} bags
+                    {loc.processedBags} bags (50kg)
                   </div>
                 </div>
               </div>
@@ -253,7 +253,10 @@ export default async function StockPage({
                       {stock.quantityKg.toLocaleString('en-IN')} kg
                     </td>
                     <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
-                      {stock.equivalentBags.toLocaleString('en-IN')}
+                      <div>{stock.equivalentBags.toLocaleString('en-IN')}</div>
+                      <div className="text-[10px] text-[#65705F]/80 font-normal">
+                        {stock.status === 'RAW' ? '43kg ref' : '50kg ref'}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs text-[#65705F]">
                       {stock.sourcePurchase ? (

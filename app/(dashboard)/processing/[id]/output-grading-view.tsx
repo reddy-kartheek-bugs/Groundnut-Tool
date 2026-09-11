@@ -17,7 +17,10 @@ import {
   completeProcessingRunAction,
   deleteProcessingOutputAction,
 } from '@/modules/processing/actions'
-import { calculateEquivalentBags } from '@/modules/inventory/rules'
+import {
+  calculateEquivalentBags,
+  PROCESSED_REFERENCE_BAG_WEIGHT_KG,
+} from '@/modules/inventory/rules'
 
 type ProcessingDetailProps = {
   run: {
@@ -65,7 +68,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
   const [completeLoading, setCompleteLoading] = useState(false)
 
   const numericOutputKg = parseFloat(outputKg) || 0
-  const derivedOutputBags = calculateEquivalentBags(numericOutputKg, 43)
+  const derivedOutputBags = calculateEquivalentBags(numericOutputKg, PROCESSED_REFERENCE_BAG_WEIGHT_KG)
 
   const weightDiffKg = Math.round((run.inputQuantityKg - run.totalOutputKg) * 1000) / 1000
   const isCompleted = run.status === 'COMPLETED'
@@ -212,7 +215,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
             <span className="text-xs text-[#65705F]">kg</span>
           </div>
           <div className="text-xs font-semibold text-[#3F6B3A] mt-0.5">
-            {run.totalOutputBags} bags ({run.outputs.length} grades)
+            {run.totalOutputBags} bags (50kg ref) • {run.outputs.length} grade{run.outputs.length === 1 ? '' : 's'}
           </div>
         </div>
 
@@ -263,7 +266,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
                       <th className="py-3 px-4">Quality / Description</th>
                       <th className="py-3 px-4">Grade</th>
                       <th className="py-3 px-4 text-right">Weight (KG)</th>
-                      <th className="py-3 px-4 text-right">Bags</th>
+                      <th className="py-3 px-4 text-right">Bags (50kg)</th>
                       <th className="py-3 px-4">Storage Room</th>
                       {!isCompleted && <th className="py-3 px-4 text-right">Action</th>}
                     </tr>
@@ -371,7 +374,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
                   />
                   {derivedOutputBags > 0 && (
                     <div className="text-xs font-semibold text-[#3F6B3A] mt-1">
-                      ≈ {derivedOutputBags} bags (43kg ref)
+                      ≈ {derivedOutputBags} bags (50kg ref)
                     </div>
                   )}
                 </div>

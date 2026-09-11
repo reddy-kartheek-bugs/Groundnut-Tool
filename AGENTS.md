@@ -67,8 +67,8 @@ database directly.
   source RAW stock row.
 - Saving a sale or purchase with amount_due > 0 must auto-create a Task
   (COLLECT_PAYMENT or PAY_SUPPLIER) if one doesn't already exist for it.
-- Reference bag weight (default 43kg) is a configurable Setting, never
-  hardcoded.
+- Reference bag weights (default 43kg for RAW procurement, 50kg for PROCESSED
+  kernels/trading) are configurable Settings, never hardcoded.
 - No batch numbers — stock is tracked by storage_location + variety +
   quality/grade, per MVP-design-doc.md Section 3.3. Preserve
   source_purchase_id / source_processing_output_id for traceability

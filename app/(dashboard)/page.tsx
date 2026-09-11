@@ -123,7 +123,7 @@ export default async function DashboardPage() {
               {stockSummary.totalRawKg.toLocaleString('en-IN')} kg
             </p>
             <p className="text-xs text-[#65705F] mt-1">
-              {stockSummary.totalRawBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags (43kg)
+              {stockSummary.totalRawBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags (43kg ref)
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
               {stockSummary.totalProcessedKg.toLocaleString('en-IN')} kg
             </p>
             <p className="text-xs text-[#65705F] mt-1">
-              {stockSummary.totalProcessedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags
+              {stockSummary.totalProcessedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags (50kg ref)
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">

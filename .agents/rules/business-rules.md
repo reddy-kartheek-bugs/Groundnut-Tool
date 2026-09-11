@@ -73,11 +73,13 @@ Actual physical weight is always stored in kilograms.
 
 equivalent_bags = total_weight_kg / reference_bag_weight_kg
 
-The default reference weight is 43 kg.
+The default reference weight for RAW groundnut pods is 43 kg.
 
-43 kg is a settlement/reference unit.
+The default reference weight for PROCESSED groundnut kernels is 50 kg.
 
-It does NOT mean every physical bag weighs exactly 43 kg.
+These are settlement/reference units (43 kg for raw procurement, 50 kg for processed trading).
+
+It does NOT mean every physical bag weighs exactly 43 kg or 50 kg.
 
 Never allow users to directly enter equivalent_bags.
 

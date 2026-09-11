@@ -128,7 +128,7 @@ export default function AppNav({ userName }: { userName: string }) {
         {/* Footer info in sidebar */}
         <div className="p-4 border-t border-[#DDD8C9] text-xs text-[#65705F] text-center">
           <p className="font-bold text-[#283128]">Groundnut SaaS V1</p>
-          <p className="text-[10px] text-[#65705F] mt-0.5">Reference bag: 43 kg</p>
+          <p className="text-[10px] text-[#65705F] mt-0.5">Ref: 43kg Raw · 50kg Processed</p>
         </div>
       </aside>
     </>
