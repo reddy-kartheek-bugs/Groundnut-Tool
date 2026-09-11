@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { Prisma } from '@prisma/client'
 import { Contact, ContactType } from './rules'
 
 export type { Contact, ContactType }
@@ -11,7 +12,7 @@ export interface GetContactsOptions {
 export async function getContacts(options: GetContactsOptions = {}): Promise<Contact[]> {
   const { search, contactType } = options
 
-  const where: any = {}
+  const where: Prisma.ContactWhereInput = {}
 
   if (contactType && contactType !== 'ALL') {
     where.contactType = contactType

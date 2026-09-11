@@ -169,7 +169,7 @@ export default async function ProcessingPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60">
-                {runs.map((run: any) => (
+                {runs.map((run) => (
                   <tr key={run.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
                     <td className="py-3.5 px-4 font-black text-[#283128]">
                       {run.processingNumber}

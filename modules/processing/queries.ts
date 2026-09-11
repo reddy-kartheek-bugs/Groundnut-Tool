@@ -1,9 +1,10 @@
 import { db } from '@/lib/db'
+import { Prisma, ProcessingStatus } from '@prisma/client'
 
 export async function getProcessingRuns(statusFilter?: string) {
-  const where: any = {}
+  const where: Prisma.ProcessingWhereInput = {}
   if (statusFilter && statusFilter !== 'ALL') {
-    where.status = statusFilter
+    where.status = statusFilter as ProcessingStatus
   }
 
   const runs = await db.processing.findMany({
@@ -24,10 +25,10 @@ export async function getProcessingRuns(statusFilter?: string) {
     orderBy: { createdAt: 'desc' },
   })
 
-  return runs.map((run: any) => {
+  return runs.map((run) => {
     let totalOutputKg = 0
     let totalOutputBags = 0
-    run.outputs.forEach((o: any) => {
+    run.outputs.forEach((o) => {
       totalOutputKg += Number(o.quantityKg)
       totalOutputBags += Number(o.equivalentBags)
     })
@@ -69,7 +70,7 @@ export async function getProcessingRunById(id: string) {
   let totalOutputKg = 0
   let totalOutputBags = 0
 
-  const outputs = run.outputs.map((o: any) => {
+  const outputs = run.outputs.map((o) => {
     const kg = Number(o.quantityKg)
     const bags = Number(o.equivalentBags)
     totalOutputKg += kg

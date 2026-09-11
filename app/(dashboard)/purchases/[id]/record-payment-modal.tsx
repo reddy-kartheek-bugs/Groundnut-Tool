@@ -168,7 +168,7 @@ export default function RecordPaymentModal({
             <select
               name="paymentMethod"
               value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as any)}
+              onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
               className="w-full px-3.5 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] text-sm font-bold focus:ring-2 focus:ring-[#3F6B3A] focus:outline-none"
             >
               <option value="CASH">Cash</option>

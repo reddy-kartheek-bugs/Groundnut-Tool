@@ -9,7 +9,6 @@ import {
   FileText,
   Calendar,
   Trash2,
-  Edit,
   UserCheck,
   ShoppingBag,
   Tag,

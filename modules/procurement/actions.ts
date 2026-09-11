@@ -44,17 +44,17 @@ export async function createPurchaseAction(
 
   const rawData = {
     supplierId: (formData.get('supplierId') as string) || '',
-    sourceType: (formData.get('sourceType') as any) || 'DIRECT_FARMER',
+    sourceType: (formData.get('sourceType') as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') || 'DIRECT_FARMER',
     brokerId: (formData.get('brokerId') as string) || null,
     purchaseDate: (formData.get('purchaseDate') as string) || '',
     variety: (formData.get('variety') as string) || 'TMV-2',
-    stockState: (formData.get('stockState') as any) || 'RAW',
+    stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'RAW',
     storageLocationId: (formData.get('storageLocationId') as string) || null,
     totalWeightKg: formData.get('totalWeightKg'),
     referenceBagWeightKg: formData.get('referenceBagWeightKg') || '43',
     ratePerBag: formData.get('ratePerBag'),
     initialPayment: formData.get('initialPayment') || '0',
-    initialPaymentMethod: (formData.get('initialPaymentMethod') as any) || null,
+    initialPaymentMethod: (formData.get('initialPaymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER' | null) || null,
     notes: (formData.get('notes') as string) || '',
   }
 
@@ -184,7 +184,7 @@ export async function createPurchaseAction(
         })
       }
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to create purchase:', err)
     return {
       error: 'Failed to record purchase. Please verify details and try again.',
@@ -209,7 +209,7 @@ export async function recordPurchasePaymentAction(
     purchaseId: (formData.get('purchaseId') as string) || '',
     paymentDate: (formData.get('paymentDate') as string) || '',
     amount: formData.get('amount'),
-    paymentMethod: (formData.get('paymentMethod') as any) || 'CASH',
+    paymentMethod: (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH',
     notes: (formData.get('notes') as string) || '',
   }
 
@@ -291,10 +291,10 @@ export async function recordPurchasePaymentAction(
         })
       }
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error recording payment:', err)
     return {
-      error: err.message || 'Could not record payment. Please try again.',
+      error: err instanceof Error ? err.message : 'Could not record payment. Please try again.',
     }
   }
 

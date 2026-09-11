@@ -197,7 +197,7 @@ export function NewRunForm({ rawStocks }: { rawStocks: StockOption[] }) {
                 <button
                   type="button"
                   key={option.id}
-                  onClick={() => setMillType(option.id as any)}
+                  onClick={() => setMillType(option.id as 'OWN_MILL' | 'MONTHLY_RENTED_MILL' | 'EXTERNAL_MILL')}
                   className={`p-3.5 rounded-xl border text-left transition-all ${
                     millType === option.id
                       ? 'border-[#3F6B3A] bg-[#EBF2E8] text-[#283128] shadow-2xs'

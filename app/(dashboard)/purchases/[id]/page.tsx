@@ -7,16 +7,9 @@ import {
   ShoppingBag,
   User,
   Scale,
-  IndianRupee,
-  Calendar,
   Phone,
   MapPin,
-  Tag,
-  CheckCircle2,
-  AlertCircle,
   Clock,
-  Printer,
-  FileText,
   CreditCard,
   Building,
 } from 'lucide-react'
@@ -265,7 +258,7 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
             <Clock className="w-8 h-8 text-[#65705F] mx-auto" />
             <p className="text-sm font-bold text-[#283128]">No payment transactions recorded yet</p>
             <p className="text-xs text-[#65705F]">
-              Use the "Record Payment" button above to log advance or installment cash/UPI payments.
+              Use the &quot;Record Payment&quot; button above to log advance or installment cash/UPI payments.
             </p>
           </div>
         ) : (

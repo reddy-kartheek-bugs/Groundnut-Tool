@@ -7,7 +7,6 @@ import {
   UserPlus,
   Phone,
   MapPin,
-  FileText,
   ChevronRight,
   Filter,
 } from 'lucide-react'

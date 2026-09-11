@@ -44,11 +44,11 @@ export async function createProcessingRunAction(
   const rawData = {
     sourceStockId: (formData.get('sourceStockId') as string) || '',
     inputQuantityKg: formData.get('inputQuantityKg'),
-    millType: (formData.get('millType') as any) || 'OWN_MILL',
+    millType: (formData.get('millType') as 'OWN_MILL' | 'MONTHLY_RENTED_MILL' | 'EXTERNAL_MILL') || 'OWN_MILL',
     externalMillName: (formData.get('externalMillName') as string) || undefined,
     processingRatePerBag: formData.get('processingRatePerBag') || undefined,
     processingDate: (formData.get('processingDate') as string) || '',
-    status: (formData.get('status') as any) || 'IN_PROGRESS',
+    status: (formData.get('status') as 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED') || 'IN_PROGRESS',
     notes: (formData.get('notes') as string) || undefined,
   }
 
@@ -109,7 +109,7 @@ export async function createProcessingRunAction(
     })
 
     createdId = run.id
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to create processing run:', err)
     return {
       error: 'Failed to record processing run. Please check details and try again.',
@@ -169,7 +169,7 @@ export async function addProcessingOutputAction(
         storageLocationId: data.storageLocationId,
       },
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to add processing output:', err)
     return {
       error: 'Failed to record processing output. Please try again.',
@@ -198,7 +198,7 @@ export async function deleteProcessingOutputAction(
     await db.processingOutput.delete({
       where: { id: outputId },
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to delete output:', err)
     return { error: 'Failed to remove output.' }
   }
@@ -278,7 +278,7 @@ export async function completeProcessingRunAction(
         data: { status: 'COMPLETED' },
       })
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to complete processing run:', err)
     return {
       error: 'Failed to complete processing run due to a transaction error.',

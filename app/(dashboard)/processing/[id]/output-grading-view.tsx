@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Plus,
   Trash2,
-  Building2,
   AlertCircle,
   Clock,
   Layers,

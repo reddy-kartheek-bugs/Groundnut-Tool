@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
-import { contactSchema, CreateContactInput } from './rules'
+import { contactSchema, CreateContactInput, ContactType } from './rules'
 
 export type ContactFormState = {
   error?: string
@@ -22,7 +22,7 @@ export async function createContactAction(
     name: (formData.get('name') as string) || '',
     phone: (formData.get('phone') as string) || '',
     location: (formData.get('location') as string) || '',
-    contactType: (formData.get('contactType') as any) || 'FARMER',
+    contactType: (formData.get('contactType') as ContactType) || 'FARMER',
     notes: (formData.get('notes') as string) || '',
   }
 
@@ -66,7 +66,7 @@ export async function updateContactAction(
     name: (formData.get('name') as string) || '',
     phone: (formData.get('phone') as string) || '',
     location: (formData.get('location') as string) || '',
-    contactType: (formData.get('contactType') as any) || 'FARMER',
+    contactType: (formData.get('contactType') as ContactType) || 'FARMER',
     notes: (formData.get('notes') as string) || '',
   }
 

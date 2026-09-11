@@ -48,7 +48,7 @@ export async function createStorageLocationAction(
         description: data.description || null,
       },
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to create storage location:', err)
     return {
       error: 'Failed to create storage location. Please try again.',

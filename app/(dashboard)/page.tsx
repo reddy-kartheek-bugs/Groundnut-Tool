@@ -3,18 +3,41 @@ import {
   IndianRupee,
   Warehouse,
   ShoppingBag,
-  Tag,
   UserPlus,
   ArrowUpRight,
   ArrowDownLeft,
   CalendarCheck,
   Users,
   Plus,
+  Clock,
+  CheckCircle2,
+  Wheat,
+  Layers,
 } from 'lucide-react'
 import { getContactCounts } from '@/modules/contacts/queries'
+import { getSupplierBalances } from '@/modules/procurement/queries'
+import { getStockSummary } from '@/modules/inventory/queries'
+import { getPendingTasks } from '@/modules/tasks/queries'
+import { completeTaskAction } from '@/modules/tasks/actions'
+
+export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
-  const contactCounts = await getContactCounts()
+  const [contactCounts, supplierBalances, stockSummary, pendingTasks] = await Promise.all([
+    getContactCounts(),
+    getSupplierBalances(),
+    getStockSummary(),
+    getPendingTasks(4),
+  ])
+
+  // Total Payables from real supplier balances
+  const totalPayablesDue = supplierBalances.reduce(
+    (acc, item) => acc + item.totalAmountDue,
+    0
+  )
+  const activePayableSuppliersCount = supplierBalances.filter(
+    (item) => item.totalAmountDue > 0
+  ).length
 
   return (
     <div className="space-y-6">
@@ -25,6 +48,13 @@ export default async function DashboardPage() {
           <p className="text-sm text-[#65705F] mt-1">Groundnut procurement, processing & credit tracking</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/purchases/new"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Purchase</span>
+          </Link>
           <Link
             href="/contacts/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
@@ -37,7 +67,7 @@ export default async function DashboardPage() {
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Receivables KPI */}
+        {/* Receivables KPI (Phase 4) */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider">To Receive</span>
@@ -50,12 +80,12 @@ export default async function DashboardPage() {
             <p className="text-xs text-[#65705F] mt-1">Customer credit outstanding</p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-            <span className="text-[#65705F]">Phase 4 feature</span>
+            <span className="text-[#65705F]">Phase 4 (Sales)</span>
             <Link href="/sales" className="text-[#3F6B3A] hover:underline font-bold">View Sales →</Link>
           </div>
         </div>
 
-        {/* Payables KPI */}
+        {/* Payables KPI (Live Data from Phase 2) */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#B94A4A] uppercase tracking-wider">To Pay</span>
@@ -64,34 +94,48 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            <p className="text-2xl font-extrabold text-[#283128]">₹0</p>
-            <p className="text-xs text-[#65705F] mt-1">Suppliers & labor payables</p>
+            <p className="text-2xl font-extrabold text-[#283128]">
+              ₹{totalPayablesDue.toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-[#65705F] mt-1">
+              Owed to {activePayableSuppliersCount} supplier{activePayableSuppliersCount === 1 ? '' : 's'}
+            </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-            <span className="text-[#65705F]">Phase 2 feature</span>
-            <Link href="/purchases" className="text-[#B94A4A] hover:underline font-bold">View Purchases →</Link>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6B3A]">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Live Balance
+            </span>
+            <Link href="/money" className="text-[#B94A4A] hover:underline font-bold">Payables →</Link>
           </div>
         </div>
 
-        {/* Raw Stock KPI */}
+        {/* Raw Stock KPI (Live Data from Phase 3) */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#C8943D] uppercase tracking-wider">Raw Stock</span>
             <div className="w-10 h-10 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] flex items-center justify-center text-[#C8943D]">
-              <Warehouse className="w-5 h-5" />
+              <Wheat className="w-5 h-5" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="text-2xl font-extrabold text-[#283128]">0 kg</p>
-            <p className="text-xs text-[#65705F] mt-1">0 equiv. bags (43kg ref)</p>
+            <p className="text-2xl font-extrabold text-[#283128]">
+              {stockSummary.totalRawKg.toLocaleString('en-IN')} kg
+            </p>
+            <p className="text-xs text-[#65705F] mt-1">
+              {stockSummary.totalRawBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags (43kg)
+            </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-            <span className="text-[#65705F]">Phase 3 feature</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6B3A]">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              In Storage
+            </span>
             <Link href="/stock" className="text-[#C8943D] hover:underline font-bold">Check Storage →</Link>
           </div>
         </div>
 
-        {/* Processed Stock KPI */}
+        {/* Processed Stock KPI (Live Data from Phase 3) */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs relative overflow-hidden group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider">Processed Stock</span>
@@ -100,12 +144,19 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            <p className="text-2xl font-extrabold text-[#283128]">0 kg</p>
-            <p className="text-xs text-[#65705F] mt-1">Graded kernels & pods</p>
+            <p className="text-2xl font-extrabold text-[#283128]">
+              {stockSummary.totalProcessedKg.toLocaleString('en-IN')} kg
+            </p>
+            <p className="text-xs text-[#65705F] mt-1">
+              {stockSummary.totalProcessedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags
+            </p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-            <span className="text-[#65705F]">Phase 3 feature</span>
-            <Link href="/processing" className="text-[#3F6B3A] hover:underline font-bold">View Graded Stock →</Link>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6B3A]">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Graded Kernels
+            </span>
+            <Link href="/stock?status=PROCESSED" className="text-[#3F6B3A] hover:underline font-bold">View Stock →</Link>
           </div>
         </div>
       </div>
@@ -128,7 +179,7 @@ export default async function DashboardPage() {
           </Link>
 
           <Link
-            href="/purchases"
+            href="/purchases/new"
             className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FAF4E6] hover:border-[#C8943D] text-[#283128] transition-all group"
           >
             <div className="w-8 h-8 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] flex items-center justify-center">
@@ -141,15 +192,15 @@ export default async function DashboardPage() {
           </Link>
 
           <Link
-            href="/sales"
-            className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#EBF2E8] hover:border-[#3F6B3A] text-[#283128] transition-all group opacity-75"
+            href="/processing/new"
+            className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FAF4E6] hover:border-[#C8943D] text-[#283128] transition-all group"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] flex items-center justify-center">
-              <Tag className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] flex items-center justify-center">
+              <Layers className="w-4 h-4" />
             </div>
             <div className="text-left">
-              <p className="text-xs font-bold">Record Sale</p>
-              <p className="text-[10px] text-[#65705F]">Phase 4</p>
+              <p className="text-xs font-bold">Start Processing</p>
+              <p className="text-[10px] text-[#65705F]">Mill pod run</p>
             </div>
           </Link>
 
@@ -168,14 +219,14 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Main Grid: Phase 1 Active Module (Contacts Summary) & Tasks Placeholder */}
+      {/* Main Grid: Directory Contacts & Daily Follow-ups */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Active Module Status: Contacts */}
+        {/* Contacts Directory Summary */}
         <div className="lg:col-span-2 bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-[#3F6B3A]" />
-              <h2 className="text-base font-bold text-[#283128]">Directory Contacts (Phase 1)</h2>
+              <h2 className="text-base font-bold text-[#283128]">Directory Contacts</h2>
             </div>
             <Link href="/contacts" className="text-xs text-[#3F6B3A] hover:underline font-bold">
               Manage Contacts ({contactCounts.ALL}) →
@@ -217,20 +268,79 @@ export default async function DashboardPage() {
         {/* Tasks & Follow-ups Card */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs flex flex-col justify-between">
           <div>
-            <div className="flex items-center gap-2 pb-3 border-b border-[#DDD8C9]">
-              <CalendarCheck className="w-5 h-5 text-[#C8943D]" />
-              <h2 className="text-base font-bold text-[#283128]">Daily Follow-ups</h2>
+            <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
+              <div className="flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5 text-[#C8943D]" />
+                <h2 className="text-base font-bold text-[#283128]">Daily Follow-ups</h2>
+              </div>
+              <span className="text-xs font-bold text-[#C8943D] bg-[#FAF4E6] px-2 py-0.5 rounded-md border border-[#E8D5AC]">
+                {pendingTasks.length} Pending
+              </span>
             </div>
-            <div className="mt-4 text-center py-6 text-[#65705F] space-y-2">
-              <CalendarCheck className="w-8 h-8 mx-auto text-[#65705F]/60" />
-              <p className="text-sm font-bold text-[#283128]">No urgent follow-ups today</p>
-              <p className="text-xs text-[#65705F] max-w-xs mx-auto">
-                Payment collection & supplier payables tasks are auto-generated when transactions with balances are saved.
-              </p>
-            </div>
+
+            {pendingTasks.length === 0 ? (
+              <div className="mt-4 text-center py-6 text-[#65705F] space-y-2">
+                <CheckCircle2 className="w-8 h-8 mx-auto text-[#3F6B3A]" />
+                <p className="text-sm font-bold text-[#283128]">No urgent follow-ups today</p>
+                <p className="text-xs text-[#65705F] max-w-xs mx-auto">
+                  Payment collection & supplier payables tasks are auto-generated when transactions with balances are saved.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {pendingTasks.map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] flex items-start justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-[#283128] line-clamp-1">{t.title}</p>
+                      <div className="flex items-center gap-2 text-[11px] text-[#65705F]">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-[#65705F]" />
+                          {new Date(t.dueDate).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                          })}
+                        </span>
+                        {t.isOverdue && (
+                          <span className="text-[10px] font-bold text-[#B94A4A] bg-[#FDF2F2] px-1.5 py-0.2 rounded border border-[#F4C7C7]">
+                            Overdue
+                          </span>
+                        )}
+                        {t.relatedPurchase && (
+                          <Link
+                            href={`/purchases/${t.relatedPurchase.id}`}
+                            className="font-bold text-[#3F6B3A] hover:underline"
+                          >
+                            {t.relatedPurchase.purchaseNumber}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                    <form
+                      action={async () => {
+                        'use server'
+                        await completeTaskAction(t.id)
+                      }}
+                    >
+                      <button
+                        type="submit"
+                        className="p-1.5 text-[#65705F] hover:text-[#3F6B3A] hover:bg-[#EBF2E8] rounded-lg transition-colors cursor-pointer"
+                        title="Mark Done"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                      </button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div className="pt-3 border-t border-[#DDD8C9] text-center">
-            <span className="text-xs text-[#65705F]">Tasks module activates in Phase 6</span>
+            <Link href="/money" className="text-xs text-[#3F6B3A] hover:underline font-bold">
+              View All Payables & Follow-ups →
+            </Link>
           </div>
         </div>
       </div>

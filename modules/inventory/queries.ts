@@ -122,7 +122,7 @@ export async function getStorageLocationById(id: string) {
   let processedKg = 0
   let processedBags = 0
 
-  const stocks = location.stocks.map((s: Stock & Record<string, any>) => {
+  const stocks = location.stocks.map((s) => {
     const kg = Number(s.quantityKg)
     const bags = Number(s.equivalentBags)
     if (s.status === 'RAW') {
@@ -168,7 +168,7 @@ export async function getStockSummary() {
   let totalProcessedKg = 0
   let totalProcessedBags = 0
 
-  const formattedStocks = stocks.map((s: any) => {
+  const formattedStocks = stocks.map((s) => {
     const kg = Number(s.quantityKg)
     const bags = Number(s.equivalentBags)
 
@@ -215,7 +215,7 @@ export async function getAvailableRawStock() {
     orderBy: { createdAt: 'desc' },
   })
 
-  return rawStocks.map((s: any) => ({
+  return rawStocks.map((s) => ({
     ...s,
     quantityKg: Number(s.quantityKg),
     equivalentBags: Number(s.equivalentBags),

@@ -16,7 +16,6 @@ import {
   AlertCircle,
   Loader2,
   CheckCircle2,
-  HelpCircle,
   Building2,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -41,7 +40,6 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
     new Date().toISOString().split('T')[0]
   )
   const [variety, setVariety] = useState('TMV-2')
-  const [stockState, setStockState] = useState<'RAW' | 'PROCESSED'>('RAW')
 
   const [totalWeightKg, setTotalWeightKg] = useState<string>('')
   const [refBagWeightKg, setRefBagWeightKg] = useState<string>('43')
@@ -121,7 +119,7 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
               <button
                 key={type.id}
                 type="button"
-                onClick={() => setSourceType(type.id as any)}
+                onClick={() => setSourceType(type.id as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER')}
                 className={cn(
                   'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all text-center cursor-pointer',
                   sourceType === type.id
@@ -409,7 +407,7 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
                 <select
                   name="initialPaymentMethod"
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as any)}
+                  onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
                   className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
                 >
                   <option value="CASH">Cash</option>

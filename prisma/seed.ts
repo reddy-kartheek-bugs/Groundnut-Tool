@@ -1,6 +1,5 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, ContactType } from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import { ContactType } from '../modules/contacts/rules'
 
 const prisma = new PrismaClient()
 
@@ -78,7 +77,7 @@ async function main() {
     })
     if (!existing) {
       await prisma.contact.create({
-        data: c as any,
+        data: c,
       })
       console.log(`Created contact: ${c.name} (${c.contactType})`)
     }

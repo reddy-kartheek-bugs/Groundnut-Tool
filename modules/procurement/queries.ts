@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { Prisma } from '@prisma/client'
+import { PaymentStatus, Prisma } from '@prisma/client'
 
 export async function getPurchases(options?: {
   supplierId?: string
@@ -14,7 +14,7 @@ export async function getPurchases(options?: {
   }
 
   if (options?.paymentStatus && options.paymentStatus !== 'ALL') {
-    where.paymentStatus = options.paymentStatus as any
+    where.paymentStatus = options.paymentStatus as PaymentStatus
   }
 
   if (options?.search && options.search.trim() !== '') {

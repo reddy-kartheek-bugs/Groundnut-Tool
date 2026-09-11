@@ -29,7 +29,7 @@ export async function decrypt(sessionToken: string): Promise<SessionPayload | nu
       algorithms: ['HS256'],
     })
     return payload as unknown as SessionPayload
-  } catch (error) {
+  } catch {
     return null
   }
 }

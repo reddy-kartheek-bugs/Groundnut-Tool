@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import Link from 'next/link'
 import { createContactAction } from '@/modules/contacts/actions'
-import { ArrowLeft, UserPlus, Phone, MapPin, Tag, FileText, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, UserPlus, Phone, MapPin } from 'lucide-react'
 
 export default function NewContactPage() {
   const [state, formAction, isPending] = useActionState(createContactAction, null)

@@ -223,7 +223,7 @@ export default async function StockPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60">
-                {filteredStocks.map((stock: any) => (
+                {filteredStocks.map((stock) => (
                   <tr key={stock.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {stock.status === 'RAW' ? (
