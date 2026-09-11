@@ -264,6 +264,14 @@ export default async function StockPage({
                           {stock.sourcePurchase.purchaseNumber} ({stock.sourcePurchase.supplier.name})
                           <ArrowUpRight className="w-3 h-3" />
                         </Link>
+                      ) : stock.sourceProcessingOutput ? (
+                        <Link
+                          href={`/processing/${stock.sourceProcessingOutput.processingId}`}
+                          className="inline-flex items-center gap-1 text-[#C8943D] font-semibold hover:underline"
+                        >
+                          {stock.sourceProcessingOutput.processing.processingNumber} (Milled)
+                          <ArrowUpRight className="w-3 h-3" />
+                        </Link>
                       ) : stock.notes ? (
                         <span>{stock.notes}</span>
                       ) : (

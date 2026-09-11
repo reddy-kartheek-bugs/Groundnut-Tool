@@ -166,6 +166,13 @@ export async function getStockSummary() {
     include: {
       storageLocation: { select: { id: true, name: true } },
       sourcePurchase: { select: { purchaseNumber: true, supplier: { select: { name: true } } } },
+      sourceProcessingOutput: {
+        select: {
+          id: true,
+          processingId: true,
+          processing: { select: { processingNumber: true } },
+        },
+      },
     },
     orderBy: { updatedAt: 'desc' },
   })
