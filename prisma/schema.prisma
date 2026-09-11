@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContactType {
+  FARMER
+  BROKER
+  TRADER
+  CUSTOMER
+  BOTH
+}
+
+enum SourceType {
+  DIRECT_FARMER
+  BROKER
+  OTHER_TRADER
+}
+
+enum StockState {
+  RAW
+  PROCESSED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+}
+
+enum TaskType {
+  COLLECT_PAYMENT
+  PAY_SUPPLIER
+  DELIVERY
+  PROCUREMENT
+  PROCESSING
+  OTHER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  DONE
+  OVERDUE
+}
+
+enum MillType {
+  OWN_MILL
+  MONTHLY_RENTED_MILL
+  EXTERNAL_MILL
+}
+
+enum ProcessingStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Contact {
+  id          String      @id @default(cuid())
+  name        String
+  phone       String?
+  location    String?
+  contactType ContactType @default(FARMER) @map("contact_type")
+  notes       String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  suppliedPurchases Purchase[] @relation("SupplierPurchases")
+  brokeredPurchases Purchase[] @relation("BrokerPurchases")
+  tasks             Task[]
+
+  @@map("contacts")
+}
+
+model StorageLocation {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  purchases         Purchase[]
+  stocks            Stock[]
+  processingOutputs ProcessingOutput[]
+
+  @@map("storage_locations")
+}
+
+model Purchase {
+  id                   String           @id @default(cuid())
+  purchaseNumber       String           @unique @map("purchase_number")
+  supplierId           String           @map("supplier_id")
+  supplier             Contact          @relation("SupplierPurchases", fields: [supplierId], references: [id])
+  purchaseDate         DateTime         @default(now()) @map("purchase_date")
+  sourceType           SourceType       @default(DIRECT_FARMER) @map("source_type")
+  brokerId             String?          @map("broker_id")
+  broker               Contact?         @relation("BrokerPurchases", fields: [brokerId], references: [id])
+  variety              String           @default("TMV-2")
+  stockState           StockState       @default(RAW) @map("stock_state")
+  storageLocationId    String?          @map("storage_location_id")
+  storageLocation      StorageLocation? @relation(fields: [storageLocationId], references: [id])
+  totalWeightKg        Decimal          @map("total_weight_kg") @db.Decimal(12, 3)
+  referenceBagWeightKg Decimal          @default(43) @map("reference_bag_weight_kg") @db.Decimal(8, 2)
+  equivalentBags       Decimal          @map("equivalent_bags") @db.Decimal(12, 4)
+  ratePerBag           Decimal          @map("rate_per_bag") @db.Decimal(12, 2)
+  totalAmount          Decimal          @map("total_amount") @db.Decimal(14, 2)
+  amountPaid           Decimal          @default(0) @map("amount_paid") @db.Decimal(14, 2)
+  amountDue            Decimal          @map("amount_due") @db.Decimal(14, 2)
+  paymentStatus        PaymentStatus    @default(UNPAID) @map("payment_status")
+  notes                String?
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  payments PurchasePayment[]
+  tasks    Task[]
+  stocks   Stock[]
+
+  @@map("purchases")
+}
+
+model Stock {
+  id                       String            @id @default(cuid())
+  storageLocationId        String            @map("storage_location_id")
+  storageLocation          StorageLocation   @relation(fields: [storageLocationId], references: [id])
+  variety                  String
+  quality                  String?
+  sizeGrade                String?           @map("size_grade")
+  quantityKg               Decimal           @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags           Decimal           @map("equivalent_bags") @db.Decimal(12, 4)
+  status                   StockState
+  sourcePurchaseId         String?           @map("source_purchase_id")
+  sourcePurchase           Purchase?         @relation(fields: [sourcePurchaseId], references: [id], onDelete: SetNull)
+  sourceProcessingOutputId String?           @map("source_processing_output_id")
+  sourceProcessingOutput   ProcessingOutput? @relation(fields: [sourceProcessingOutputId], references: [id], onDelete: SetNull)
+  notes                    String?
+  createdAt                DateTime          @default(now()) @map("created_at")
+  updatedAt                DateTime          @updatedAt @map("updated_at")
+
+  processings Processing[]
+
+  @@map("stock")
+}
+
+model Processing {
+  id                   String           @id @default(cuid())
+  processingNumber     String           @unique @map("processing_number")
+  processingDate       DateTime         @default(now()) @map("processing_date")
+  sourceStockId        String           @map("source_stock_id")
+  sourceStock          Stock            @relation(fields: [sourceStockId], references: [id])
+  inputQuantityKg      Decimal          @map("input_quantity_kg") @db.Decimal(12, 3)
+  inputEquivalentBags  Decimal          @map("input_equivalent_bags") @db.Decimal(12, 4)
+  millType             MillType         @default(OWN_MILL) @map("mill_type")
+  externalMillName     String?          @map("external_mill_name")
+  processingRatePerBag Decimal?         @map("processing_rate_per_bag") @db.Decimal(10, 2)
+  processingCost       Decimal?         @map("processing_cost") @db.Decimal(12, 2)
+  status               ProcessingStatus @default(PLANNED)
+  notes                String?
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  outputs ProcessingOutput[]
+
+  @@map("processing")
+}
+
+model ProcessingOutput {
+  id                String          @id @default(cuid())
+  processingId      String          @map("processing_id")
+  processing        Processing      @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  quality           String
+  sizeGrade         String          @map("size_grade")
+  quantityKg        Decimal         @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags    Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
+  storageLocationId String          @map("storage_location_id")
+  storageLocation   StorageLocation @relation(fields: [storageLocationId], references: [id])
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  stocks Stock[]
+
+  @@map("processing_outputs")
+}
+
+model PurchasePayment {
+  id            String        @id @default(cuid())
+  purchaseId    String        @map("purchase_id")
+  purchase      Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  paymentDate   DateTime      @default(now()) @map("payment_date")
+  amount        Decimal       @db.Decimal(14, 2)
+  paymentMethod PaymentMethod @map("payment_method")
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  @@map("purchase_payments")
+}
+
+model Task {
+  id                String     @id @default(cuid())
+  title             String
+  description       String?
+  taskType          TaskType   @map("task_type")
+  dueDate           DateTime   @map("due_date")
+  priority          Priority   @default(MEDIUM)
+  status            TaskStatus @default(PENDING)
+  relatedContactId  String?    @map("related_contact_id")
+  relatedContact    Contact?   @relation(fields: [relatedContactId], references: [id])
+  relatedPurchaseId String?    @map("related_purchase_id")
+  relatedPurchase   Purchase?  @relation(fields: [relatedPurchaseId], references: [id])
+  notes             String?
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  @@map("tasks")
+}
+

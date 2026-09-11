@@ -1,0 +1,20 @@
+import { clsx, type ClassValue } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export function formatCurrency(amount: number | string | null | undefined): string {
+  if (amount === null || amount === undefined || isNaN(Number(amount))) return '₹0'
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Number(amount))
+}
+
+export function formatWeight(kg: number | string | null | undefined): string {
+  if (kg === null || kg === undefined || isNaN(Number(kg))) return '0 kg'
+  return `${Number(kg).toLocaleString('en-IN')} kg`
+}

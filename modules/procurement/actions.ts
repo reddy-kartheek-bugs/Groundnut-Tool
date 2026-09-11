@@ -1,0 +1,306 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/auth'
+import {
+  calculateEquivalentBags,
+  calculateTotalAmount,
+  createPurchaseSchema,
+  recordPurchasePaymentSchema,
+} from './rules'
+
+export type ActionState = {
+  error?: string
+  fieldErrors?: Record<string, string[]>
+  success?: boolean
+  purchaseId?: string
+}
+
+async function generatePurchaseNumber(): Promise<string> {
+  const count = await db.purchase.count()
+  const nextNum = count + 1
+  const padded = String(nextNum).padStart(5, '0')
+  const candidate = `P-${padded}`
+
+  const existing = await db.purchase.findUnique({
+    where: { purchaseNumber: candidate },
+  })
+
+  if (existing) {
+    // Fallback if collision
+    return `P-${Date.now().toString().slice(-6)}`
+  }
+
+  return candidate
+}
+
+export async function createPurchaseAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    supplierId: (formData.get('supplierId') as string) || '',
+    sourceType: (formData.get('sourceType') as any) || 'DIRECT_FARMER',
+    brokerId: (formData.get('brokerId') as string) || null,
+    purchaseDate: (formData.get('purchaseDate') as string) || '',
+    variety: (formData.get('variety') as string) || 'TMV-2',
+    stockState: (formData.get('stockState') as any) || 'RAW',
+    storageLocationId: (formData.get('storageLocationId') as string) || null,
+    totalWeightKg: formData.get('totalWeightKg'),
+    referenceBagWeightKg: formData.get('referenceBagWeightKg') || '43',
+    ratePerBag: formData.get('ratePerBag'),
+    initialPayment: formData.get('initialPayment') || '0',
+    initialPaymentMethod: (formData.get('initialPaymentMethod') as any) || null,
+    notes: (formData.get('notes') as string) || '',
+  }
+
+  const validated = createPurchaseSchema.safeParse(rawData)
+
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  const data = validated.data
+  const equivalentBags = calculateEquivalentBags(data.totalWeightKg, data.referenceBagWeightKg)
+  const totalAmount = calculateTotalAmount(equivalentBags, data.ratePerBag)
+
+  const initialPayment = data.initialPayment || 0
+  if (initialPayment > totalAmount) {
+    return {
+      error: `Initial payment (₹${initialPayment}) cannot exceed total purchase amount (₹${totalAmount}).`,
+    }
+  }
+
+  const amountPaid = initialPayment
+  const amountDue = Math.round((totalAmount - amountPaid) * 100) / 100
+
+  let paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'UNPAID'
+  if (amountDue === 0) {
+    paymentStatus = 'PAID'
+  } else if (amountPaid > 0) {
+    paymentStatus = 'PARTIAL'
+  }
+
+  let createdPurchaseId = ''
+
+  try {
+    const purchaseNumber = await generatePurchaseNumber()
+    const purchaseDate = new Date(data.purchaseDate)
+
+    const supplier = await db.contact.findUnique({
+      where: { id: data.supplierId },
+    })
+
+    if (!supplier) {
+      return { error: 'Selected supplier was not found.' }
+    }
+
+    await db.$transaction(async (tx) => {
+      // 0. Ensure a storage location exists
+      let targetLocationId = data.storageLocationId
+      if (!targetLocationId) {
+        let firstLoc = await tx.storageLocation.findFirst()
+        if (!firstLoc) {
+          firstLoc = await tx.storageLocation.create({
+            data: {
+              name: 'Main Room 1',
+              description: 'Primary storage room for raw and processed groundnut stock',
+            },
+          })
+        }
+        targetLocationId = firstLoc.id
+      }
+
+      const purchase = await tx.purchase.create({
+        data: {
+          purchaseNumber,
+          supplierId: data.supplierId,
+          sourceType: data.sourceType,
+          brokerId: data.sourceType === 'BROKER' ? data.brokerId : null,
+          purchaseDate,
+          variety: data.variety,
+          stockState: data.stockState,
+          storageLocationId: targetLocationId,
+          totalWeightKg: data.totalWeightKg,
+          referenceBagWeightKg: data.referenceBagWeightKg,
+          equivalentBags,
+          ratePerBag: data.ratePerBag,
+          totalAmount,
+          amountPaid,
+          amountDue,
+          paymentStatus,
+          notes: data.notes || null,
+        },
+      })
+
+      createdPurchaseId = purchase.id
+
+      // 1. Create Stock entry for this purchase
+      await tx.stock.create({
+        data: {
+          storageLocationId: targetLocationId,
+          variety: data.variety,
+          quantityKg: data.totalWeightKg,
+          equivalentBags,
+          status: data.stockState,
+          sourcePurchaseId: purchase.id,
+          notes: `Purchased via ${purchaseNumber} from ${supplier.name}`,
+        },
+      })
+
+      // 2. Record Initial Payment if any
+      if (initialPayment > 0 && data.initialPaymentMethod) {
+        await tx.purchasePayment.create({
+          data: {
+            purchaseId: purchase.id,
+            paymentDate: purchaseDate,
+            amount: initialPayment,
+            paymentMethod: data.initialPaymentMethod,
+            notes: 'Initial payment at time of purchase entry',
+          },
+        })
+      }
+
+      // 3. Auto-create Task if amount_due > 0
+      if (amountDue > 0) {
+        const dueDate = new Date(purchaseDate.getTime() + 7 * 24 * 60 * 60 * 1000)
+        await tx.task.create({
+          data: {
+            title: `Pay balance ₹${amountDue.toLocaleString('en-IN')} to ${supplier.name}`,
+            description: `Outstanding payment for Purchase ${purchaseNumber} (${equivalentBags} bags ${data.variety})`,
+            taskType: 'PAY_SUPPLIER',
+            dueDate,
+            priority: 'HIGH',
+            status: 'PENDING',
+            relatedContactId: data.supplierId,
+            relatedPurchaseId: purchase.id,
+          },
+        })
+      }
+    })
+  } catch (err: any) {
+    console.error('Failed to create purchase:', err)
+    return {
+      error: 'Failed to record purchase. Please verify details and try again.',
+    }
+  }
+
+  revalidatePath('/purchases')
+  revalidatePath('/stock')
+  revalidatePath('/processing')
+  revalidatePath('/money')
+  revalidatePath('/dashboard')
+  redirect(`/purchases/${createdPurchaseId}`)
+}
+
+export async function recordPurchasePaymentAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    purchaseId: (formData.get('purchaseId') as string) || '',
+    paymentDate: (formData.get('paymentDate') as string) || '',
+    amount: formData.get('amount'),
+    paymentMethod: (formData.get('paymentMethod') as any) || 'CASH',
+    notes: (formData.get('notes') as string) || '',
+  }
+
+  const validated = recordPurchasePaymentSchema.safeParse(rawData)
+
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  const { purchaseId, paymentDate, amount, paymentMethod, notes } = validated.data
+
+  try {
+    await db.$transaction(async (tx) => {
+      const purchase = await tx.purchase.findUnique({
+        where: { id: purchaseId },
+        include: { supplier: true },
+      })
+
+      if (!purchase) {
+        throw new Error('Purchase record not found.')
+      }
+
+      const currentAmountDue = Number(purchase.amountDue)
+      const currentAmountPaid = Number(purchase.amountPaid)
+      const totalAmount = Number(purchase.totalAmount)
+
+      if (currentAmountDue <= 0) {
+        throw new Error('This purchase is already fully paid.')
+      }
+
+      if (amount > currentAmountDue) {
+        throw new Error(
+          `Payment amount (₹${amount}) cannot exceed remaining balance due of ₹${currentAmountDue}.`
+        )
+      }
+
+      // Add additive payment record
+      await tx.purchasePayment.create({
+        data: {
+          purchaseId,
+          paymentDate: new Date(paymentDate),
+          amount,
+          paymentMethod,
+          notes: notes || null,
+        },
+      })
+
+      const newAmountPaid = Math.round((currentAmountPaid + amount) * 100) / 100
+      const newAmountDue = Math.round((totalAmount - newAmountPaid) * 100) / 100
+
+      let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'PARTIAL'
+      if (newAmountDue <= 0) {
+        newStatus = 'PAID'
+      }
+
+      // Update purchase totals and status
+      await tx.purchase.update({
+        where: { id: purchaseId },
+        data: {
+          amountPaid: newAmountPaid,
+          amountDue: Math.max(0, newAmountDue),
+          paymentStatus: newStatus,
+        },
+      })
+
+      // If fully paid, resolve any linked PAY_SUPPLIER task
+      if (newStatus === 'PAID') {
+        await tx.task.updateMany({
+          where: {
+            relatedPurchaseId: purchaseId,
+            taskType: 'PAY_SUPPLIER',
+            status: 'PENDING',
+          },
+          data: {
+            status: 'DONE',
+          },
+        })
+      }
+    })
+  } catch (err: any) {
+    console.error('Error recording payment:', err)
+    return {
+      error: err.message || 'Could not record payment. Please try again.',
+    }
+  }
+
+  revalidatePath('/purchases')
+  revalidatePath(`/purchases/${purchaseId}`)
+  revalidatePath('/money')
+  revalidatePath('/dashboard')
+  return { success: true }
+}

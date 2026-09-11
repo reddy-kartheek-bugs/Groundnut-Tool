@@ -1,0 +1,422 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import {
+  ArrowLeft,
+  Cog,
+  CheckCircle2,
+  Plus,
+  Trash2,
+  Building2,
+  AlertCircle,
+  Clock,
+  Layers,
+} from 'lucide-react'
+import {
+  addProcessingOutputAction,
+  completeProcessingRunAction,
+  deleteProcessingOutputAction,
+} from '@/modules/processing/actions'
+import { calculateEquivalentBags } from '@/modules/inventory/rules'
+
+type ProcessingDetailProps = {
+  run: {
+    id: string
+    processingNumber: string
+    processingDate: Date
+    inputQuantityKg: number
+    inputEquivalentBags: number
+    millType: string
+    externalMillName?: string | null
+    processingRatePerBag?: number | null
+    processingCost?: number | null
+    status: string
+    notes?: string | null
+    sourceStock: {
+      variety: string
+      storageLocation: { name: string }
+      sourcePurchase?: { purchaseNumber: string; supplier: { name: string } } | null
+    }
+    outputs: Array<{
+      id: string
+      quality: string
+      sizeGrade: string
+      quantityKg: number
+      equivalentBags: number
+      storageLocationId: string
+      storageLocation: { name: string }
+    }>
+    totalOutputKg: number
+    totalOutputBags: number
+  }
+  locations: Array<{ id: string; name: string }>
+}
+
+export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
+  const [outputQuality, setOutputQuality] = useState('')
+  const [outputGrade, setOutputGrade] = useState('Grade A')
+  const [outputKg, setOutputKg] = useState('')
+  const [targetLocationId, setTargetLocationId] = useState(locations[0]?.id || '')
+
+  const [addError, setAddError] = useState<string | null>(null)
+  const [addLoading, setAddLoading] = useState(false)
+
+  const [completeError, setCompleteError] = useState<string | null>(null)
+  const [completeLoading, setCompleteLoading] = useState(false)
+
+  const numericOutputKg = parseFloat(outputKg) || 0
+  const derivedOutputBags = calculateEquivalentBags(numericOutputKg, 43)
+
+  const weightDiffKg = Math.round((run.inputQuantityKg - run.totalOutputKg) * 1000) / 1000
+  const isCompleted = run.status === 'COMPLETED'
+
+  async function handleAddOutput(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setAddLoading(true)
+    setAddError(null)
+
+    const formData = new FormData(e.currentTarget)
+    formData.append('processingId', run.id)
+
+    const res = await addProcessingOutputAction(null, formData)
+
+    setAddLoading(false)
+
+    if (res?.error) {
+      setAddError(res.error)
+    } else {
+      setOutputQuality('')
+      setOutputKg('')
+    }
+  }
+
+  async function handleDeleteOutput(outputId: string) {
+    if (confirm('Remove this output grade entry?')) {
+      const res = await deleteProcessingOutputAction(outputId, run.id)
+      if (res?.error) {
+        alert(res.error)
+      }
+    }
+  }
+
+  async function handleCompleteRun() {
+    if (run.outputs.length === 0) {
+      alert('Please add at least one output grade before completing the processing run.')
+      return
+    }
+
+    if (
+      confirm(
+        `Complete Processing Run ${run.processingNumber}? This will deduct ${run.inputQuantityKg} kg from raw stock and add ${run.totalOutputKg} kg to processed inventory.`
+      )
+    ) {
+      setCompleteLoading(true)
+      setCompleteError(null)
+
+      const res = await completeProcessingRunAction(run.id)
+      setCompleteLoading(false)
+
+      if (res?.error) {
+        setCompleteError(res.error)
+      }
+    }
+  }
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/processing"
+            className="w-10 h-10 rounded-xl bg-white border border-[#DDD8C9] text-[#65705F] hover:text-[#283128] flex items-center justify-center transition-colors shadow-2xs"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-[#283128] tracking-tight">
+                Run #{run.processingNumber}
+              </h1>
+              {isCompleted ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] text-xs font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  COMPLETED
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] text-xs font-bold">
+                  <Clock className="w-3.5 h-3.5" />
+                  IN PROGRESS
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#65705F]">
+              Milled on{' '}
+              {new Date(run.processingDate).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}{' '}
+              via{' '}
+              <span className="font-semibold text-[#283128]">
+                {run.millType === 'OWN_MILL'
+                  ? 'Own Mill'
+                  : run.millType === 'MONTHLY_RENTED_MILL'
+                  ? 'Rented Mill'
+                  : run.externalMillName}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {!isCompleted && (
+          <button
+            onClick={handleCompleteRun}
+            disabled={completeLoading || run.outputs.length === 0}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            {completeLoading ? 'Completing Transaction...' : 'Complete & Update Stock'}
+          </button>
+        )}
+      </div>
+
+      {completeError && (
+        <div className="p-4 text-xs font-semibold rounded-xl bg-[#FFF0F0] text-[#D93838] border border-[#FAD0D0] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          {completeError}
+        </div>
+      )}
+
+      {/* KPI Reconciliation Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+          <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
+            Raw Input Weight
+          </div>
+          <div className="text-2xl font-black text-[#283128] mt-1">
+            {run.inputQuantityKg.toLocaleString('en-IN')}{' '}
+            <span className="text-xs text-[#65705F]">kg</span>
+          </div>
+          <div className="text-xs font-semibold text-[#966B24] mt-0.5">
+            {run.inputEquivalentBags} bags ({run.sourceStock.variety})
+          </div>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+          <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
+            Recorded Outputs
+          </div>
+          <div className="text-2xl font-black text-[#3F6B3A] mt-1">
+            {run.totalOutputKg.toLocaleString('en-IN')}{' '}
+            <span className="text-xs text-[#65705F]">kg</span>
+          </div>
+          <div className="text-xs font-semibold text-[#3F6B3A] mt-0.5">
+            {run.totalOutputBags} bags ({run.outputs.length} grades)
+          </div>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+          <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
+            Weight Balance / Wastage
+          </div>
+          <div className="text-2xl font-black text-[#283128] mt-1">
+            {weightDiffKg > 0 ? `-${weightDiffKg.toLocaleString('en-IN')}` : weightDiffKg.toLocaleString('en-IN')}{' '}
+            <span className="text-xs text-[#65705F]">kg</span>
+          </div>
+          <div className="text-xs font-medium text-[#65705F] mt-0.5">
+            {run.inputQuantityKg > 0
+              ? `${((weightDiffKg / run.inputQuantityKg) * 100).toFixed(1)}% shell/wastage`
+              : '0%'}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left 2 Cols: Recorded Outputs Table */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <h2 className="font-bold text-[#283128] text-base flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#3F6B3A]" />
+                Recorded Output Grades
+              </h2>
+              <span className="text-xs font-semibold text-[#65705F]">
+                {run.outputs.length} Output Item{run.outputs.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {run.outputs.length === 0 ? (
+              <div className="p-10 text-center text-[#65705F] space-y-2">
+                <Cog className="w-8 h-8 mx-auto text-[#DDD8C9]" />
+                <p className="text-sm font-medium">No outputs recorded yet for this milling run.</p>
+                <p className="text-xs text-[#65705F]">
+                  Use the form on the right to add extracted kernel grades (e.g. Grade A, Grade B, Shells).
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-[#283128]">
+                  <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="py-3 px-4">Quality / Description</th>
+                      <th className="py-3 px-4">Grade</th>
+                      <th className="py-3 px-4 text-right">Weight (KG)</th>
+                      <th className="py-3 px-4 text-right">Bags</th>
+                      <th className="py-3 px-4">Storage Room</th>
+                      {!isCompleted && <th className="py-3 px-4 text-right">Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60">
+                    {run.outputs.map((out) => (
+                      <tr key={out.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-[#283128]">{out.quality}</td>
+                        <td className="py-3.5 px-4">
+                          <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
+                            {out.sizeGrade}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-[#283128]">
+                          {out.quantityKg.toLocaleString('en-IN')} kg
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
+                          {out.equivalentBags}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-medium text-[#283128]">
+                          {out.storageLocation.name}
+                        </td>
+                        {!isCompleted && (
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              onClick={() => handleDeleteOutput(out.id)}
+                              className="text-[#D93838] hover:text-[#B02020] p-1.5 rounded-lg hover:bg-[#FFF0F0] transition-colors"
+                              title="Delete output"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right 1 Col: Add Output Form */}
+        <div>
+          {!isCompleted ? (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
+              <h2 className="font-bold text-[#283128] text-base flex items-center gap-2 pb-3 border-b border-[#DDD8C9]/60">
+                <Plus className="w-4 h-4 text-[#3F6B3A]" />
+                Add Output Grade
+              </h2>
+
+              {addError && (
+                <div className="p-3 text-xs font-semibold rounded-xl bg-[#FFF0F0] text-[#D93838] border border-[#FAD0D0]">
+                  {addError}
+                </div>
+              )}
+
+              <form onSubmit={handleAddOutput} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                    Quality Description *
+                  </label>
+                  <input
+                    type="text"
+                    name="quality"
+                    required
+                    value={outputQuality}
+                    onChange={(e) => setOutputQuality(e.target.value)}
+                    placeholder="e.g. Premium Kernel, Broken Kernel, Shells"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                    Size Grade *
+                  </label>
+                  <select
+                    name="sizeGrade"
+                    value={outputGrade}
+                    onChange={(e) => setOutputGrade(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                  >
+                    <option value="Grade A">Grade A (70/80 Count)</option>
+                    <option value="Grade B">Grade B (80/90 Count)</option>
+                    <option value="Grade C">Grade C (Small / Split)</option>
+                    <option value="Waste">Waste / Shells / Hull</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                    Output Weight (KG) *
+                  </label>
+                  <input
+                    type="number"
+                    name="quantityKg"
+                    step="0.001"
+                    min="0.1"
+                    required
+                    value={outputKg}
+                    onChange={(e) => setOutputKg(e.target.value)}
+                    placeholder="e.g. 1450"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                  />
+                  {derivedOutputBags > 0 && (
+                    <div className="text-xs font-semibold text-[#3F6B3A] mt-1">
+                      ≈ {derivedOutputBags} bags (43kg ref)
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                    Storage Room *
+                  </label>
+                  <select
+                    name="storageLocationId"
+                    value={targetLocationId}
+                    onChange={(e) => setTargetLocationId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                  >
+                    {locations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={addLoading}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#3F6B3A] hover:bg-[#33562E] text-white font-bold text-sm shadow-xs disabled:opacity-50 transition-colors"
+                >
+                  {addLoading ? 'Recording...' : 'Add Output Grade'}
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center gap-2 text-[#3F6B3A] font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5" />
+                Run Reconciled & Closed
+              </div>
+              <p className="text-xs text-[#65705F]">
+                This processing run has been completed. Stock levels have been transactionally updated in the system.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

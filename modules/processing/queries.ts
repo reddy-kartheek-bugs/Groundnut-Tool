@@ -1,0 +1,94 @@
+import { db } from '@/lib/db'
+
+export async function getProcessingRuns(statusFilter?: string) {
+  const where: any = {}
+  if (statusFilter && statusFilter !== 'ALL') {
+    where.status = statusFilter
+  }
+
+  const runs = await db.processing.findMany({
+    where,
+    include: {
+      sourceStock: {
+        include: {
+          storageLocation: { select: { name: true } },
+          sourcePurchase: { select: { purchaseNumber: true, supplier: { select: { name: true } } } },
+        },
+      },
+      outputs: {
+        include: {
+          storageLocation: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  return runs.map((run: any) => {
+    let totalOutputKg = 0
+    let totalOutputBags = 0
+    run.outputs.forEach((o: any) => {
+      totalOutputKg += Number(o.quantityKg)
+      totalOutputBags += Number(o.equivalentBags)
+    })
+
+    return {
+      ...run,
+      inputQuantityKg: Number(run.inputQuantityKg),
+      inputEquivalentBags: Number(run.inputEquivalentBags),
+      processingRatePerBag: run.processingRatePerBag ? Number(run.processingRatePerBag) : null,
+      processingCost: run.processingCost ? Number(run.processingCost) : null,
+      totalOutputKg: Math.round(totalOutputKg * 1000) / 1000,
+      totalOutputBags: Math.round(totalOutputBags * 100) / 100,
+      outputCount: run.outputs.length,
+    }
+  })
+}
+
+export async function getProcessingRunById(id: string) {
+  const run = await db.processing.findUnique({
+    where: { id },
+    include: {
+      sourceStock: {
+        include: {
+          storageLocation: { select: { name: true } },
+          sourcePurchase: { select: { purchaseNumber: true, supplier: { select: { name: true } } } },
+        },
+      },
+      outputs: {
+        include: {
+          storageLocation: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  })
+
+  if (!run) return null
+
+  let totalOutputKg = 0
+  let totalOutputBags = 0
+
+  const outputs = run.outputs.map((o: any) => {
+    const kg = Number(o.quantityKg)
+    const bags = Number(o.equivalentBags)
+    totalOutputKg += kg
+    totalOutputBags += bags
+    return {
+      ...o,
+      quantityKg: kg,
+      equivalentBags: bags,
+    }
+  })
+
+  return {
+    ...run,
+    inputQuantityKg: Number(run.inputQuantityKg),
+    inputEquivalentBags: Number(run.inputEquivalentBags),
+    processingRatePerBag: run.processingRatePerBag ? Number(run.processingRatePerBag) : null,
+    processingCost: run.processingCost ? Number(run.processingCost) : null,
+    outputs,
+    totalOutputKg: Math.round(totalOutputKg * 1000) / 1000,
+    totalOutputBags: Math.round(totalOutputBags * 100) / 100,
+  }
+}

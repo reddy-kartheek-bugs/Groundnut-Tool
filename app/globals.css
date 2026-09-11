@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F7F4EA;
+  --foreground: #283128;
+  --card-bg: #FFFDF7;
+  --card-border: #DDD8C9;
+  --text-primary: #283128;
+  --text-muted: #65705F;
+  --green-primary: #3F6B3A;
+  --green-hover: #2F562C;
+  --green-fresh: #6F9B45;
+  --gold-primary: #C8943D;
+  --gold-harvest: #D9AD55;
+  --earth-brown: #8A5A32;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: #F7F4EA;
+  color: #283128;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}

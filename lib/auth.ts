@@ -1,0 +1,79 @@
+import { SignJWT, jwtVerify } from 'jose'
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+
+const JWT_SECRET = process.env.JWT_SECRET || 'groundnut-super-secret-jwt-key-for-session-cookies-2026'
+const key = new TextEncoder().encode(JWT_SECRET)
+
+const SESSION_COOKIE_NAME = 'groundnut_session'
+const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
+
+export interface SessionPayload {
+  userId: string
+  email: string
+  name: string
+  expiresAt: number
+}
+
+export async function encrypt(payload: SessionPayload): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('30d')
+    .sign(key)
+}
+
+export async function decrypt(sessionToken: string): Promise<SessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(sessionToken, key, {
+      algorithms: ['HS256'],
+    })
+    return payload as unknown as SessionPayload
+  } catch (error) {
+    return null
+  }
+}
+
+export async function createSession(userId: string, email: string, name: string) {
+  const expiresAt = Date.now() + SESSION_DURATION_MS
+  const sessionToken = await encrypt({ userId, email, name, expiresAt })
+  const cookieStore = await cookies()
+
+  cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    expires: new Date(expiresAt),
+  })
+}
+
+export async function getSession(): Promise<SessionPayload | null> {
+  const cookieStore = await cookies()
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value
+
+  if (!sessionCookie) return null
+
+  const session = await decrypt(sessionCookie)
+  if (!session) return null
+
+  if (Date.now() > session.expiresAt) {
+    await destroySession()
+    return null
+  }
+
+  return session
+}
+
+export async function destroySession() {
+  const cookieStore = await cookies()
+  cookieStore.delete(SESSION_COOKIE_NAME)
+}
+
+export async function requireAuth(): Promise<SessionPayload> {
+  const session = await getSession()
+  if (!session) {
+    redirect('/login')
+  }
+  return session
+}

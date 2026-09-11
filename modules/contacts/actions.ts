@@ -1,0 +1,120 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/auth'
+import { contactSchema, CreateContactInput } from './rules'
+
+export type ContactFormState = {
+  error?: string
+  fieldErrors?: Record<string, string[]>
+  success?: boolean
+}
+
+export async function createContactAction(
+  prevState: ContactFormState | null,
+  formData: FormData
+): Promise<ContactFormState> {
+  await requireAuth()
+
+  const rawData: CreateContactInput = {
+    name: (formData.get('name') as string) || '',
+    phone: (formData.get('phone') as string) || '',
+    location: (formData.get('location') as string) || '',
+    contactType: (formData.get('contactType') as any) || 'FARMER',
+    notes: (formData.get('notes') as string) || '',
+  }
+
+  const validated = contactSchema.safeParse(rawData)
+
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  try {
+    await db.contact.create({
+      data: {
+        name: validated.data.name,
+        phone: validated.data.phone || null,
+        location: validated.data.location || null,
+        contactType: validated.data.contactType,
+        notes: validated.data.notes || null,
+      },
+    })
+  } catch (error) {
+    console.error('Error creating contact:', error)
+    return {
+      error: 'Failed to create contact. Please try again.',
+    }
+  }
+
+  revalidatePath('/contacts')
+  redirect('/contacts')
+}
+
+export async function updateContactAction(
+  contactId: string,
+  prevState: ContactFormState | null,
+  formData: FormData
+): Promise<ContactFormState> {
+  await requireAuth()
+
+  const rawData: CreateContactInput = {
+    name: (formData.get('name') as string) || '',
+    phone: (formData.get('phone') as string) || '',
+    location: (formData.get('location') as string) || '',
+    contactType: (formData.get('contactType') as any) || 'FARMER',
+    notes: (formData.get('notes') as string) || '',
+  }
+
+  const validated = contactSchema.safeParse(rawData)
+
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  try {
+    await db.contact.update({
+      where: { id: contactId },
+      data: {
+        name: validated.data.name,
+        phone: validated.data.phone || null,
+        location: validated.data.location || null,
+        contactType: validated.data.contactType,
+        notes: validated.data.notes || null,
+      },
+    })
+  } catch (error) {
+    console.error('Error updating contact:', error)
+    return {
+      error: 'Failed to update contact details.',
+    }
+  }
+
+  revalidatePath('/contacts')
+  revalidatePath(`/contacts/${contactId}`)
+  redirect('/contacts')
+}
+
+export async function deleteContactAction(contactId: string): Promise<ContactFormState> {
+  await requireAuth()
+
+  try {
+    await db.contact.delete({
+      where: { id: contactId },
+    })
+
+    revalidatePath('/contacts')
+    return { success: true }
+  } catch (error) {
+    console.error('Error deleting contact:', error)
+    return {
+      error: 'Could not delete contact. They may have linked records.',
+    }
+  }
+}

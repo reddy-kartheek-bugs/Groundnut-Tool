@@ -1,0 +1,293 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/auth'
+import { calculateEquivalentBags } from '../inventory/rules'
+import {
+  addProcessingOutputSchema,
+  calculateProcessingCost,
+  createProcessingRunSchema,
+} from './rules'
+
+export type ActionState = {
+  error?: string
+  fieldErrors?: Record<string, string[]>
+  success?: boolean
+  processingId?: string
+}
+
+async function generateProcessingNumber(): Promise<string> {
+  const count = await db.processing.count()
+  const nextNum = count + 1
+  const padded = String(nextNum).padStart(5, '0')
+  const candidate = `PR-${padded}`
+
+  const existing = await db.processing.findUnique({
+    where: { processingNumber: candidate },
+  })
+
+  if (existing) {
+    return `PR-${Date.now().toString().slice(-6)}`
+  }
+
+  return candidate
+}
+
+export async function createProcessingRunAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    sourceStockId: (formData.get('sourceStockId') as string) || '',
+    inputQuantityKg: formData.get('inputQuantityKg'),
+    millType: (formData.get('millType') as any) || 'OWN_MILL',
+    externalMillName: (formData.get('externalMillName') as string) || undefined,
+    processingRatePerBag: formData.get('processingRatePerBag') || undefined,
+    processingDate: (formData.get('processingDate') as string) || '',
+    status: (formData.get('status') as any) || 'IN_PROGRESS',
+    notes: (formData.get('notes') as string) || undefined,
+  }
+
+  const validated = createProcessingRunSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  const data = validated.data
+
+  const sourceStock = await db.stock.findUnique({
+    where: { id: data.sourceStockId },
+  })
+
+  if (!sourceStock) {
+    return { error: 'Selected raw stock lot was not found.' }
+  }
+
+  if (sourceStock.status !== 'RAW') {
+    return { error: 'Processing can only be started from RAW stock.' }
+  }
+
+  const availableKg = Number(sourceStock.quantityKg)
+  if (data.inputQuantityKg > availableKg) {
+    return {
+      error: `Input weight (${data.inputQuantityKg} kg) exceeds available raw stock (${availableKg} kg).`,
+    }
+  }
+
+  const inputEquivalentBags = calculateEquivalentBags(data.inputQuantityKg, 43)
+  const processingCost = calculateProcessingCost(
+    inputEquivalentBags,
+    data.millType === 'EXTERNAL_MILL' ? data.processingRatePerBag : null
+  )
+
+  let createdId = ''
+
+  try {
+    const processingNumber = await generateProcessingNumber()
+    const processingDate = new Date(data.processingDate)
+
+    const run = await db.processing.create({
+      data: {
+        processingNumber,
+        processingDate,
+        sourceStockId: data.sourceStockId,
+        inputQuantityKg: data.inputQuantityKg,
+        inputEquivalentBags,
+        millType: data.millType,
+        externalMillName: data.millType === 'EXTERNAL_MILL' ? data.externalMillName : null,
+        processingRatePerBag: data.millType === 'EXTERNAL_MILL' ? data.processingRatePerBag : null,
+        processingCost,
+        status: data.status,
+        notes: data.notes || null,
+      },
+    })
+
+    createdId = run.id
+  } catch (err: any) {
+    console.error('Failed to create processing run:', err)
+    return {
+      error: 'Failed to record processing run. Please check details and try again.',
+    }
+  }
+
+  revalidatePath('/processing')
+  revalidatePath('/stock')
+  redirect(`/processing/${createdId}`)
+}
+
+export async function addProcessingOutputAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    processingId: (formData.get('processingId') as string) || '',
+    quality: (formData.get('quality') as string) || '',
+    sizeGrade: (formData.get('sizeGrade') as string) || '',
+    quantityKg: formData.get('quantityKg'),
+    storageLocationId: (formData.get('storageLocationId') as string) || '',
+  }
+
+  const validated = addProcessingOutputSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  const data = validated.data
+
+  const run = await db.processing.findUnique({
+    where: { id: data.processingId },
+  })
+
+  if (!run) {
+    return { error: 'Processing run not found.' }
+  }
+
+  if (run.status === 'COMPLETED') {
+    return { error: 'Cannot add outputs to a completed processing run.' }
+  }
+
+  const equivalentBags = calculateEquivalentBags(data.quantityKg, 43)
+
+  try {
+    await db.processingOutput.create({
+      data: {
+        processingId: data.processingId,
+        quality: data.quality,
+        sizeGrade: data.sizeGrade,
+        quantityKg: data.quantityKg,
+        equivalentBags,
+        storageLocationId: data.storageLocationId,
+      },
+    })
+  } catch (err: any) {
+    console.error('Failed to add processing output:', err)
+    return {
+      error: 'Failed to record processing output. Please try again.',
+    }
+  }
+
+  revalidatePath(`/processing/${data.processingId}`)
+  return { success: true }
+}
+
+export async function deleteProcessingOutputAction(
+  outputId: string,
+  processingId: string
+): Promise<ActionState> {
+  await requireAuth()
+
+  const run = await db.processing.findUnique({
+    where: { id: processingId },
+  })
+
+  if (!run || run.status === 'COMPLETED') {
+    return { error: 'Cannot modify outputs of a completed processing run.' }
+  }
+
+  try {
+    await db.processingOutput.delete({
+      where: { id: outputId },
+    })
+  } catch (err: any) {
+    console.error('Failed to delete output:', err)
+    return { error: 'Failed to remove output.' }
+  }
+
+  revalidatePath(`/processing/${processingId}`)
+  return { success: true }
+}
+
+export async function completeProcessingRunAction(
+  processingId: string
+): Promise<ActionState> {
+  await requireAuth()
+
+  const run = await db.processing.findUnique({
+    where: { id: processingId },
+    include: {
+      sourceStock: true,
+      outputs: true,
+    },
+  })
+
+  if (!run) {
+    return { error: 'Processing run not found.' }
+  }
+
+  if (run.status === 'COMPLETED') {
+    return { error: 'This processing run is already completed.' }
+  }
+
+  if (run.outputs.length === 0) {
+    return { error: 'Please record at least one output grade before completing the run.' }
+  }
+
+  const inputKg = Number(run.inputQuantityKg)
+  const availableKg = Number(run.sourceStock.quantityKg)
+
+  if (inputKg > availableKg) {
+    return {
+      error: `Cannot complete run: source stock has ${availableKg} kg available, but run consumed ${inputKg} kg.`,
+    }
+  }
+
+  try {
+    await db.$transaction(async (tx) => {
+      // 1. Deduct raw stock from source lot
+      const remainingKg = Math.max(0, Math.round((availableKg - inputKg) * 1000) / 1000)
+      const remainingBags = calculateEquivalentBags(remainingKg, 43)
+
+      await tx.stock.update({
+        where: { id: run.sourceStockId },
+        data: {
+          quantityKg: remainingKg,
+          equivalentBags: remainingBags,
+        },
+      })
+
+      // 2. Convert each output into PROCESSED stock rows
+      for (const output of run.outputs) {
+        await tx.stock.create({
+          data: {
+            storageLocationId: output.storageLocationId,
+            variety: run.sourceStock.variety,
+            quality: output.quality,
+            sizeGrade: output.sizeGrade,
+            quantityKg: output.quantityKg,
+            equivalentBags: output.equivalentBags,
+            status: 'PROCESSED',
+            sourceProcessingOutputId: output.id,
+            notes: `Produced from Processing Run ${run.processingNumber}`,
+          },
+        })
+      }
+
+      // 3. Mark processing run COMPLETED
+      await tx.processing.update({
+        where: { id: processingId },
+        data: { status: 'COMPLETED' },
+      })
+    })
+  } catch (err: any) {
+    console.error('Failed to complete processing run:', err)
+    return {
+      error: 'Failed to complete processing run due to a transaction error.',
+    }
+  }
+
+  revalidatePath(`/processing/${processingId}`)
+  revalidatePath('/processing')
+  revalidatePath('/stock')
+  revalidatePath('/dashboard')
+  return { success: true }
+}
