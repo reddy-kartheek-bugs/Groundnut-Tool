@@ -8,7 +8,7 @@ const SESSION_COOKIE_NAME = 'groundnut_session'
 // Public routes that do not require authentication
 const publicRoutes = ['/login', '/api/health']
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const isPublicRoute = publicRoutes.includes(pathname)
 

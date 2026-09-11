@@ -277,7 +277,7 @@ export async function recordPurchasePaymentAction(
         },
       })
 
-      // If fully paid, resolve any linked PAY_SUPPLIER task
+      // Synchronize linked PAY_SUPPLIER task
       if (newStatus === 'PAID') {
         await tx.task.updateMany({
           where: {
@@ -287,6 +287,17 @@ export async function recordPurchasePaymentAction(
           },
           data: {
             status: 'DONE',
+          },
+        })
+      } else {
+        await tx.task.updateMany({
+          where: {
+            relatedPurchaseId: purchaseId,
+            taskType: 'PAY_SUPPLIER',
+            status: 'PENDING',
+          },
+          data: {
+            title: `Pay balance ₹${newAmountDue.toLocaleString('en-IN')} to ${purchase.supplier.name}`,
           },
         })
       }

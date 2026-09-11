@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
-import { calculateEquivalentBags } from '../inventory/rules'
+import { calculateEquivalentBags, DEFAULT_REFERENCE_BAG_WEIGHT_KG } from '../inventory/rules'
 import {
   addProcessingOutputSchema,
   calculateProcessingCost,
@@ -80,7 +80,7 @@ export async function createProcessingRunAction(
     }
   }
 
-  const inputEquivalentBags = calculateEquivalentBags(data.inputQuantityKg, 43)
+  const inputEquivalentBags = calculateEquivalentBags(data.inputQuantityKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
   const processingCost = calculateProcessingCost(
     inputEquivalentBags,
     data.millType === 'EXTERNAL_MILL' ? data.processingRatePerBag : null
@@ -156,7 +156,7 @@ export async function addProcessingOutputAction(
     return { error: 'Cannot add outputs to a completed processing run.' }
   }
 
-  const equivalentBags = calculateEquivalentBags(data.quantityKg, 43)
+  const equivalentBags = calculateEquivalentBags(data.quantityKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
 
   try {
     await db.processingOutput.create({
@@ -212,43 +212,43 @@ export async function completeProcessingRunAction(
 ): Promise<ActionState> {
   await requireAuth()
 
-  const run = await db.processing.findUnique({
-    where: { id: processingId },
-    include: {
-      sourceStock: true,
-      outputs: true,
-    },
-  })
-
-  if (!run) {
-    return { error: 'Processing run not found.' }
-  }
-
-  if (run.status === 'COMPLETED') {
-    return { error: 'This processing run is already completed.' }
-  }
-
-  if (run.outputs.length === 0) {
-    return { error: 'Please record at least one output grade before completing the run.' }
-  }
-
-  const inputKg = Number(run.inputQuantityKg)
-  const availableKg = Number(run.sourceStock.quantityKg)
-
-  if (inputKg > availableKg) {
-    return {
-      error: `Cannot complete run: source stock has ${availableKg} kg available, but run consumed ${inputKg} kg.`,
-    }
-  }
-
   try {
     await db.$transaction(async (tx) => {
-      // 1. Deduct raw stock from source lot
+      const currentRun = await tx.processing.findUnique({
+        where: { id: processingId },
+        include: {
+          sourceStock: true,
+          outputs: true,
+        },
+      })
+
+      if (!currentRun) {
+        throw new Error('Processing run not found.')
+      }
+
+      if (currentRun.status === 'COMPLETED') {
+        throw new Error('This processing run is already completed.')
+      }
+
+      if (currentRun.outputs.length === 0) {
+        throw new Error('Please record at least one output grade before completing the run.')
+      }
+
+      const inputKg = Number(currentRun.inputQuantityKg)
+      const availableKg = Number(currentRun.sourceStock.quantityKg)
+
+      if (inputKg > availableKg) {
+        throw new Error(
+          `Not enough raw stock available in this lot. Available: ${availableKg} kg, Required: ${inputKg} kg.`
+        )
+      }
+
+      // 1. Deduct raw stock from source lot (enforcing non-negative stock)
       const remainingKg = Math.max(0, Math.round((availableKg - inputKg) * 1000) / 1000)
-      const remainingBags = calculateEquivalentBags(remainingKg, 43)
+      const remainingBags = calculateEquivalentBags(remainingKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
 
       await tx.stock.update({
-        where: { id: run.sourceStockId },
+        where: { id: currentRun.sourceStockId },
         data: {
           quantityKg: remainingKg,
           equivalentBags: remainingBags,
@@ -256,18 +256,18 @@ export async function completeProcessingRunAction(
       })
 
       // 2. Convert each output into PROCESSED stock rows
-      for (const output of run.outputs) {
+      for (const output of currentRun.outputs) {
         await tx.stock.create({
           data: {
             storageLocationId: output.storageLocationId,
-            variety: run.sourceStock.variety,
+            variety: currentRun.sourceStock.variety,
             quality: output.quality,
             sizeGrade: output.sizeGrade,
             quantityKg: output.quantityKg,
             equivalentBags: output.equivalentBags,
             status: 'PROCESSED',
             sourceProcessingOutputId: output.id,
-            notes: `Produced from Processing Run ${run.processingNumber}`,
+            notes: `Produced from Processing Run ${currentRun.processingNumber}`,
           },
         })
       }
@@ -281,7 +281,7 @@ export async function completeProcessingRunAction(
   } catch (err) {
     console.error('Failed to complete processing run:', err)
     return {
-      error: 'Failed to complete processing run due to a transaction error.',
+      error: err instanceof Error ? err.message : 'Failed to complete processing run. Please try again.',
     }
   }
 

@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Store,
+  Settings,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
@@ -33,6 +34,7 @@ const navItems = [
   { name: 'Workers', href: '/workers', icon: HardHat },
   { name: 'Tasks', href: '/tasks', icon: CalendarCheck },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
+  { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
 export default function AppNav({ userName }: { userName: string }) {

@@ -105,6 +105,34 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
   await requireAuth()
 
   try {
+    const contact = await db.contact.findUnique({
+      where: { id: contactId },
+      include: {
+        _count: {
+          select: {
+            suppliedPurchases: true,
+            brokeredPurchases: true,
+            tasks: true,
+          },
+        },
+      },
+    })
+
+    if (!contact) {
+      return { error: 'Contact record not found.' }
+    }
+
+    if (
+      contact._count.suppliedPurchases > 0 ||
+      contact._count.brokeredPurchases > 0 ||
+      contact._count.tasks > 0
+    ) {
+      return {
+        error:
+          'Cannot delete this contact because they have linked purchase or task records. Archiving or retaining contact is required for audit history.',
+      }
+    }
+
     await db.contact.delete({
       where: { id: contactId },
     })
@@ -114,7 +142,7 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
   } catch (error) {
     console.error('Error deleting contact:', error)
     return {
-      error: 'Could not delete contact. They may have linked records.',
+      error: 'Could not delete contact. Please try again.',
     }
   }
 }

@@ -1,14 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getContactById } from '@/modules/contacts/queries'
-import { deleteContactAction } from '@/modules/contacts/actions'
+import DeleteContactButton from './delete-contact-button'
 import {
   ArrowLeft,
   Phone,
   MapPin,
   FileText,
   Calendar,
-  Trash2,
   UserCheck,
   ShoppingBag,
   Tag,
@@ -36,11 +35,6 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
 
   if (!contact) {
     notFound()
-  }
-
-  async function handleDelete() {
-    'use server'
-    await deleteContactAction(id)
   }
 
   return (
@@ -72,16 +66,8 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           </div>
         </div>
 
-        {/* Delete Contact Form */}
-        <form action={handleDelete}>
-          <button
-            type="submit"
-            className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition-all text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Delete</span>
-          </button>
-        </form>
+        {/* Delete Contact Button */}
+        <DeleteContactButton contactId={contact.id} contactName={contact.name} />
       </div>
 
       {/* Main Info Card */}
