@@ -281,7 +281,43 @@ export async function completeProcessingRunAction(
         where: { id: processingId },
         data: { status: 'COMPLETED' },
       })
-    })
+
+      // 4. If EXTERNAL mill and has processingCost > 0: auto-create PAY_SUPPLIER task
+      if (
+        currentRun.millType === 'EXTERNAL_MILL' &&
+        currentRun.processingCost &&
+        Number(currentRun.processingCost) > 0
+      ) {
+        const cost = Number(currentRun.processingCost)
+        const millName = currentRun.externalMillName || 'External Mill'
+        const dueDate = new Date()
+        dueDate.setDate(dueDate.getDate() + 7)
+
+        // Check if task already exists
+        const existingTask = await tx.task.findFirst({
+          where: {
+            taskType: 'PAY_SUPPLIER',
+            title: { contains: currentRun.processingNumber },
+          },
+        })
+
+        if (!existingTask) {
+          await tx.task.create({
+            data: {
+              title: `Pay milling fee ₹${cost.toLocaleString('en-IN')} to ${millName} (${currentRun.processingNumber})`,
+              description: `Milling charges for ${currentRun.inputEquivalentBags} bags processed at ${millName}`,
+              taskType: 'PAY_SUPPLIER',
+              dueDate,
+              priority: 'HIGH',
+              status: 'PENDING',
+              notes: `External milling run ${currentRun.processingNumber} completed on ${new Date().toLocaleDateString('en-IN')}`,
+            },
+          })
+        }
+      }
+    },
+    { maxWait: 15000, timeout: 30000 }
+  )
   } catch (err) {
     console.error('Failed to complete processing run:', err)
     return {
@@ -292,6 +328,8 @@ export async function completeProcessingRunAction(
   revalidatePath(`/processing/${processingId}`)
   revalidatePath('/processing')
   revalidatePath('/stock')
+  revalidatePath('/money')
+  revalidatePath('/expenses')
   revalidatePath('/')
   return { success: true }
 }

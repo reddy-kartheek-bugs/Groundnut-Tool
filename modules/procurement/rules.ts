@@ -1,11 +1,18 @@
 import { z } from 'zod'
 
 export const DEFAULT_REFERENCE_BAG_WEIGHT_KG = 43
+export const DEFAULT_PROCESSED_REFERENCE_BAG_WEIGHT_KG = 50
 
 export type SourceType = 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER'
 export type StockState = 'RAW' | 'PROCESSED'
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID'
 export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER'
+
+export function getDefaultReferenceBagWeightKg(stockState: StockState = 'RAW'): number {
+  return stockState === 'PROCESSED'
+    ? DEFAULT_PROCESSED_REFERENCE_BAG_WEIGHT_KG
+    : DEFAULT_REFERENCE_BAG_WEIGHT_KG
+}
 
 export function calculateEquivalentBags(
   totalWeightKg: number,
@@ -41,6 +48,8 @@ export const createPurchaseSchema = z
     purchaseDate: z.string().min(1, 'Purchase date is required'),
     variety: z.string().min(1, 'Groundnut variety is required'),
     stockState: z.enum(['RAW', 'PROCESSED']).default('RAW'),
+    quality: z.string().optional().nullable(),
+    sizeGrade: z.string().optional().nullable(),
     storageLocationId: z.string().optional().nullable(),
     totalWeightKg: z.coerce.number().gt(0, 'Total weight must be greater than 0 kg'),
     referenceBagWeightKg: z.coerce

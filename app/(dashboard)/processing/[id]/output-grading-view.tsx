@@ -21,6 +21,7 @@ import {
   calculateEquivalentBags,
   PROCESSED_REFERENCE_BAG_WEIGHT_KG,
 } from '@/modules/inventory/rules'
+import { RecordMillPaymentModal } from '@/app/(dashboard)/money/record-mill-payment-modal'
 
 type ProcessingDetailProps = {
   run: {
@@ -53,9 +54,10 @@ type ProcessingDetailProps = {
     totalOutputBags: number
   }
   locations: Array<{ id: string; name: string }>
+  millPaid?: number
 }
 
-export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
+export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDetailProps) {
   const [outputQuality, setOutputQuality] = useState('')
   const [outputGrade, setOutputGrade] = useState('Grade A')
   const [outputKg, setOutputKg] = useState('')
@@ -166,7 +168,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
                   ? 'Own Mill'
                   : run.millType === 'MONTHLY_RENTED_MILL'
                   ? 'Rented Mill'
-                  : run.externalMillName}
+                  : `${run.externalMillName}${run.processingRatePerBag ? ` • ₹${run.processingRatePerBag}/bag` : ''}`}
               </span>
             </p>
           </div>
@@ -176,7 +178,7 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
           <button
             onClick={handleCompleteRun}
             disabled={completeLoading || run.outputs.length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
             {completeLoading ? 'Completing Transaction...' : 'Complete & Update Stock'}
@@ -192,7 +194,13 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
       )}
 
       {/* KPI Reconciliation Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div
+        className={`grid gap-4 ${
+          run.millType === 'EXTERNAL_MILL' && typeof run.processingCost === 'number'
+            ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            : 'grid-cols-1 md:grid-cols-3'
+        }`}
+      >
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
             Raw Input Weight
@@ -233,6 +241,48 @@ export function OutputGradingView({ run, locations }: ProcessingDetailProps) {
               : '0%'}
           </div>
         </div>
+
+        {run.millType === 'EXTERNAL_MILL' && typeof run.processingCost === 'number' && (
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
+                  Milling Fee
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${
+                    (millPaid || 0) >= run.processingCost
+                      ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                      : (millPaid || 0) > 0
+                      ? 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                      : 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+                  }`}
+                >
+                  {(millPaid || 0) >= run.processingCost
+                    ? 'PAID'
+                    : (millPaid || 0) > 0
+                    ? 'PARTIAL'
+                    : 'UNPAID'}
+                </span>
+              </div>
+              <div className="text-2xl font-black text-[#8A5A32] mt-1">
+                ₹{run.processingCost.toLocaleString('en-IN')}
+              </div>
+              <div className="text-xs font-medium text-[#65705F] mt-0.5">
+                Paid: ₹{(millPaid || 0).toLocaleString('en-IN')} • Due: ₹{Math.max(0, run.processingCost - (millPaid || 0)).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <div className="mt-2 pt-2 border-t border-[#DDD8C9]">
+              <RecordMillPaymentModal
+                millName={run.externalMillName || 'External Mill'}
+                amountDue={Math.max(0, run.processingCost - (millPaid || 0))}
+                processingId={run.id}
+                triggerText={(millPaid || 0) >= run.processingCost ? 'Addl Payment' : 'Pay Mill Fee'}
+                triggerClassName="w-full justify-center inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Content Layout */}

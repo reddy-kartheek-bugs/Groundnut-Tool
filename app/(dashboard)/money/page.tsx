@@ -15,6 +15,7 @@ import {
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { cn } from '@/lib/utils'
+import { RecordMillPaymentModal } from './record-mill-payment-modal'
 
 export const dynamic = 'force-dynamic'
 
@@ -259,14 +260,14 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
       )}
 
       {/* SECTION 2: EXTERNAL MILLS */}
-      {(tab === 'ALL' || tab === 'MILLS') && payables.mills.length > 0 && (
+      {(tab === 'ALL' || tab === 'MILLS') && (payables.millsCount > 0 || tab === 'MILLS') && (
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
               <Building2 className="w-5 h-5 text-[#8A5A32]" />
               <span>External Mill Processing Fees</span>
               <span className="text-xs font-semibold text-[#65705F]">
-                ({payables.millsCount} external mill{payables.millsCount === 1 ? '' : 's'})
+                ({payables.millsCount} with balance due)
               </span>
             </h2>
             <span className="text-xs font-black text-[#8A5A32]">
@@ -274,49 +275,83 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {payables.mills.map((m) => (
-              <div
-                key={m.id}
-                className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-[#283128] text-base">{m.millName}</h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC] uppercase">
-                      External Mill
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 bg-[#F7F4EA] p-2.5 rounded-xl text-center text-xs">
-                    <div>
-                      <span className="text-[10px] text-[#65705F] block">Units Processed</span>
-                      <span className="font-bold text-[#283128]">{m.totalBagsProcessed} bags</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#8A5A32] font-bold block">
-                        Milling Cost Payable
-                      </span>
-                      <span className="font-black text-[#8A5A32]">
-                        ₹{m.totalCost.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-                  <span className="text-[#65705F]">{m.runsCount} processing run(s)</span>
-                  <Link
-                    href={`/processing`}
-                    className="font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
+          {payables.mills.filter((m) => (tab === 'ALL' ? m.amountDue > 0 : true)).length === 0 ? (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
+              No outstanding external mill fees. All processing payments are settled!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {payables.mills
+                .filter((m) => (tab === 'ALL' ? m.amountDue > 0 : true))
+                .map((m) => (
+                  <div
+                    key={m.id}
+                    className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:border-[#8A5A32]/40 transition-colors"
                   >
-                    <span>View Runs</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="font-bold text-[#283128] text-base">{m.millName}</h3>
+                          <span className="text-[11px] text-[#65705F]">
+                            {m.runsCount} run{m.runsCount === 1 ? '' : 's'} • {m.totalBagsProcessed} bags processed
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${
+                            m.paymentStatus === 'PAID'
+                              ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                              : m.paymentStatus === 'PARTIAL'
+                              ? 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                              : 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+                          }`}
+                        >
+                          {m.paymentStatus}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 bg-[#F7F4EA] p-2.5 rounded-xl text-center text-xs">
+                        <div>
+                          <span className="text-[10px] text-[#65705F] block">Incurred</span>
+                          <span className="font-bold text-[#283128]">
+                            ₹{m.totalCost.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-[#65705F] block">Paid</span>
+                          <span className="font-bold text-[#3F6B3A]">
+                            ₹{m.totalPaid.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-[#8A5A32] font-bold block">
+                            Balance Due
+                          </span>
+                          <span className="font-black text-[#8A5A32]">
+                            ₹{m.amountDue.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-2.5 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
+                      <Link
+                        href="/processing"
+                        className="font-bold text-[#65705F] hover:text-[#283128] hover:underline flex items-center gap-1"
+                      >
+                        <span>View Runs</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+
+                      <RecordMillPaymentModal
+                        millName={m.millName}
+                        amountDue={m.amountDue}
+                        triggerText={m.amountDue > 0 ? 'Pay Mill' : 'Record Addl Payment'}
+                      />
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
         </div>
       )}
 

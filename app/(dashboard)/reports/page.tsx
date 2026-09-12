@@ -1,18 +1,1058 @@
-import { BarChart3 } from 'lucide-react'
+import Link from 'next/link'
+import {
+  BarChart3,
+  TrendingUp,
+  Tag,
+  ShoppingBag,
+  Warehouse,
+  Cog,
+  AlertCircle,
+  ExternalLink,
+  Info,
+  CheckCircle2,
+  Scale,
+} from 'lucide-react'
+import { db } from '@/lib/db'
+import { formatCurrency, formatWeight } from '@/lib/utils'
+import { ReportPeriod } from '@/modules/reporting/types'
+import {
+  getProfitReport,
+  getSalesReport,
+  getPurchasesReport,
+  getStockReport,
+  getProcessingReport,
+} from '@/modules/reporting/queries'
+import ReportFilters from './report-filters'
 
-export default function ReportsPage() {
+export const dynamic = 'force-dynamic'
+
+interface ReportsPageProps {
+  searchParams: Promise<{
+    tab?: string
+    period?: string
+    startDate?: string
+    endDate?: string
+    customerId?: string
+    supplierId?: string
+    sourceType?: string
+    stockState?: string
+    storageLocationId?: string
+    millType?: string
+    paymentStatus?: string
+  }>
+}
+
+const statusBadgeStyles: Record<string, string> = {
+  PAID: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]',
+  PARTIAL: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]',
+  UNPAID: 'bg-[#FDF2F2] text-[#B94A4A] border-[#F4C7C7]',
+}
+
+export default async function ReportsPage({ searchParams }: ReportsPageProps) {
+  const params = await searchParams
+  const currentTab = params.tab || 'PROFIT'
+  const currentPeriod = (params.period as ReportPeriod) || 'THIS_MONTH'
+  const startDate = params.startDate
+  const endDate = params.endDate
+
+  // Load contacts and storage locations for filter options
+  const [contacts, locations] = await Promise.all([
+    db.contact.findMany({
+      select: { id: true, name: true, contactType: true },
+      orderBy: { name: 'asc' },
+    }),
+    db.storageLocation.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+  ])
+
+  // Fetch report data for active tab
+  let profitData = null
+  let salesData = null
+  let purchasesData = null
+  let stockData = null
+  let processingData = null
+
+  if (currentTab === 'SALES') {
+    salesData = await getSalesReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      customerId: params.customerId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      paymentStatus: params.paymentStatus as any,
+    })
+  } else if (currentTab === 'PURCHASES') {
+    purchasesData = await getPurchasesReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      supplierId: params.supplierId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      sourceType: params.sourceType as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      stockState: params.stockState as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      paymentStatus: params.paymentStatus as any,
+    })
+  } else if (currentTab === 'STOCK') {
+    stockData = await getStockReport({
+      storageLocationId: params.storageLocationId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      stockState: params.stockState as any,
+    })
+  } else if (currentTab === 'PROCESSING') {
+    processingData = await getProcessingReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      millType: params.millType as any,
+    })
+  } else {
+    // Default to PROFIT
+    profitData = await getProfitReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+    })
+  }
+
+  const navTabs = [
+    { id: 'PROFIT', label: 'Overview & Margin', icon: TrendingUp },
+    { id: 'SALES', label: 'Sales Report', icon: Tag },
+    { id: 'PURCHASES', label: 'Procurement Report', icon: ShoppingBag },
+    { id: 'STOCK', label: 'Stock Report', icon: Warehouse },
+    { id: 'PROCESSING', label: 'Milling Report', icon: Cog },
+  ]
+
   return (
-    <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center max-w-xl mx-auto space-y-4 shadow-xs">
-      <div className="w-16 h-16 rounded-2xl bg-[#FAF4E6] border border-[#E8D5AC] text-[#C8943D] flex items-center justify-center mx-auto">
-        <BarChart3 className="w-8 h-8" />
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:pb-4 print:border-b print:border-[#DDD8C9]">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D] bg-[#FAF4E6] px-2.5 py-1 rounded-md border border-[#E8D5AC]">
+              Operational Intelligence
+            </span>
+            <span className="text-xs text-[#65705F] print:inline hidden">
+              Generated: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#283128] tracking-tight mt-2 flex items-center gap-2.5">
+            <BarChart3 className="w-7 h-7 text-[#3F6B3A]" />
+            <span>Business Reports & Analysis</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[#65705F] mt-0.5">
+            Aggregated operational performance, procurement volumes, sales realizations, and godown stock
+          </p>
+        </div>
       </div>
-      <h1 className="text-2xl font-bold text-[#283128]">Business Reports & Profit Aggregation</h1>
-      <p className="text-sm text-[#65705F]">
-        Purchases, sales, processing yield analysis, and financial profit summary reports activate in <span className="text-[#3F6B3A] font-bold">Phase 7</span>.
-      </p>
-      <div className="pt-4 border-t border-[#DDD8C9] text-xs text-[#65705F]">
-        Build order sequence: Phase 1 → ... → Phase 7 (Reports)
+
+      {/* Tabs Switcher Navigation */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#DDD8C9] scrollbar-none print:hidden">
+        {navTabs.map((tab) => {
+          const Icon = tab.icon
+          const isActive = currentTab === tab.id
+          return (
+            <Link
+              key={tab.id}
+              href={`/reports?tab=${tab.id}&period=${currentPeriod}${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border-b-2 -mb-[2px] ${
+                isActive
+                  ? 'border-[#3F6B3A] text-[#3F6B3A] bg-[#FFFDF7]'
+                  : 'border-transparent text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA]'
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${isActive ? 'text-[#3F6B3A]' : 'text-[#65705F]'}`} />
+              <span>{tab.label}</span>
+            </Link>
+          )
+        })}
       </div>
+
+      {/* Filter Toolbar (Chips, Custom Date, Dropdowns, Print) */}
+      <ReportFilters
+        currentTab={currentTab}
+        currentPeriod={currentPeriod}
+        currentStartDate={startDate}
+        currentEndDate={endDate}
+        contacts={contacts}
+        locations={locations}
+      />
+
+      {/* ACTIVE TAB 1: PROFIT & OPERATIONAL MARGIN */}
+      {currentTab === 'PROFIT' && profitData && (
+        <div className="space-y-6">
+          {/* Operational Margin Notice Banner */}
+          <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-2xl p-4 sm:p-5 text-[#8A5A32] flex items-start gap-3 shadow-xs">
+            <Info className="w-5 h-5 text-[#C8943D] shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm space-y-1">
+              <p className="font-bold text-[#283128]">
+                Operational Business Margin Estimate ({profitData.dateRange.label})
+              </p>
+              <p className="text-[#65705F] leading-relaxed">
+                Computed as <strong>Sales Revenue minus Procurement Costs, Milling Fees, Labour Wages, and Operating Expenses</strong> recorded in the system. As documented in PRD FR-5.5, this is an operational performance indicator for the business owner, not a formal tax/accounting P&L. Unsold stock valuation and processing loss cost treatments are pending confirmation.
+              </p>
+            </div>
+          </div>
+
+          {/* Top KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Sales Revenue</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(profitData.sales.totalRevenue)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] flex items-center justify-between border-t border-[#DDD8C9] pt-2">
+                <span>{profitData.sales.salesCount} Invoices</span>
+                <span className="font-semibold text-[#283128]">{formatWeight(profitData.sales.totalKgSold)}</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Procurement Costs</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#8A5A32] mt-1">
+                {formatCurrency(profitData.procurement.totalCost)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] flex items-center justify-between border-t border-[#DDD8C9] pt-2">
+                <span>{profitData.procurement.purchasesCount} Purchases</span>
+                <span className="font-semibold text-[#283128]">{formatWeight(profitData.procurement.totalKgPurchased)}</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Operating & Milling Costs</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatCurrency(profitData.operations.totalExpenses)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] flex items-center justify-between border-t border-[#DDD8C9] pt-2">
+                <span>Milling: {formatCurrency(profitData.operations.processingFees)}</span>
+                <span>Labour: {formatCurrency(profitData.operations.labourWages)}</span>
+              </div>
+            </div>
+
+            <div className={`border rounded-2xl p-4 sm:p-5 shadow-xs ${
+              profitData.margins.netOperationalMargin >= 0
+                ? 'bg-[#F4F8F3] border-[#C6DCC3]'
+                : 'bg-[#FDF2F2] border-[#F4C7C7]'
+            }`}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Net Operational Margin</span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                  profitData.margins.netOperationalMargin >= 0
+                    ? 'bg-[#EBF2E8] text-[#3F6B3A]'
+                    : 'bg-[#FDF2F2] text-[#B94A4A]'
+                }`}>
+                  {profitData.margins.netOperationalMarginPercentage}%
+                </span>
+              </div>
+              <p className={`text-2xl sm:text-3xl font-extrabold mt-1 ${
+                profitData.margins.netOperationalMargin >= 0 ? 'text-[#3F6B3A]' : 'text-[#B94A4A]'
+              }`}>
+                {formatCurrency(profitData.margins.netOperationalMargin)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
+                <span>Revenue minus all recorded expenses</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cash Realization vs Margin Analysis */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Cash Realized Analysis */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-[#3F6B3A]" />
+                <span>Cash Realization Analysis</span>
+              </h2>
+
+              <div className="space-y-3 text-xs sm:text-sm">
+                <div className="flex justify-between items-center py-2 border-b border-[#DDD8C9]">
+                  <span className="text-[#65705F]">Cash Collected from Customers</span>
+                  <span className="font-bold text-[#3F6B3A]">{formatCurrency(profitData.sales.cashCollected)}</span>
+                </div>
+                <div className="flex justify-between items-center py-2 border-b border-[#DDD8C9]">
+                  <span className="text-[#65705F]">Cash Paid to Suppliers</span>
+                  <span className="font-semibold text-[#8A5A32]">{formatCurrency(profitData.procurement.cashPaid)}</span>
+                </div>
+                <div className="flex justify-between items-center py-2 border-b border-[#DDD8C9]">
+                  <span className="text-[#65705F]">Operational Cash Outflows (Milling, Labour, Rent)</span>
+                  <span className="font-semibold text-[#65705F]">{formatCurrency(profitData.operations.totalExpenses)}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 text-sm sm:text-base font-extrabold">
+                  <span className="text-[#283128]">Net Cash Operational Inflow / (Outflow)</span>
+                  <span className={profitData.margins.cashRealizedMargin >= 0 ? 'text-[#3F6B3A]' : 'text-[#B94A4A]'}>
+                    {formatCurrency(profitData.margins.cashRealizedMargin)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 text-xs text-[#65705F] bg-[#F7F4EA] p-3 rounded-xl">
+                <p>
+                  <strong>Floating Balances:</strong> ₹{profitData.sales.floatingReceivables.toLocaleString('en-IN')} pending to receive from buyers · ₹{profitData.procurement.floatingPayables.toLocaleString('en-IN')} pending to pay to suppliers.
+                </p>
+              </div>
+            </div>
+
+            {/* Operating Expense Breakdown */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-[#C8943D]" />
+                <span>Recorded Expense Breakdown</span>
+              </h2>
+
+              {profitData.expenseBreakdown.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#65705F]">
+                  No operational expenses recorded for this period.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {profitData.expenseBreakdown.map((item) => (
+                    <div key={item.category} className="space-y-1">
+                      <div className="flex justify-between text-xs sm:text-sm">
+                        <span className="font-semibold text-[#283128]">{item.label}</span>
+                        <span className="font-bold text-[#65705F]">{formatCurrency(item.amount)}</span>
+                      </div>
+                      <div className="w-full bg-[#F7F4EA] rounded-full h-2 overflow-hidden">
+                        <div
+                          className="bg-[#3F6B3A] h-2 rounded-full"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (item.amount /
+                                  (profitData.procurement.totalCost + profitData.operations.totalExpenses || 1)) *
+                                  100
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB 2: SALES REPORT */}
+      {currentTab === 'SALES' && salesData && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total B2B Sales</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(salesData.totals.totalAmount)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">{salesData.totals.salesCount} Invoices</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Amount Received</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(salesData.totals.amountReceived)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Cash Inflow</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Outstanding Due</span>
+              <p className={`text-xl sm:text-2xl font-extrabold mt-1 ${salesData.totals.amountDue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`}>
+                {formatCurrency(salesData.totals.amountDue)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">To Receive</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Physical Volume</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(salesData.totals.totalKg)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Actual Weight Sold</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Equivalent Bags</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#C8943D] mt-1">
+                {salesData.totals.totalBags.toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">50 kg settlement basis</p>
+            </div>
+          </div>
+
+          {/* Breakdowns: Customers & Grades */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* By Customer */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider flex items-center justify-between">
+                <span>Top Customers by Sales Value</span>
+                <span className="text-[11px] text-[#65705F] font-normal">{salesData.customerBreakdown.length} active</span>
+              </h2>
+              {salesData.customerBreakdown.length === 0 ? (
+                <p className="text-xs text-[#65705F] py-4 text-center">No sales records in this period.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                  {salesData.customerBreakdown.slice(0, 6).map((c) => (
+                    <div key={c.customerId} className="flex items-center justify-between p-2.5 bg-[#F7F4EA] rounded-xl text-xs">
+                      <div>
+                        <p className="font-bold text-[#283128]">{c.customerName}</p>
+                        <p className="text-[10px] text-[#65705F]">{c.salesCount} sales · {formatWeight(c.totalKg)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-extrabold text-[#3F6B3A]">{formatCurrency(c.totalAmount)}</p>
+                        {c.amountDue > 0 && (
+                          <p className="text-[10px] font-semibold text-[#B94A4A]">Due: {formatCurrency(c.amountDue)}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* By Quality Grade */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider flex items-center justify-between">
+                <span>Sales by Quality & Size Grade</span>
+                <span className="text-[11px] text-[#65705F] font-normal">{salesData.gradeBreakdown.length} grades</span>
+              </h2>
+              {salesData.gradeBreakdown.length === 0 ? (
+                <p className="text-xs text-[#65705F] py-4 text-center">No grade data in this period.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                  {salesData.gradeBreakdown.map((g) => (
+                    <div key={g.gradeKey} className="flex items-center justify-between p-2.5 bg-[#F7F4EA] rounded-xl text-xs">
+                      <div>
+                        <p className="font-bold text-[#283128]">{g.quality} ({g.sizeGrade})</p>
+                        <p className="text-[10px] text-[#65705F]">{g.totalBags.toLocaleString('en-IN')} Bags</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-[#283128]">{formatWeight(g.totalKg)}</p>
+                        <p className="text-[10px] text-[#3F6B3A] font-semibold">{formatCurrency(g.totalAmount)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Detailed Sales Data Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                Sales Transaction Records ({salesData.sales.length})
+              </h2>
+              <span className="text-xs text-[#65705F]">Period: {salesData.dateRange.label}</span>
+            </div>
+
+            {salesData.sales.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <AlertCircle className="w-8 h-8 text-[#C8943D] mx-auto opacity-70" />
+                <p className="text-sm font-semibold">No sales found for this period or filter.</p>
+                <p className="text-xs">Adjust your date range or clear customer filters above.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Invoice #</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Customer</th>
+                      <th className="p-3">Grades</th>
+                      <th className="p-3 text-right">Net KG</th>
+                      <th className="p-3 text-right">Bags</th>
+                      <th className="p-3 text-right">Total Amount</th>
+                      <th className="p-3 text-right">Received</th>
+                      <th className="p-3 text-right">Due</th>
+                      <th className="p-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {salesData.sales.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 font-bold text-[#3F6B3A]">
+                          <Link href={`/sales/${row.id}`} className="hover:underline flex items-center gap-1">
+                            <span>{row.saleNumber}</span>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </Link>
+                        </td>
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(row.saleDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td className="p-3 font-semibold text-[#283128]">{row.customerName}</td>
+                        <td className="p-3 text-[#65705F]">{row.gradesSummary}</td>
+                        <td className="p-3 text-right font-semibold text-[#283128]">{formatWeight(row.totalWeightKg)}</td>
+                        <td className="p-3 text-right text-[#65705F]">{row.totalBags}</td>
+                        <td className="p-3 text-right font-bold text-[#283128]">{formatCurrency(row.totalAmount)}</td>
+                        <td className="p-3 text-right text-[#3F6B3A] font-semibold">{formatCurrency(row.amountPaid)}</td>
+                        <td className="p-3 text-right">
+                          <span className={row.amountDue > 0 ? 'font-bold text-[#B94A4A]' : 'text-[#65705F]'}>
+                            {formatCurrency(row.amountDue)}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeStyles[row.paymentStatus] || 'bg-stone-100 text-stone-600'}`}>
+                            {row.paymentStatus}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={4} className="p-3">TOTAL ({salesData.totals.salesCount} sales)</td>
+                      <td className="p-3 text-right">{formatWeight(salesData.totals.totalKg)}</td>
+                      <td className="p-3 text-right">{salesData.totals.totalBags.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right">{formatCurrency(salesData.totals.totalAmount)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatCurrency(salesData.totals.amountReceived)}</td>
+                      <td className="p-3 text-right text-[#B94A4A]">{formatCurrency(salesData.totals.amountDue)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB 3: PURCHASES REPORT */}
+      {currentTab === 'PURCHASES' && purchasesData && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total Purchases</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#8A5A32] mt-1">
+                {formatCurrency(purchasesData.totals.totalAmount)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">{purchasesData.totals.purchasesCount} Transactions</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Amount Paid</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(purchasesData.totals.amountPaid)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Paid to Suppliers</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Outstanding Due</span>
+              <p className={`text-xl sm:text-2xl font-extrabold mt-1 ${purchasesData.totals.amountDue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`}>
+                {formatCurrency(purchasesData.totals.amountDue)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Supplier Payables</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total Weight</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(purchasesData.totals.totalKg)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Physical Inflow</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Equivalent Bags</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#C8943D] mt-1">
+                {purchasesData.totals.totalBags.toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">43kg (Raw) / 50kg (Proc)</p>
+            </div>
+          </div>
+
+          {/* Breakdowns: Sources & Stock Types */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* By Procurement Source */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider">
+                Procurement by Sourcing Channel
+              </h2>
+              <div className="space-y-2.5">
+                {purchasesData.sourceBreakdown.map((s) => (
+                  <div key={s.sourceType} className="flex items-center justify-between p-3 bg-[#F7F4EA] rounded-xl text-xs">
+                    <div>
+                      <p className="font-bold text-[#283128]">{s.label}</p>
+                      <p className="text-[10px] text-[#65705F]">{s.purchasesCount} purchases · {formatWeight(s.totalKg)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-extrabold text-[#8A5A32]">{formatCurrency(s.totalAmount)}</p>
+                      <p className="text-[10px] text-[#65705F]">{s.totalBags.toLocaleString('en-IN')} Bags</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* By Stock State (Raw vs Processed) */}
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+              <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider">
+                Purchases by Stock Classification
+              </h2>
+              <div className="space-y-2.5">
+                {purchasesData.stateBreakdown.map((st) => (
+                  <div key={st.stockState} className="flex items-center justify-between p-3 bg-[#F7F4EA] rounded-xl text-xs">
+                    <div>
+                      <p className="font-bold text-[#283128]">{st.label}</p>
+                      <p className="text-[10px] text-[#65705F]">{st.purchasesCount} lots · {formatWeight(st.totalKg)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-extrabold text-[#3F6B3A]">{formatCurrency(st.totalAmount)}</p>
+                      <p className="text-[10px] text-[#C8943D] font-bold">
+                        {st.totalBags.toLocaleString('en-IN')} Bags ({st.stockState === 'RAW' ? '43kg basis' : '50kg basis'})
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Detailed Purchases Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                Procurement Patti Records ({purchasesData.purchases.length})
+              </h2>
+              <span className="text-xs text-[#65705F]">Period: {purchasesData.dateRange.label}</span>
+            </div>
+
+            {purchasesData.purchases.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <AlertCircle className="w-8 h-8 text-[#C8943D] mx-auto opacity-70" />
+                <p className="text-sm font-semibold">No purchases found for this period or filter.</p>
+                <p className="text-xs">Adjust your date range or supplier filters above.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Patti #</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Supplier / Party</th>
+                      <th className="p-3">Type</th>
+                      <th className="p-3 text-right">Net KG</th>
+                      <th className="p-3 text-right">Ref Basis</th>
+                      <th className="p-3 text-right">Equiv Bags</th>
+                      <th className="p-3 text-right">Rate / Bag</th>
+                      <th className="p-3 text-right">Total Amount</th>
+                      <th className="p-3 text-right">Paid</th>
+                      <th className="p-3 text-right">Due</th>
+                      <th className="p-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {purchasesData.purchases.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 font-bold text-[#3F6B3A]">
+                          <Link href={`/purchases/${row.id}`} className="hover:underline flex items-center gap-1">
+                            <span>{row.purchaseNumber}</span>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </Link>
+                        </td>
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(row.purchaseDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td className="p-3">
+                          <p className="font-semibold text-[#283128]">{row.supplierName}</p>
+                          {row.brokerName && (
+                            <p className="text-[10px] text-[#65705F]">via {row.brokerName}</p>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            row.stockState === 'PROCESSED'
+                              ? 'bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC]'
+                              : 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
+                          }`}>
+                            {row.stockState === 'PROCESSED' ? 'Processed' : 'Raw Pods'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#283128]">{formatWeight(row.totalWeightKg)}</td>
+                        <td className="p-3 text-right text-[#65705F]">{row.referenceBagWeightKg} kg</td>
+                        <td className="p-3 text-right font-bold text-[#C8943D]">{row.equivalentBags}</td>
+                        <td className="p-3 text-right text-[#65705F]">{formatCurrency(row.ratePerBag)}</td>
+                        <td className="p-3 text-right font-bold text-[#283128]">{formatCurrency(row.totalAmount)}</td>
+                        <td className="p-3 text-right text-[#3F6B3A] font-semibold">{formatCurrency(row.amountPaid)}</td>
+                        <td className="p-3 text-right">
+                          <span className={row.amountDue > 0 ? 'font-bold text-[#B94A4A]' : 'text-[#65705F]'}>
+                            {formatCurrency(row.amountDue)}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeStyles[row.paymentStatus] || 'bg-stone-100 text-stone-600'}`}>
+                            {row.paymentStatus}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={4} className="p-3">TOTAL ({purchasesData.totals.purchasesCount} purchases)</td>
+                      <td className="p-3 text-right">{formatWeight(purchasesData.totals.totalKg)}</td>
+                      <td></td>
+                      <td className="p-3 text-right">{purchasesData.totals.totalBags.toLocaleString('en-IN')}</td>
+                      <td></td>
+                      <td className="p-3 text-right">{formatCurrency(purchasesData.totals.totalAmount)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatCurrency(purchasesData.totals.amountPaid)}</td>
+                      <td className="p-3 text-right text-[#B94A4A]">{formatCurrency(purchasesData.totals.amountDue)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB 4: CURRENT STOCK REPORT */}
+      {currentTab === 'STOCK' && stockData && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Raw Groundnuts (Pods)</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(stockData.totals.totalRawKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Equivalent Units</span>
+                <span className="font-bold text-[#C8943D]">{stockData.totals.totalRawBags.toLocaleString('en-IN')} bags (43kg)</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D]">Processed Kernels (Seeds)</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(stockData.totals.totalProcessedKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Equivalent Units</span>
+                <span className="font-bold text-[#3F6B3A]">{stockData.totals.totalProcessedBags.toLocaleString('en-IN')} bags (50kg)</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total Physical Stock</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatWeight(stockData.totals.totalCombinedKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
+                <span>Authoritative weight in kilograms</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Active Storage Godowns</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#8A5A32] mt-1">
+                {stockData.totals.locationsCount} Rooms
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
+                <span>{stockData.totals.totalActiveLots} distinct stock lots</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Godown / Storage Room Distribution */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider flex items-center gap-2">
+              <Warehouse className="w-4 h-4 text-[#3F6B3A]" />
+              <span>Current Stock by Storage Godown / Room</span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {stockData.locationBreakdown.map((loc) => (
+                <div key={loc.locationId} className="p-3.5 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl space-y-2">
+                  <div className="flex justify-between items-center">
+                    <p className="font-bold text-[#283128] text-sm">{loc.locationName}</p>
+                    <span className="font-extrabold text-[#3F6B3A] text-xs">{formatWeight(loc.totalKg)}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] border-t border-[#E8D5AC] pt-2">
+                    <div>
+                      <span className="text-[#65705F] block">Raw Pods</span>
+                      <span className="font-semibold text-[#283128]">{formatWeight(loc.rawKg)}</span>
+                      <span className="text-[10px] text-[#C8943D] block">({loc.rawBags} b)</span>
+                    </div>
+                    <div>
+                      <span className="text-[#65705F] block">Processed</span>
+                      <span className="font-semibold text-[#283128]">{formatWeight(loc.processedKg)}</span>
+                      <span className="text-[10px] text-[#3F6B3A] block">({loc.processedBags} b)</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Detailed Stock Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                Live Inventory Breakdown ({stockData.stockItems.length} active lots)
+              </h2>
+              <span className="text-xs text-[#65705F]">Authoritative Physical KG</span>
+            </div>
+
+            {stockData.stockItems.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <Warehouse className="w-8 h-8 text-[#3F6B3A] mx-auto opacity-70" />
+                <p className="text-sm font-semibold">No active inventory records found.</p>
+                <p className="text-xs">Purchased or processed groundnuts will appear here.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Storage Location</th>
+                      <th className="p-3">Classification</th>
+                      <th className="p-3">Variety</th>
+                      <th className="p-3">Quality / Size Grade</th>
+                      <th className="p-3 text-right">Physical Quantity</th>
+                      <th className="p-3 text-right">Equivalent Bags</th>
+                      <th className="p-3">Traceability / Source</th>
+                      <th className="p-3 text-right">Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {stockData.stockItems.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 font-semibold text-[#283128]">{item.locationName}</td>
+                        <td className="p-3">
+                          <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            item.status === 'PROCESSED'
+                              ? 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                              : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                          }`}>
+                            {item.status === 'PROCESSED' ? 'Processed Kernels' : 'Raw Pods'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-[#283128]">{item.variety}</td>
+                        <td className="p-3 text-[#65705F]">
+                          {item.quality || item.sizeGrade
+                            ? `${item.quality || ''} ${item.sizeGrade ? `(${item.sizeGrade})` : ''}`
+                            : 'Standard Unprocessed'}
+                        </td>
+                        <td className="p-3 text-right font-extrabold text-[#283128]">{formatWeight(item.quantityKg)}</td>
+                        <td className="p-3 text-right font-bold text-[#C8943D]">
+                          {item.equivalentBags} {item.status === 'RAW' ? '(43kg)' : '(50kg)'}
+                        </td>
+                        <td className="p-3 text-[#65705F] max-w-xs truncate" title={item.sourceInfo}>
+                          {item.sourceInfo}
+                        </td>
+                        <td className="p-3 text-right text-[#65705F] whitespace-nowrap">
+                          {new Date(item.lastUpdated).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={4} className="p-3">TOTAL ACTIVE STOCK</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatWeight(stockData.totals.totalCombinedKg)}</td>
+                      <td className="p-3 text-right text-[#C8943D]">
+                        {(stockData.totals.totalRawBags + stockData.totals.totalProcessedBags).toLocaleString('en-IN')}
+                      </td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB 5: PROCESSING REPORT */}
+      {currentTab === 'PROCESSING' && processingData && (
+        <div className="space-y-6">
+          {/* Business Rule Notice */}
+          <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 text-[#283128] flex items-start gap-3 shadow-xs">
+            <Scale className="w-5 h-5 text-[#3F6B3A] shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm space-y-1">
+              <p className="font-bold text-[#283128]">
+                Recorded Milling Operations ({processingData.dateRange.label})
+              </p>
+              <p className="text-[#65705F] leading-relaxed">
+                Inputs (Raw pods) and outputs (Graded kernels) are presented exactly as weighed and recorded by the operator. In accordance with Groundnut Business rules, speculative yield and loss percentages are not artificially computed.
+              </p>
+            </div>
+          </div>
+
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Milling Runs</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
+                {processingData.totals.runsCount}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
+                <span>Completed milling batches</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A5A32]">Input Raw Pods</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(processingData.totals.totalInputKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Equivalent Bags</span>
+                <span className="font-bold text-[#C8943D]">{processingData.totals.totalInputBags.toLocaleString('en-IN')} (43kg)</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Output Graded Kernels</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(processingData.totals.totalOutputKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Equivalent Bags</span>
+                <span className="font-bold text-[#3F6B3A]">{processingData.totals.totalOutputBags.toLocaleString('en-IN')} (50kg)</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Recorded Milling Fees</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#8A5A32] mt-1">
+                {formatCurrency(processingData.totals.totalProcessingCost)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
+                <span>External custom milling fees</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Mill Facility Breakdown */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider">
+              Processing by Facility Type
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {processingData.millTypeBreakdown.map((m) => (
+                <div key={m.millType} className="p-3.5 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl space-y-2">
+                  <div className="flex justify-between items-center">
+                    <p className="font-bold text-[#283128] text-sm">{m.label}</p>
+                    <span className="text-xs text-[#65705F]">{m.runsCount} runs</span>
+                  </div>
+                  <div className="text-xs space-y-1 text-[#65705F] border-t border-[#E8D5AC] pt-2">
+                    <div className="flex justify-between">
+                      <span>Input Pods:</span>
+                      <span className="font-semibold text-[#283128]">{formatWeight(m.inputKg)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Output Kernels:</span>
+                      <span className="font-semibold text-[#3F6B3A]">{formatWeight(m.outputKg)}</span>
+                    </div>
+                    {m.cost > 0 && (
+                      <div className="flex justify-between font-bold text-[#8A5A32]">
+                        <span>Fee Recorded:</span>
+                        <span>{formatCurrency(m.cost)}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Detailed Runs Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                Milling Run Logs ({processingData.runs.length})
+              </h2>
+              <span className="text-xs text-[#65705F]">Period: {processingData.dateRange.label}</span>
+            </div>
+
+            {processingData.runs.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <Cog className="w-8 h-8 text-[#C8943D] mx-auto opacity-70" />
+                <p className="text-sm font-semibold">No processing runs found for this period.</p>
+                <p className="text-xs">Runs created in the Processing module will be catalogued here.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Run #</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Facility</th>
+                      <th className="p-3">Variety</th>
+                      <th className="p-3 text-right">Input Raw Pods</th>
+                      <th className="p-3 text-right">Output Kernels</th>
+                      <th className="p-3">Output Breakdown</th>
+                      <th className="p-3 text-right">Milling Fee</th>
+                      <th className="p-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {processingData.runs.map((r) => (
+                      <tr key={r.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 font-bold text-[#3F6B3A]">
+                          <Link href={`/processing/${r.id}`} className="hover:underline flex items-center gap-1">
+                            <span>{r.processingNumber}</span>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </Link>
+                        </td>
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(r.processingDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td className="p-3 font-semibold text-[#283128]">
+                          {r.millType === 'EXTERNAL_MILL' ? r.externalMillName || 'External Mill' : r.millType.replace(/_/g, ' ')}
+                        </td>
+                        <td className="p-3 text-[#65705F]">{r.inputVariety}</td>
+                        <td className="p-3 text-right font-semibold text-[#283128]">
+                          {formatWeight(r.inputKg)}
+                          <span className="block text-[10px] text-[#65705F]">({r.inputBags} b)</span>
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#3F6B3A]">
+                          {formatWeight(r.outputKg)}
+                          <span className="block text-[10px] text-[#C8943D]">({r.outputBags} b)</span>
+                        </td>
+                        <td className="p-3 text-[#65705F] max-w-xs truncate" title={r.outputsSummary}>
+                          {r.outputsSummary}
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#8A5A32]">
+                          {r.processingCost ? formatCurrency(r.processingCost) : '—'}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>{r.status}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={4} className="p-3">TOTAL ({processingData.totals.runsCount} runs)</td>
+                      <td className="p-3 text-right">{formatWeight(processingData.totals.totalInputKg)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatWeight(processingData.totals.totalOutputKg)}</td>
+                      <td></td>
+                      <td className="p-3 text-right text-[#8A5A32]">{formatCurrency(processingData.totals.totalProcessingCost)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -252,8 +252,21 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-[#65705F]">
-                      <span>
-                        {purchase.variety} ({purchase.stockState}) • {weightKg} kg ({bags} bags)
+                      <span className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-[#283128]">{purchase.variety}</span>
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border',
+                            purchase.stockState === 'PROCESSED'
+                              ? 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+                              : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                          )}
+                        >
+                          {purchase.stockState === 'PROCESSED'
+                            ? `Kernels • ${(purchase as unknown as { quality?: string | null }).quality || 'Grade A'}`
+                            : 'Raw Pods'}
+                        </span>
+                        <span>• {weightKg.toLocaleString('en-IN')} kg ({bags} bags)</span>
                       </span>
                       <span>₹{Number(purchase.ratePerBag)} / bag</span>
                     </div>
@@ -280,20 +293,20 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             })}
           </div>
 
-          {/* Desktop View: Table */}
-          <div className="hidden md:block bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+          {/* Desktop View: Full Table */}
+          <div className="hidden md:block bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
             <table className="w-full text-left text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-xs font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3.5 px-4">Ref #</th>
+                  <th className="py-3.5 px-4">Purchase #</th>
                   <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Supplier</th>
-                  <th className="py-3.5 px-4">Variety & Weight</th>
-                  <th className="py-3.5 px-4 text-right">Total Amount</th>
-                  <th className="py-3.5 px-4 text-right">Paid</th>
-                  <th className="py-3.5 px-4 text-right">Due</th>
+                  <th className="py-3.5 px-4">Supplier / Broker</th>
+                  <th className="py-3.5 px-4">Variety & Quantity</th>
+                  <th className="py-3.5 px-4 text-right">Total (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Paid (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Due (₹)</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
+                  <th className="py-3.5 px-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -322,11 +335,23 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-[#283128]">
-                        <div className="font-medium text-[#283128]">
-                          {purchase.variety} ({purchase.stockState})
+                        <div className="font-medium text-[#283128] flex items-center gap-1.5 flex-wrap">
+                          <span>{purchase.variety}</span>
+                          <span
+                            className={cn(
+                              'px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border',
+                              purchase.stockState === 'PROCESSED'
+                                ? 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+                                : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                            )}
+                          >
+                            {purchase.stockState === 'PROCESSED'
+                              ? `Kernels • ${(purchase as unknown as { quality?: string | null }).quality || 'Grade A'}`
+                              : 'Raw Pods'}
+                          </span>
                         </div>
                         <div className="text-xs text-[#65705F]">
-                          {weightKg} kg = <span className="text-[#3F6B3A] font-bold">{bags} bags</span> @ ₹
+                          {weightKg.toLocaleString('en-IN')} kg = <span className="text-[#3F6B3A] font-bold">{bags} bags</span> ({Number(purchase.referenceBagWeightKg)}kg basis) @ ₹
                           {Number(purchase.ratePerBag)}
                         </div>
                       </td>

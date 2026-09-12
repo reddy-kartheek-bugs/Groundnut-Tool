@@ -55,6 +55,7 @@ enum Priority {
 
 enum TaskStatus {
   PENDING
+  IN_PROGRESS
   DONE
   OVERDUE
 }
@@ -145,6 +146,8 @@ model Purchase {
   brokerId             String?          @map("broker_id")
   broker               Contact?         @relation("BrokerPurchases", fields: [brokerId], references: [id])
   variety              String           @default("TMV-2")
+  quality              String?
+  sizeGrade            String?          @map("size_grade")
   stockState           StockState       @default(RAW) @map("stock_state")
   storageLocationId    String?          @map("storage_location_id")
   storageLocation      StorageLocation? @relation(fields: [storageLocationId], references: [id])
@@ -263,6 +266,12 @@ model Task {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
+  @@index([dueDate])
+  @@index([status])
+  @@index([taskType])
+  @@index([relatedContactId])
+  @@index([relatedPurchaseId])
+  @@index([relatedSaleId])
   @@map("tasks")
 }
 

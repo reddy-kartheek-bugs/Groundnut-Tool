@@ -34,6 +34,9 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
   const [sourceType, setSourceType] = useState<'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER'>(
     'DIRECT_FARMER'
   )
+  const [stockState, setStockState] = useState<'RAW' | 'PROCESSED'>('RAW')
+  const [quality, setQuality] = useState<string>('Grade A')
+  const [sizeGrade, setSizeGrade] = useState<string>('Bold (40/50)')
   const [supplierId, setSupplierId] = useState('')
   const [brokerId, setBrokerId] = useState('')
   const [purchaseDate, setPurchaseDate] = useState(
@@ -46,6 +49,26 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
   const [ratePerBag, setRatePerBag] = useState<string>('')
   const [initialPayment, setInitialPayment] = useState<string>('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
+
+  const handleSourceTypeChange = (type: 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') => {
+    setSourceType(type)
+    if (type === 'OTHER_TRADER') {
+      setStockState('PROCESSED')
+      setRefBagWeightKg('50')
+    } else {
+      setStockState('RAW')
+      setRefBagWeightKg('43')
+    }
+  }
+
+  const handleStockStateChange = (state: 'RAW' | 'PROCESSED') => {
+    setStockState(state)
+    if (state === 'PROCESSED') {
+      setRefBagWeightKg('50')
+    } else {
+      setRefBagWeightKg('43')
+    }
+  }
 
   // Derived calculations
   const weightNum = parseFloat(totalWeightKg) || 0
@@ -119,7 +142,7 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
               <button
                 key={type.id}
                 type="button"
-                onClick={() => setSourceType(type.id as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER')}
+                onClick={() => handleSourceTypeChange(type.id as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER')}
                 className={cn(
                   'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all text-center cursor-pointer',
                   sourceType === type.id
@@ -133,6 +156,164 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
           </div>
           <input type="hidden" name="sourceType" value={sourceType} />
         </div>
+
+        {/* Stock Type: Raw Groundnuts vs Processed Kernels */}
+        <div className="space-y-2 pt-1 border-t border-[#DDD8C9]/60">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
+              Stock Classification <span className="text-[#3F6B3A]">*</span>
+            </label>
+            <span className="text-[11px] font-semibold text-[#8A5A32]">
+              {stockState === 'RAW' ? '🥜 Raw Pods (43 kg standard)' : '🌰 Cleaned Kernels (50 kg standard)'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleStockStateChange('RAW')}
+              className={cn(
+                'p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
+                stockState === 'RAW'
+                  ? 'bg-[#EBF2E8] border-[#3F6B3A] text-[#283128] shadow-xs ring-1 ring-[#3F6B3A]'
+                  : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F] hover:border-[#3F6B3A]'
+              )}
+            >
+              <div>
+                <div className="flex items-center gap-2 font-bold text-sm text-[#283128]">
+                  <span>🥜</span>
+                  <span>Raw Groundnuts (Pods)</span>
+                </div>
+                <p className="text-[11px] text-[#65705F] mt-0.5">
+                  Unprocessed pods in shell • Settlement unit 43 kg/bag
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2',
+                  stockState === 'RAW' ? 'border-[#3F6B3A] bg-[#3F6B3A]' : 'border-[#DDD8C9]'
+                )}
+              >
+                {stockState === 'RAW' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleStockStateChange('PROCESSED')}
+              className={cn(
+                'p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
+                stockState === 'PROCESSED'
+                  ? 'bg-[#FAF4E6] border-[#8A5A32] text-[#283128] shadow-xs ring-1 ring-[#8A5A32]'
+                  : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F] hover:border-[#8A5A32]'
+              )}
+            >
+              <div>
+                <div className="flex items-center gap-2 font-bold text-sm text-[#283128]">
+                  <span>🌰</span>
+                  <span>Processed Kernels (Seeds)</span>
+                </div>
+                <p className="text-[11px] text-[#65705F] mt-0.5">
+                  De-shelled & ready to sell • Trading unit 50 kg/bag
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2',
+                  stockState === 'PROCESSED' ? 'border-[#8A5A32] bg-[#8A5A32]' : 'border-[#DDD8C9]'
+                )}
+              >
+                {stockState === 'PROCESSED' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+            </button>
+          </div>
+          <input type="hidden" name="stockState" value={stockState} />
+        </div>
+
+        {/* Progressive Disclosure: Processed Kernel Grading & Specifications */}
+        {stockState === 'PROCESSED' && (
+          <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-4 space-y-3 shadow-inner">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#8A5A32] uppercase tracking-wider flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-[#8A5A32]" />
+                <span>Kernel Quality & Size Grade (For B2B Sales)</span>
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 bg-[#8A5A32]/10 text-[#8A5A32] rounded">
+                Direct to Sales Stock
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Quality / Grading */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#65705F] block">
+                  Quality Grade
+                </label>
+                <input
+                  type="text"
+                  name="quality"
+                  value={quality}
+                  onChange={(e) => setQuality(e.target.value)}
+                  placeholder="e.g. Grade A, Grade B, Handpicked"
+                  className="w-full px-3 py-2 bg-[#FFFDF7] border border-[#E8D5AC] rounded-xl text-[#283128] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#8A5A32]"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {['Grade A', 'Grade B', 'Handpicked', 'Standard'].map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => setQuality(q)}
+                      className={cn(
+                        'px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer',
+                        quality === q
+                          ? 'bg-[#8A5A32] text-white border-[#8A5A32]'
+                          : 'bg-[#FFFDF7] text-[#65705F] border-[#DDD8C9] hover:border-[#8A5A32]'
+                      )}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Size / Count */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#65705F] block">
+                  Size / Count / Type
+                </label>
+                <input
+                  type="text"
+                  name="sizeGrade"
+                  value={sizeGrade}
+                  onChange={(e) => setSizeGrade(e.target.value)}
+                  placeholder="e.g. Bold (40/50), Java (50/60), Splits"
+                  className="w-full px-3 py-2 bg-[#FFFDF7] border border-[#E8D5AC] rounded-xl text-[#283128] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#8A5A32]"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {['Bold (40/50)', 'Java (50/60)', 'Count 60/70', 'Splits'].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSizeGrade(s)}
+                      className={cn(
+                        'px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer',
+                        sizeGrade === s
+                          ? 'bg-[#8A5A32] text-white border-[#8A5A32]'
+                          : 'bg-[#FFFDF7] text-[#65705F] border-[#DDD8C9] hover:border-[#8A5A32]'
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#65705F]">
+              ✨ <strong>Instant B2B Availability:</strong> These kernels will be added directly into <strong>Processed Stock</strong> and can be sold in <strong>New Sale (/sales/new)</strong> immediately without needing a processing run.
+            </p>
+          </div>
+        )}
 
         {/* Supplier Picker */}
         <div className="space-y-1.5">
@@ -252,7 +433,7 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
         </div>
       </div>
 
-      {/* Section 2: Weighment & Derived 43kg Bags */}
+      {/* Section 2: Weighment & Derived Bags */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs">
         <h2 className="text-base font-bold text-[#283128] flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
           <Scale className="w-5 h-5 text-[#3F6B3A]" />
@@ -290,7 +471,9 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
               <span>Reference Bag Weight (KG)</span>
-              <span className="text-[#65705F]/80 text-[10px]">(Default 43kg)</span>
+              <span className="text-[#65705F]/80 text-[10px]">
+                {stockState === 'RAW' ? '(Default 43kg for Raw Pods)' : '(Default 50kg for Processed Kernels)'}
+              </span>
             </label>
             <div className="relative">
               <input

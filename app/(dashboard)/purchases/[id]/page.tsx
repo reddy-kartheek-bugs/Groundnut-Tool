@@ -69,6 +69,16 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
               >
                 {purchase.paymentStatus}
               </span>
+              <span
+                className={cn(
+                  'px-2.5 py-0.5 rounded-md text-xs font-bold border uppercase flex items-center gap-1',
+                  purchase.stockState === 'PROCESSED'
+                    ? 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+                    : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                )}
+              >
+                <span>{purchase.stockState === 'PROCESSED' ? '🌰 Processed Kernels' : '🥜 Raw Pods'}</span>
+              </span>
             </div>
             <p className="text-xs text-[#65705F] mt-0.5">
               Recorded on{' '}
@@ -207,21 +217,27 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">
-              <span className="text-[11px] font-semibold text-[#65705F] block">Groundnut Variety</span>
-              <span className="font-bold text-[#283128]">{purchase.variety}</span>
-              <span className="text-[10px] text-[#65705F] block uppercase">({purchase.stockState})</span>
+              <span className="text-[11px] font-semibold text-[#65705F] block">Groundnut Variety & State</span>
+              <span className="font-bold text-[#283128] block">{purchase.variety}</span>
+              <span className="text-[11px] font-bold text-[#8A5A32] block">
+                {purchase.stockState === 'PROCESSED'
+                  ? `🌰 Kernels (${(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).quality || 'Standard'} • ${(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).sizeGrade || 'Grade A'})`
+                  : '🥜 Raw Pods in Shell'}
+              </span>
             </div>
 
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">
               <span className="text-[11px] font-semibold text-[#65705F] block">Total Actual Weight</span>
               <span className="font-bold text-[#283128]">{weightKg.toLocaleString('en-IN')} kg</span>
-              <span className="text-[10px] text-[#65705F] block">Measured weight</span>
+              <span className="text-[10px] text-[#65705F] block">Measured physical weight</span>
             </div>
 
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">
               <span className="text-[11px] font-semibold text-[#65705F] block">Settlement Unit</span>
               <span className="font-bold text-[#C8943D]">{refBagKg} kg / bag</span>
-              <span className="text-[10px] text-[#65705F] block">Reference weight</span>
+              <span className="text-[10px] text-[#65705F] block">
+                {purchase.stockState === 'PROCESSED' ? 'Wholesale Kernel Basis' : 'Raw Pod Basis'}
+              </span>
             </div>
 
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">

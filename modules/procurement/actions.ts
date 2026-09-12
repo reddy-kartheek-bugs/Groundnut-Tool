@@ -49,6 +49,8 @@ export async function createPurchaseAction(
     purchaseDate: (formData.get('purchaseDate') as string) || '',
     variety: (formData.get('variety') as string) || 'TMV-2',
     stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'RAW',
+    quality: (formData.get('quality') as string) || null,
+    sizeGrade: (formData.get('sizeGrade') as string) || null,
     storageLocationId: (formData.get('storageLocationId') as string) || null,
     totalWeightKg: formData.get('totalWeightKg'),
     referenceBagWeightKg: formData.get('referenceBagWeightKg') || '43',
@@ -101,6 +103,9 @@ export async function createPurchaseAction(
       return { error: 'Selected supplier was not found.' }
     }
 
+    const resolvedQuality = data.quality || (data.stockState === 'PROCESSED' ? 'Standard' : null)
+    const resolvedSizeGrade = data.sizeGrade || (data.stockState === 'PROCESSED' ? 'Grade A' : null)
+
     await db.$transaction(async (tx) => {
       // 0. Ensure a storage location exists
       let targetLocationId = data.storageLocationId
@@ -117,40 +122,51 @@ export async function createPurchaseAction(
         targetLocationId = firstLoc.id
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const purchaseData: any = {
+        purchaseNumber,
+        supplierId: data.supplierId,
+        sourceType: data.sourceType,
+        brokerId: data.sourceType === 'BROKER' ? data.brokerId : null,
+        purchaseDate,
+        variety: data.variety,
+        quality: resolvedQuality,
+        sizeGrade: resolvedSizeGrade,
+        stockState: data.stockState,
+        storageLocationId: targetLocationId,
+        totalWeightKg: data.totalWeightKg,
+        referenceBagWeightKg: data.referenceBagWeightKg,
+        equivalentBags,
+        ratePerBag: data.ratePerBag,
+        totalAmount,
+        amountPaid,
+        amountDue,
+        paymentStatus,
+        notes: data.notes || null,
+      }
+
       const purchase = await tx.purchase.create({
-        data: {
-          purchaseNumber,
-          supplierId: data.supplierId,
-          sourceType: data.sourceType,
-          brokerId: data.sourceType === 'BROKER' ? data.brokerId : null,
-          purchaseDate,
-          variety: data.variety,
-          stockState: data.stockState,
-          storageLocationId: targetLocationId,
-          totalWeightKg: data.totalWeightKg,
-          referenceBagWeightKg: data.referenceBagWeightKg,
-          equivalentBags,
-          ratePerBag: data.ratePerBag,
-          totalAmount,
-          amountPaid,
-          amountDue,
-          paymentStatus,
-          notes: data.notes || null,
-        },
+        data: purchaseData,
       })
 
       createdPurchaseId = purchase.id
 
-      // 1. Create Stock entry for this purchase
+      // 1. Create Stock entry for this purchase (immediately ready for sales if PROCESSED)
       await tx.stock.create({
         data: {
           storageLocationId: targetLocationId,
           variety: data.variety,
+          quality: resolvedQuality,
+          sizeGrade: resolvedSizeGrade,
           quantityKg: data.totalWeightKg,
           equivalentBags,
           status: data.stockState,
           sourcePurchaseId: purchase.id,
-          notes: `Purchased via ${purchaseNumber} from ${supplier.name}`,
+          notes: `Purchased via ${purchaseNumber} from ${supplier.name}${
+            data.stockState === 'PROCESSED'
+              ? ` [${resolvedQuality || ''} • ${resolvedSizeGrade || ''}]`
+              : ''
+          }`,
         },
       })
 
@@ -183,7 +199,9 @@ export async function createPurchaseAction(
           },
         })
       }
-    })
+    },
+    { maxWait: 15000, timeout: 30000 }
+  )
   } catch (err) {
     console.error('Failed to create purchase:', err)
     return {
@@ -194,6 +212,7 @@ export async function createPurchaseAction(
   revalidatePath('/purchases')
   revalidatePath('/stock')
   revalidatePath('/processing')
+  revalidatePath('/sales')
   revalidatePath('/money')
   revalidatePath('/')
   redirect(`/purchases/${createdPurchaseId}`)
@@ -301,7 +320,9 @@ export async function recordPurchasePaymentAction(
           },
         })
       }
-    })
+    },
+    { maxWait: 15000, timeout: 30000 }
+  )
   } catch (err) {
     console.error('Error recording payment:', err)
     return {

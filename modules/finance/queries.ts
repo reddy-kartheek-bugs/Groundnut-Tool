@@ -49,14 +49,13 @@ export async function getExpenses(options?: {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
-  const expenses = await expenseDelegate.findMany({
+  const directExpenses = await expenseDelegate.findMany({
     where,
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
-    take: options?.limit,
   })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return expenses.map((e: any) => ({
+  const items: ExpenseListItem[] = directExpenses.map((e: any) => ({
     id: e.id,
     expenseDate: e.expenseDate,
     category: e.category as ExpenseCategory,
@@ -67,6 +66,54 @@ export async function getExpenses(options?: {
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   }))
+
+  // Unify worker payments under LABOUR category
+  if (!options?.category || options.category === 'ALL' || options.category === 'LABOUR') {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const workerPaymentDelegate = (db as any).workerPayment
+    const workerPayments = await workerPaymentDelegate.findMany({
+      include: { worker: true },
+      orderBy: [{ paymentDate: 'desc' }, { createdAt: 'desc' }],
+    })
+
+    const term = (options?.search || '').toLowerCase().trim()
+    for (const wp of workerPayments) {
+      const desc = `Worker ${wp.paymentType.toLowerCase()} - ${wp.worker.name}`
+      const workerNote = wp.notes
+        ? `${wp.notes} (${wp.worker.workerType} Worker)`
+        : `(${wp.worker.workerType} Worker)`
+
+      if (term) {
+        const matchesDesc = desc.toLowerCase().includes(term)
+        const matchesNote = workerNote.toLowerCase().includes(term)
+        const matchesName = wp.worker.name.toLowerCase().includes(term)
+        if (!matchesDesc && !matchesNote && !matchesName) {
+          continue
+        }
+      }
+
+      items.push({
+        id: wp.id,
+        expenseDate: wp.paymentDate,
+        category: 'LABOUR',
+        description: desc,
+        amount: Number(wp.amount),
+        paymentMethod: wp.paymentMethod || 'CASH',
+        notes: workerNote,
+        createdAt: wp.createdAt,
+        updatedAt: wp.updatedAt,
+      })
+    }
+  }
+
+  // Sort combined expenses descending by date
+  items.sort((a, b) => new Date(b.expenseDate).getTime() - new Date(a.expenseDate).getTime())
+
+  if (options?.limit && options.limit > 0) {
+    return items.slice(0, options.limit)
+  }
+
+  return items
 }
 
 export async function getExpenseSummary(): Promise<ExpenseSummary> {
@@ -77,6 +124,15 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
       amount: true,
       category: true,
       expenseDate: true,
+    },
+  })
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const workerPaymentDelegate = (db as any).workerPayment
+  const allWorkerPayments = await workerPaymentDelegate.findMany({
+    select: {
+      amount: true,
+      paymentDate: true,
     },
   })
 
@@ -107,10 +163,20 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
     }
   }
 
+  // Add workforce payroll to LABOUR category and totals
+  for (const wp of allWorkerPayments) {
+    const amt = Number(wp.amount)
+    totalAllTime += amt
+    if (new Date(wp.paymentDate) >= startOfMonth) {
+      totalThisMonth += amt
+    }
+    categoryTotals.LABOUR += amt
+  }
+
   return {
     totalAllTime: Math.round(totalAllTime * 100) / 100,
     totalThisMonth: Math.round(totalThisMonth * 100) / 100,
-    count: allExpenses.length,
+    count: allExpenses.length + allWorkerPayments.length,
     byCategory: {
       MILL_RENT: Math.round(categoryTotals.MILL_RENT * 100) / 100,
       TRANSPORT: Math.round(categoryTotals.TRANSPORT * 100) / 100,
@@ -140,6 +206,9 @@ export interface ExternalMillPayableItem {
   millName: string
   totalBagsProcessed: number
   totalCost: number
+  totalPaid: number
+  amountDue: number
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID'
   runsCount: number
   lastRunDate: Date
 }
@@ -191,6 +260,18 @@ export async function getPayablesSummary(options?: { search?: string }) {
     orderBy: { processingDate: 'desc' },
   })
 
+  // Fetch all PROCESSING expenses to reconcile mill payments
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const expenseDelegate = (db as any).expense
+  const processingExpenses = await expenseDelegate.findMany({
+    where: { category: 'PROCESSING' },
+    select: {
+      amount: true,
+      description: true,
+      notes: true,
+    },
+  })
+
   const millMap = new Map<
     string,
     {
@@ -203,7 +284,7 @@ export async function getPayablesSummary(options?: { search?: string }) {
   >()
 
   for (const run of externalProcessingRuns) {
-    const millName = run.externalMillName || 'External Mill'
+    const millName = (run.externalMillName || 'External Mill').trim()
     const cost = Number(run.processingCost || 0)
     const bags = Number(run.inputEquivalentBags || 0)
 
@@ -227,14 +308,38 @@ export async function getPayablesSummary(options?: { search?: string }) {
   }
 
   let millDebtors: ExternalMillPayableItem[] = Array.from(millMap.entries()).map(
-    ([id, item]) => ({
-      id,
-      millName: item.millName,
-      totalBagsProcessed: Math.round(item.totalBags * 100) / 100,
-      totalCost: Math.round(item.totalCost * 100) / 100,
-      runsCount: item.runsCount,
-      lastRunDate: item.lastRunDate,
-    })
+    ([id, item]) => {
+      // Find all payments made to this mill
+      const mNameLower = item.millName.toLowerCase()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const paidExpenses = processingExpenses.filter((e: any) => {
+        const desc = (e.description || '').toLowerCase()
+        const note = (e.notes || '').toLowerCase()
+        return (
+          desc.includes(mNameLower) ||
+          note.includes(`[mill:${mNameLower}]`) ||
+          note.includes(mNameLower)
+        )
+      })
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const totalPaid = paidExpenses.reduce((acc: number, e: any) => acc + Number(e.amount), 0)
+      const amountDue = Math.max(0, Math.round((item.totalCost - totalPaid) * 100) / 100)
+      const paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' =
+        amountDue <= 0 ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID'
+
+      return {
+        id,
+        millName: item.millName,
+        totalBagsProcessed: Math.round(item.totalBags * 100) / 100,
+        totalCost: Math.round(item.totalCost * 100) / 100,
+        totalPaid: Math.round(totalPaid * 100) / 100,
+        amountDue,
+        paymentStatus,
+        runsCount: item.runsCount,
+        lastRunDate: item.lastRunDate,
+      }
+    }
   )
 
   if (options?.search) {
@@ -242,7 +347,9 @@ export async function getPayablesSummary(options?: { search?: string }) {
     millDebtors = millDebtors.filter((m) => m.millName.toLowerCase().includes(q))
   }
 
-  const totalMillDue = millDebtors.reduce((acc, m) => acc + m.totalCost, 0)
+  // Mill due calculation only sums the remaining unpaid balance!
+  const pendingMills = millDebtors.filter((m) => m.amountDue > 0)
+  const totalMillDue = pendingMills.reduce((acc, m) => acc + m.amountDue, 0)
 
   // 3. Workforce payables (active monthly workers awaiting salary or running wages)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -286,7 +393,7 @@ export async function getPayablesSummary(options?: { search?: string }) {
     totalSupplierDue: Math.round(totalSupplierDue * 100) / 100,
     totalMillDue: Math.round(totalMillDue * 100) / 100,
     suppliersCount: supplierDebtors.length,
-    millsCount: millDebtors.length,
+    millsCount: pendingMills.length,
     workersCount: workerItems.length,
     suppliers: supplierDebtors,
     mills: millDebtors,
