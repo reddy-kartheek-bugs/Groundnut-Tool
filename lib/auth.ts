@@ -2,6 +2,12 @@ import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error(
+    'FATAL SECURITY ERROR: JWT_SECRET environment variable must be set in production.'
+  )
+}
+
 const JWT_SECRET = process.env.JWT_SECRET || 'groundnut-super-secret-jwt-key-for-session-cookies-2026'
 const key = new TextEncoder().encode(JWT_SECRET)
 
@@ -68,6 +74,13 @@ export async function getSession(): Promise<SessionPayload | null> {
 export async function destroySession() {
   const cookieStore = await cookies()
   cookieStore.delete(SESSION_COOKIE_NAME)
+  cookieStore.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  })
 }
 
 export async function requireAuth(): Promise<SessionPayload> {

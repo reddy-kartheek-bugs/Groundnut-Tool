@@ -161,18 +161,37 @@ export async function createSaleAction(
           )
         }
 
-        // Deduct stock and recalculate equivalent bags (50kg ref)
-        const remainingKg = Math.max(0, Math.round((availableKg - item.quantityKg) * 1000) / 1000)
-        const remainingBags = calculateEquivalentBags(
-          remainingKg,
+        // Atomic conditional decrement to eliminate concurrency races and prevent negative stock
+        const updateResult = await tx.stock.updateMany({
+          where: {
+            id: stock.id,
+            quantityKg: { gte: item.quantityKg },
+          },
+          data: {
+            quantityKg: { decrement: item.quantityKg },
+          },
+        })
+
+        if (updateResult.count === 0) {
+          throw new Error(
+            `Not enough ${item.quality} (${item.sizeGrade}) stock available in ${stock.storageLocation.name}. Another transaction may have consumed the stock.`
+          )
+        }
+
+        // Re-read updated stock row to recalculate equivalentBags from authoritative new quantityKg
+        const updatedStock = await tx.stock.findUniqueOrThrow({
+          where: { id: stock.id },
+        })
+
+        const updatedBags = calculateEquivalentBags(
+          Number(updatedStock.quantityKg),
           DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG
         )
 
         await tx.stock.update({
           where: { id: stock.id },
           data: {
-            quantityKg: remainingKg,
-            equivalentBags: remainingBags,
+            equivalentBags: updatedBags,
           },
         })
 
@@ -319,9 +338,12 @@ export async function recordSalePaymentAction(
         },
       })
 
-      // 2. Recalculate totals from all payments
-      const existingPaid = sale.payments.reduce((acc, p) => acc + Number(p.amount), 0)
-      const newTotalPaid = Math.round((existingPaid + paymentAmount) * 100) / 100
+      // 2. Recalculate totals directly from database table (strictly additive & self-healing)
+      const paymentsSum = await tx.salePayment.aggregate({
+        where: { saleId: data.saleId },
+        _sum: { amount: true },
+      })
+      const newTotalPaid = Math.round(Number(paymentsSum._sum.amount || 0) * 100) / 100
       const newAmountDue = Math.max(
         0,
         Math.round((Number(sale.totalAmount) - newTotalPaid) * 100) / 100

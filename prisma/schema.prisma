@@ -118,6 +118,8 @@ model Contact {
   sales             Sale[]     @relation("CustomerSales")
   tasks             Task[]
 
+  @@index([contactType])
+  @@index([name])
   @@map("contacts")
 }
 
@@ -167,6 +169,12 @@ model Purchase {
   tasks    Task[]
   stocks   Stock[]
 
+  @@index([supplierId])
+  @@index([purchaseDate])
+  @@index([paymentStatus])
+  @@index([storageLocationId])
+  @@index([sourceType])
+  @@index([stockState])
   @@map("purchases")
 }
 
@@ -191,6 +199,10 @@ model Stock {
   processings Processing[]
   saleItems   SaleItem[]
 
+  @@index([storageLocationId])
+  @@index([status])
+  @@index([variety])
+  @@index([quality])
   @@map("stock")
 }
 
@@ -213,6 +225,10 @@ model Processing {
 
   outputs ProcessingOutput[]
 
+  @@index([processingDate])
+  @@index([status])
+  @@index([millType])
+  @@index([sourceStockId])
   @@map("processing")
 }
 
@@ -231,6 +247,8 @@ model ProcessingOutput {
 
   stocks Stock[]
 
+  @@index([processingId])
+  @@index([storageLocationId])
   @@map("processing_outputs")
 }
 
@@ -245,6 +263,8 @@ model PurchasePayment {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
+  @@index([purchaseId])
+  @@index([paymentDate])
   @@map("purchase_payments")
 }
 
@@ -293,6 +313,9 @@ model Sale {
   payments SalePayment[]
   tasks    Task[]
 
+  @@index([customerId])
+  @@index([saleDate])
+  @@index([paymentStatus])
   @@map("sales")
 }
 
@@ -314,6 +337,9 @@ model SaleItem {
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
+  @@index([saleId])
+  @@index([storageLocationId])
+  @@index([stockId])
   @@map("sale_items")
 }
 
@@ -328,6 +354,8 @@ model SalePayment {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
+  @@index([saleId])
+  @@index([paymentDate])
   @@map("sale_payments")
 }
 

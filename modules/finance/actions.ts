@@ -109,74 +109,80 @@ export async function recordMillPaymentAction(
       .filter(Boolean)
       .join(' ')
 
-    // 1. Create the Expense row with category PROCESSING
-    await db.expense.create({
-      data: {
-        expenseDate: paymentDate,
-        category: 'PROCESSING',
-        description,
-        amount,
-        paymentMethod,
-        notes: notePayload,
-      },
-    })
+    await db.$transaction(async (tx) => {
+      // 1. Create the Expense row with category PROCESSING
+      await tx.expense.create({
+        data: {
+          expenseDate: paymentDate,
+          category: 'PROCESSING',
+          description,
+          amount,
+          paymentMethod,
+          notes: notePayload,
+        },
+      })
 
-    // 2. Look for open PAY_SUPPLIER task for this mill or processing run
-    const externalRuns = await db.processing.findMany({
-      where: {
-        millType: 'EXTERNAL_MILL',
-        externalMillName: { equals: millName, mode: 'insensitive' },
-      },
-      select: { processingCost: true },
-    })
+      // 2. Look for open PAY_SUPPLIER task for this mill or processing run
+      const externalRuns = await tx.processing.findMany({
+        where: {
+          millType: 'EXTERNAL_MILL',
+          externalMillName: { equals: millName, mode: 'insensitive' },
+        },
+        select: { processingCost: true },
+      })
 
-    const totalIncurred = externalRuns.reduce((acc, r) => acc + Number(r.processingCost || 0), 0)
+      const totalIncurred = externalRuns.reduce((acc, r) => acc + Number(r.processingCost || 0), 0)
 
-    const allMillExpenses = await db.expense.findMany({
-      where: {
-        category: 'PROCESSING',
-        OR: [
-          { description: { contains: millName, mode: 'insensitive' } },
-          { notes: { contains: `[MILL:${millName}]`, mode: 'insensitive' } },
-        ],
-      },
-      select: { amount: true },
-    })
+      const allMillExpenses = await tx.expense.findMany({
+        where: {
+          category: 'PROCESSING',
+          OR: [
+            { description: { contains: millName, mode: 'insensitive' } },
+            { notes: { contains: `[MILL:${millName}]`, mode: 'insensitive' } },
+          ],
+        },
+        select: { amount: true },
+      })
 
-    const totalPaid = allMillExpenses.reduce((acc, e) => acc + Number(e.amount), 0)
-    const remainingDue = Math.max(0, Math.round((totalIncurred - totalPaid) * 100) / 100)
+      const totalPaid = allMillExpenses.reduce((acc, e) => acc + Number(e.amount), 0)
+      const remainingDue = Math.max(0, Math.round((totalIncurred - totalPaid) * 100) / 100)
 
-    // Find any pending PAY_SUPPLIER tasks referencing this mill
-    const tasks = await db.task.findMany({
-      where: {
-        taskType: 'PAY_SUPPLIER',
-        status: 'PENDING',
-        OR: [
-          { title: { contains: millName, mode: 'insensitive' } },
-          { description: { contains: millName, mode: 'insensitive' } },
-        ],
-      },
-    })
+      // Find any pending PAY_SUPPLIER tasks referencing this mill
+      const tasks = await tx.task.findMany({
+        where: {
+          taskType: 'PAY_SUPPLIER',
+          status: 'PENDING',
+          OR: [
+            { title: { contains: millName, mode: 'insensitive' } },
+            { description: { contains: millName, mode: 'insensitive' } },
+          ],
+        },
+      })
 
-    for (const t of tasks) {
-      if (remainingDue <= 0) {
-        await db.task.update({
-          where: { id: t.id },
-          data: {
-            status: 'DONE',
-            notes: (t.notes ? t.notes + '\n' : '') + `Paid ₹${amount} via ${paymentMethod} on ${paymentDate.toLocaleDateString('en-IN')}`,
-          },
-        })
-      } else {
-        await db.task.update({
-          where: { id: t.id },
-          data: {
-            title: `Pay milling fee ₹${remainingDue.toLocaleString('en-IN')} to ${millName}`,
-            notes: (t.notes ? t.notes + '\n' : '') + `Partial payment ₹${amount} made on ${paymentDate.toLocaleDateString('en-IN')}`,
-          },
-        })
+      for (const t of tasks) {
+        if (remainingDue <= 0) {
+          await tx.task.update({
+            where: { id: t.id },
+            data: {
+              status: 'DONE',
+              notes:
+                (t.notes ? t.notes + '\n' : '') +
+                `Paid ₹${amount} via ${paymentMethod} on ${paymentDate.toLocaleDateString('en-IN')}`,
+            },
+          })
+        } else {
+          await tx.task.update({
+            where: { id: t.id },
+            data: {
+              title: `Pay milling fee ₹${remainingDue.toLocaleString('en-IN')} to ${millName}`,
+              notes:
+                (t.notes ? t.notes + '\n' : '') +
+                `Partial payment ₹${amount} made on ${paymentDate.toLocaleDateString('en-IN')}`,
+            },
+          })
+        }
       }
-    }
+    })
 
     revalidatePath('/expenses')
     revalidatePath('/money')

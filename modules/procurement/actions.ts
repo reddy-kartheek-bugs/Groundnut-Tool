@@ -254,7 +254,6 @@ export async function recordPurchasePaymentAction(
       }
 
       const currentAmountDue = Number(purchase.amountDue)
-      const currentAmountPaid = Number(purchase.amountPaid)
       const totalAmount = Number(purchase.totalAmount)
 
       if (currentAmountDue <= 0) {
@@ -278,8 +277,13 @@ export async function recordPurchasePaymentAction(
         },
       })
 
-      const newAmountPaid = Math.round((currentAmountPaid + amount) * 100) / 100
-      const newAmountDue = Math.round((totalAmount - newAmountPaid) * 100) / 100
+      // Aggregate payments directly from database table (strictly additive & self-healing)
+      const paymentsSum = await tx.purchasePayment.aggregate({
+        where: { purchaseId },
+        _sum: { amount: true },
+      })
+      const newAmountPaid = Math.round(Number(paymentsSum._sum.amount || 0) * 100) / 100
+      const newAmountDue = Math.max(0, Math.round((totalAmount - newAmountPaid) * 100) / 100)
 
       let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'PARTIAL'
       if (newAmountDue <= 0) {
@@ -291,7 +295,7 @@ export async function recordPurchasePaymentAction(
         where: { id: purchaseId },
         data: {
           amountPaid: newAmountPaid,
-          amountDue: Math.max(0, newAmountDue),
+          amountDue: newAmountDue,
           paymentStatus: newStatus,
         },
       })

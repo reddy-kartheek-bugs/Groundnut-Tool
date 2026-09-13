@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify } from 'jose'
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error(
+    'FATAL SECURITY ERROR: JWT_SECRET environment variable must be set in production.'
+  )
+}
+
 const JWT_SECRET = process.env.JWT_SECRET || 'groundnut-super-secret-jwt-key-for-session-cookies-2026'
 const key = new TextEncoder().encode(JWT_SECRET)
 const SESSION_COOKIE_NAME = 'groundnut_session'

@@ -247,14 +247,35 @@ export async function completeProcessingRunAction(
         )
       }
 
-      // 1. Deduct raw stock from source lot (enforcing non-negative stock)
-      const remainingKg = Math.max(0, Math.round((availableKg - inputKg) * 1000) / 1000)
-      const remainingBags = calculateEquivalentBags(remainingKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
+      // 1. Deduct raw stock from source lot atomically (enforcing non-negative stock and concurrency safety)
+      const deductionResult = await tx.stock.updateMany({
+        where: {
+          id: currentRun.sourceStockId,
+          quantityKg: { gte: inputKg },
+        },
+        data: {
+          quantityKg: { decrement: inputKg },
+        },
+      })
+
+      if (deductionResult.count === 0) {
+        throw new Error(
+          `Not enough raw stock available in this lot. Another operation may have consumed the stock.`
+        )
+      }
+
+      const updatedSourceStock = await tx.stock.findUniqueOrThrow({
+        where: { id: currentRun.sourceStockId },
+      })
+
+      const remainingBags = calculateEquivalentBags(
+        Number(updatedSourceStock.quantityKg),
+        DEFAULT_REFERENCE_BAG_WEIGHT_KG
+      )
 
       await tx.stock.update({
         where: { id: currentRun.sourceStockId },
         data: {
-          quantityKg: remainingKg,
           equivalentBags: remainingBags,
         },
       })

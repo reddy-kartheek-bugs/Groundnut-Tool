@@ -54,8 +54,6 @@ export async function ensureDefaultStorageLocation() {
 }
 
 export async function getStorageLocations() {
-  await ensureDefaultStorageLocation()
-  
   const locations = await db.storageLocation.findMany({
     include: {
       stocks: {
