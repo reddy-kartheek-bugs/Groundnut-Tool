@@ -15,8 +15,8 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#3F6B3A] text-white mb-3 shadow-xs">
             <Store className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-[#283128] tracking-tight">Groundnut SaaS</h1>
-          <p className="text-sm text-[#65705F] mt-1">Procurement, Stock & Credit Management</p>
+          <h1 className="text-2xl font-bold text-[#283128] tracking-tight">FarmSaaS</h1>
+          <p className="text-sm text-[#65705F] mt-1">Groundnut Trading & Operations Platform</p>
         </div>
 
         {/* Global Error Banner */}

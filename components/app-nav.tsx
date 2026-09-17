@@ -73,8 +73,8 @@ export default function AppNav({
               <Store className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold text-[#283128] text-base leading-tight block">Groundnut SaaS</span>
-              <span className="text-[10px] text-[#C8943D] font-bold tracking-wide uppercase">V1 Procurement</span>
+              <span className="font-bold text-[#283128] text-base leading-tight block">FarmSaaS</span>
+              <span className="text-[10px] text-[#C8943D] font-bold tracking-wide uppercase">Groundnut Ops</span>
             </div>
           </Link>
         </div>
