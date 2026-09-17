@@ -15,10 +15,24 @@ type StockOption = {
   sourcePurchase?: { purchaseNumber: string; supplier: { name: string } } | null
 }
 
-export function NewRunForm({ rawStocks }: { rawStocks: StockOption[] }) {
+type ContactOption = {
+  id: string
+  name: string
+  contactType: string
+  location?: string | null
+}
+
+export function NewRunForm({
+  rawStocks,
+  contacts = [],
+}: {
+  rawStocks: StockOption[]
+  contacts?: ContactOption[]
+}) {
   const [selectedStockId, setSelectedStockId] = useState(rawStocks[0]?.id || '')
   const [inputKg, setInputKg] = useState<string>('')
   const [millType, setMillType] = useState<'OWN_MILL' | 'MONTHLY_RENTED_MILL' | 'EXTERNAL_MILL'>('OWN_MILL')
+  const [externalMillContactId, setExternalMillContactId] = useState('')
   const [externalMillName, setExternalMillName] = useState('')
   const [ratePerBag, setRatePerBag] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -214,21 +228,65 @@ export function NewRunForm({ rawStocks }: { rawStocks: StockOption[] }) {
 
           {millType === 'EXTERNAL_MILL' && (
             <div className="p-4 rounded-2xl bg-[#FAF4E6] border border-[#E8D5AC] space-y-4 animate-in fade-in duration-150">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    External Mill Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="externalMillName"
-                    required={millType === 'EXTERNAL_MILL'}
-                    value={externalMillName}
-                    onChange={(e) => setExternalMillName(e.target.value)}
-                    placeholder="e.g. Sri Lakshmi Decorticating Mill"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  />
-                </div>
+              <div className="space-y-4">
+                {contacts.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                      Select Registered Mill Contact (Optional)
+                    </label>
+                    <select
+                      name="externalMillContactId"
+                      value={externalMillContactId}
+                      onChange={(e) => {
+                        const cid = e.target.value
+                        setExternalMillContactId(cid)
+                        const found = contacts.find((c) => c.id === cid)
+                        if (found) {
+                          setExternalMillName(found.name)
+                        }
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                    >
+                      <option value="">-- Choose from Contacts or enter mill name below --</option>
+                      {contacts.filter((c) => c.contactType === 'EXTERNAL_MILL').length > 0 && (
+                        <optgroup label="Registered External Mills">
+                          {contacts
+                            .filter((c) => c.contactType === 'EXTERNAL_MILL')
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} (External Mill){c.location ? ` • ${c.location}` : ''}
+                              </option>
+                            ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Other Contacts">
+                        {contacts
+                          .filter((c) => c.contactType !== 'EXTERNAL_MILL')
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} ({c.contactType}){c.location ? ` • ${c.location}` : ''}
+                            </option>
+                          ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                      External Mill Name *
+                    </label>
+                    <input
+                      type="text"
+                      name="externalMillName"
+                      required={millType === 'EXTERNAL_MILL'}
+                      value={externalMillName}
+                      onChange={(e) => setExternalMillName(e.target.value)}
+                      placeholder="e.g. Sri Lakshmi Decorticating Mill"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                    />
+                  </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
@@ -253,8 +311,9 @@ export function NewRunForm({ rawStocks }: { rawStocks: StockOption[] }) {
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
 
         {/* Section 4: Date & Notes */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">

@@ -9,22 +9,43 @@ export type ExpenseCategory =
   | 'LABOUR'
   | 'OTHER'
 
+export interface ExpensePaymentItem {
+  id: string
+  expenseId: string
+  paymentDate: Date
+  amount: number
+  paymentMethod: string
+  reference?: string | null
+  notes?: string | null
+  createdAt: Date
+}
+
 export interface ExpenseListItem {
   id: string
   expenseDate: Date
   category: ExpenseCategory
   description: string
   amount: number
+  amountPaid: number
+  amountDue: number
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID'
   paymentMethod: string
   notes: string | null
   createdAt: Date
   updatedAt: Date
+  payments?: ExpensePaymentItem[]
 }
 
 export interface ExpenseSummary {
-  totalAllTime: number
+  totalIncurredAllTime: number
+  totalPaidAllTime: number
+  totalDueAllTime: number
   totalThisMonth: number
+  totalAllTime: number
   count: number
+  unpaidCount: number
+  partialCount: number
+  paidCount: number
   byCategory: Record<ExpenseCategory, number>
 }
 
@@ -51,6 +72,11 @@ export async function getExpenses(options?: {
   const expenseDelegate = (db as any).expense
   const directExpenses = await expenseDelegate.findMany({
     where,
+    include: {
+      payments: {
+        orderBy: { paymentDate: 'desc' },
+      },
+    },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
   })
 
@@ -61,10 +87,24 @@ export async function getExpenses(options?: {
     category: e.category as ExpenseCategory,
     description: e.description,
     amount: Number(e.amount),
+    amountPaid: Number(e.amountPaid ?? e.amount),
+    amountDue: Number(e.amountDue ?? 0),
+    paymentStatus: (e.paymentStatus as 'UNPAID' | 'PARTIAL' | 'PAID') || 'PAID',
     paymentMethod: e.paymentMethod,
     notes: e.notes,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    payments: (e.payments || []).map((p: any) => ({
+      id: p.id,
+      expenseId: p.expenseId,
+      paymentDate: p.paymentDate,
+      amount: Number(p.amount),
+      paymentMethod: p.paymentMethod,
+      reference: p.reference,
+      notes: p.notes,
+      createdAt: p.createdAt,
+    })),
   }))
 
   // Unify worker payments under LABOUR category
@@ -98,10 +138,24 @@ export async function getExpenses(options?: {
         category: 'LABOUR',
         description: desc,
         amount: Number(wp.amount),
+        amountPaid: Number(wp.amount),
+        amountDue: 0,
+        paymentStatus: 'PAID',
         paymentMethod: wp.paymentMethod || 'CASH',
         notes: workerNote,
         createdAt: wp.createdAt,
         updatedAt: wp.updatedAt,
+        payments: [
+          {
+            id: 'wp_' + wp.id,
+            expenseId: wp.id,
+            paymentDate: wp.paymentDate,
+            amount: Number(wp.amount),
+            paymentMethod: wp.paymentMethod || 'CASH',
+            notes: `Worker payment`,
+            createdAt: wp.createdAt,
+          },
+        ],
       })
     }
   }
@@ -122,6 +176,9 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
   const allExpenses = await expenseDelegate.findMany({
     select: {
       amount: true,
+      amountPaid: true,
+      amountDue: true,
+      paymentStatus: true,
       category: true,
       expenseDate: true,
     },
@@ -139,8 +196,13 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
   const now = new Date()
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
 
-  let totalAllTime = 0
+  let totalIncurredAllTime = 0
+  let totalPaidAllTime = 0
+  let totalDueAllTime = 0
   let totalThisMonth = 0
+  let unpaidCount = 0
+  let partialCount = 0
+  let paidCount = 0
 
   const categoryTotals: Record<ExpenseCategory, number> = {
     MILL_RENT: 0,
@@ -153,7 +215,17 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
 
   for (const e of allExpenses) {
     const amt = Number(e.amount)
-    totalAllTime += amt
+    const paid = Number(e.amountPaid ?? e.amount)
+    const due = Number(e.amountDue ?? 0)
+
+    totalIncurredAllTime += amt
+    totalPaidAllTime += paid
+    totalDueAllTime += due
+
+    if (e.paymentStatus === 'UNPAID') unpaidCount++
+    else if (e.paymentStatus === 'PARTIAL') partialCount++
+    else paidCount++
+
     if (new Date(e.expenseDate) >= startOfMonth) {
       totalThisMonth += amt
     }
@@ -163,10 +235,13 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
     }
   }
 
-  // Add workforce payroll to LABOUR category and totals
+  // Add workforce payroll to LABOUR category and totals (wages/salaries paid)
   for (const wp of allWorkerPayments) {
     const amt = Number(wp.amount)
-    totalAllTime += amt
+    totalIncurredAllTime += amt
+    totalPaidAllTime += amt
+    paidCount++
+
     if (new Date(wp.paymentDate) >= startOfMonth) {
       totalThisMonth += amt
     }
@@ -174,9 +249,15 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
   }
 
   return {
-    totalAllTime: Math.round(totalAllTime * 100) / 100,
+    totalIncurredAllTime: Math.round(totalIncurredAllTime * 100) / 100,
+    totalPaidAllTime: Math.round(totalPaidAllTime * 100) / 100,
+    totalDueAllTime: Math.round(totalDueAllTime * 100) / 100,
     totalThisMonth: Math.round(totalThisMonth * 100) / 100,
+    totalAllTime: Math.round(totalIncurredAllTime * 100) / 100,
     count: allExpenses.length + allWorkerPayments.length,
+    unpaidCount,
+    partialCount,
+    paidCount,
     byCategory: {
       MILL_RENT: Math.round(categoryTotals.MILL_RENT * 100) / 100,
       TRANSPORT: Math.round(categoryTotals.TRANSPORT * 100) / 100,
@@ -204,6 +285,9 @@ export interface SupplierPayableItem {
 export interface ExternalMillPayableItem {
   id: string
   millName: string
+  contactId?: string | null
+  phone?: string | null
+  location?: string | null
   totalBagsProcessed: number
   totalCost: number
   totalPaid: number
@@ -222,6 +306,20 @@ export interface WorkerPayableItem {
   dailyWage: number | null
   totalPaid: number
   lastPaymentDate: Date | null
+}
+
+export interface ExpensePayableItem {
+  id: string
+  expenseDate: Date
+  category: ExpenseCategory
+  description: string
+  amount: number
+  amountPaid: number
+  amountDue: number
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID'
+  paymentMethod: string
+  notes: string | null
+  paymentsCount: number
 }
 
 export async function getPayablesSummary(options?: { search?: string }) {
@@ -245,7 +343,9 @@ export async function getPayablesSummary(options?: { search?: string }) {
   const totalSupplierDue = supplierDebtors.reduce((acc, s) => acc + s.amountDue, 0)
 
   // 2. External Mills from Phase 3 Processing
-  const externalProcessingRuns = await db.processing.findMany({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const processingDelegate = (db as any).processing
+  const externalProcessingRuns = await processingDelegate.findMany({
     where: {
       millType: 'EXTERNAL_MILL',
       processingCost: { gt: 0 },
@@ -253,6 +353,15 @@ export async function getPayablesSummary(options?: { search?: string }) {
     select: {
       id: true,
       externalMillName: true,
+      externalMillContactId: true,
+      externalMillContact: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          location: true,
+        },
+      },
       processingCost: true,
       inputEquivalentBags: true,
       processingDate: true,
@@ -276,6 +385,9 @@ export async function getPayablesSummary(options?: { search?: string }) {
     string,
     {
       millName: string
+      contactId: string | null
+      phone: string | null
+      location: string | null
       totalBags: number
       totalCost: number
       runsCount: number
@@ -283,10 +395,14 @@ export async function getPayablesSummary(options?: { search?: string }) {
     }
   >()
 
-  for (const run of externalProcessingRuns) {
-    const millName = (run.externalMillName || 'External Mill').trim()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const run of (externalProcessingRuns as any[])) {
+    const millName = (run.externalMillContact?.name || run.externalMillName || 'External Mill').trim()
     const cost = Number(run.processingCost || 0)
     const bags = Number(run.inputEquivalentBags || 0)
+    const contactId = run.externalMillContactId || null
+    const phone = run.externalMillContact?.phone || null
+    const location = run.externalMillContact?.location || null
 
     const existing = millMap.get(millName)
     if (existing) {
@@ -296,9 +412,15 @@ export async function getPayablesSummary(options?: { search?: string }) {
       if (run.processingDate > existing.lastRunDate) {
         existing.lastRunDate = run.processingDate
       }
+      if (!existing.contactId && contactId) existing.contactId = contactId
+      if (!existing.phone && phone) existing.phone = phone
+      if (!existing.location && location) existing.location = location
     } else {
       millMap.set(millName, {
         millName,
+        contactId,
+        phone,
+        location,
         totalBags: bags,
         totalCost: cost,
         runsCount: 1,
@@ -331,6 +453,9 @@ export async function getPayablesSummary(options?: { search?: string }) {
       return {
         id,
         millName: item.millName,
+        contactId: item.contactId,
+        phone: item.phone,
+        location: item.location,
         totalBagsProcessed: Math.round(item.totalBags * 100) / 100,
         totalCost: Math.round(item.totalCost * 100) / 100,
         totalPaid: Math.round(totalPaid * 100) / 100,
@@ -385,18 +510,60 @@ export async function getPayablesSummary(options?: { search?: string }) {
     }
   })
 
-  // Total Payables calculation: suppliers + external mills
-  const totalPayablesDue = Math.round((totalSupplierDue + totalMillDue) * 100) / 100
+  // 4. Operating Expenses Payables (Unpaid and Partially Paid Expenses)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pendingExpenseRecords = await (db as any).expense.findMany({
+    where: {
+      amountDue: { gt: 0 },
+      ...(options?.search
+        ? {
+            OR: [
+              { description: { contains: options.search.trim(), mode: 'insensitive' } },
+              { notes: { contains: options.search.trim(), mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      payments: {
+        orderBy: { paymentDate: 'desc' },
+      },
+    },
+    orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
+  })
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const expenseItems: ExpensePayableItem[] = (pendingExpenseRecords || []).map((e: any) => ({
+    id: e.id,
+    expenseDate: e.expenseDate,
+    category: e.category as ExpenseCategory,
+    description: e.description,
+    amount: Number(e.amount),
+    amountPaid: Number(e.amountPaid ?? 0),
+    amountDue: Number(e.amountDue ?? 0),
+    paymentStatus: (e.paymentStatus as 'UNPAID' | 'PARTIAL' | 'PAID') || 'PAID',
+    paymentMethod: e.paymentMethod,
+    notes: e.notes,
+    paymentsCount: e.payments ? e.payments.length : 0,
+  }))
+
+  const totalExpensesDue = expenseItems.reduce((acc, e) => acc + e.amountDue, 0)
+
+  // Total Payables calculation: suppliers + external mills + operating expenses
+  const totalPayablesDue = Math.round((totalSupplierDue + totalMillDue + totalExpensesDue) * 100) / 100
 
   return {
     totalPayablesDue,
     totalSupplierDue: Math.round(totalSupplierDue * 100) / 100,
     totalMillDue: Math.round(totalMillDue * 100) / 100,
+    totalExpensesDue: Math.round(totalExpensesDue * 100) / 100,
     suppliersCount: supplierDebtors.length,
     millsCount: pendingMills.length,
     workersCount: workerItems.length,
+    expensesCount: expenseItems.length,
     suppliers: supplierDebtors,
     mills: millDebtors,
     workers: workerItems,
+    expenses: expenseItems,
   }
 }

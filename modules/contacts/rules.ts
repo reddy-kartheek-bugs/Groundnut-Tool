@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const contactTypeEnum = z.enum(['FARMER', 'BROKER', 'TRADER', 'CUSTOMER', 'BOTH'])
+export const contactTypeEnum = z.enum(['FARMER', 'BROKER', 'TRADER', 'CUSTOMER', 'BOTH', 'EXTERNAL_MILL'])
 
 export const contactSchema = z.object({
   name: z

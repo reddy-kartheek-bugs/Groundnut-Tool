@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, IndianRupee, Calendar, Loader2, AlertCircle } from 'lucide-react'
+import { Plus, IndianRupee, Calendar, Loader2, AlertCircle, X } from 'lucide-react'
 import { recordSalePaymentAction } from '@/modules/sales/actions'
 
 interface RecordPaymentModalProps {
@@ -101,9 +101,10 @@ export function RecordPaymentModal({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-[#65705F] hover:text-[#283128] text-lg font-bold"
+                className="p-1 rounded-lg text-[#65705F] hover:text-[#283128] hover:bg-[#DDD8C9]/30 transition-colors"
+                aria-label="Close"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 

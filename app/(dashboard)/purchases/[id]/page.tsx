@@ -12,6 +12,11 @@ import {
   Clock,
   CreditCard,
   Building,
+  Warehouse,
+  Factory,
+  Receipt,
+  Wheat,
+  Layers,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -51,7 +56,7 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DDD8C9] pb-4">
         <div className="flex items-center gap-3">
           <Link
-            href="/purchases"
+            href={`/purchases?type=${purchase.stockState}`}
             className="p-2 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#65705F] hover:text-[#283128] border border-[#DDD8C9] rounded-xl transition-colors shrink-0 shadow-xs"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -71,13 +76,23 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
               </span>
               <span
                 className={cn(
-                  'px-2.5 py-0.5 rounded-md text-xs font-bold border uppercase flex items-center gap-1',
+                  'px-2.5 py-0.5 rounded-md text-xs font-bold border uppercase flex items-center gap-1.5',
                   purchase.stockState === 'PROCESSED'
                     ? 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
                     : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
                 )}
               >
-                <span>{purchase.stockState === 'PROCESSED' ? '🌰 Processed Kernels' : '🥜 Raw Pods'}</span>
+                {purchase.stockState === 'PROCESSED' ? (
+                  <>
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Processed Kernels (50kg ref)</span>
+                  </>
+                ) : (
+                  <>
+                    <Wheat className="w-3.5 h-3.5" />
+                    <span>Raw Pods (43kg ref)</span>
+                  </>
+                )}
               </span>
             </div>
             <p className="text-xs text-[#65705F] mt-0.5">
@@ -113,7 +128,7 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
             ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           <p className="text-xs text-[#65705F]/80">
-            {equivalentBags} bags @ ₹{ratePerBag.toLocaleString('en-IN')}/bag
+            {equivalentBags} bags ({refBagKg}kg ref) @ ₹{ratePerBag.toLocaleString('en-IN')}/bag
           </p>
         </div>
 
@@ -150,10 +165,14 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
         <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-4">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-[#3F6B3A]" />
-            <h2 className="text-lg font-bold text-[#283128]">Procurement Patti Details</h2>
+            <h2 className="text-lg font-bold text-[#283128]">
+              {purchase.stockState === 'PROCESSED'
+                ? 'Processed Kernels Purchase Patti'
+                : 'Raw Pods Procurement Patti'}
+            </h2>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 bg-[#F7F4EA] text-[#283128] rounded-lg border border-[#DDD8C9]">
-            {purchase.sourceType.replace('_', ' ')}
+            {purchase.stockState === 'PROCESSED' ? 'Processed Wholesale' : purchase.sourceType.replace('_', ' ')}
           </span>
         </div>
 
@@ -162,7 +181,7 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
           <div className="space-y-2">
             <span className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-[#3F6B3A]" />
-              <span>Supplier Details</span>
+              <span>{purchase.stockState === 'PROCESSED' ? 'Trader / Supplier Details' : 'Farmer / Supplier Details'}</span>
             </span>
             <div>
               <p className="font-bold text-[#283128] text-base">{purchase.supplier.name}</p>
@@ -219,11 +238,19 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">
               <span className="text-[11px] font-semibold text-[#65705F] block">Groundnut Variety & State</span>
               <span className="font-bold text-[#283128] block">{purchase.variety}</span>
-              <span className="text-[11px] font-bold text-[#8A5A32] block">
-                {purchase.stockState === 'PROCESSED'
-                  ? `🌰 Kernels (${(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).quality || 'Standard'} • ${(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).sizeGrade || 'Grade A'})`
-                  : '🥜 Raw Pods in Shell'}
-              </span>
+              <div className="text-[11px] font-bold block">
+                {purchase.stockState === 'PROCESSED' ? (
+                  <span className="inline-flex items-center gap-1 text-[#8A5A32]">
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    <span>Kernels ({(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).quality || 'Standard'} • {(purchase as unknown as { quality?: string | null; sizeGrade?: string | null }).sizeGrade || 'Grade A'})</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[#3F6B3A]">
+                    <Wheat className="w-3.5 h-3.5 shrink-0" />
+                    <span>Raw Pods in Shell</span>
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#DDD8C9] space-y-1">
@@ -356,6 +383,140 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
           </div>
         </div>
       )}
+
+      {/* Traceability & Lifecycle Audit Trail */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
+        <div>
+          <h3 className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider flex items-center gap-1.5">
+            <Warehouse className="w-4 h-4" />
+            <span>Traceability & Stock Lifecycle (Purchase → Stock → Processing → Sales)</span>
+          </h3>
+          <p className="text-xs text-[#65705F] mt-0.5">
+            Full audit trail of inventory lots created from this procurement and subsequent downstream processing or sales.
+          </p>
+        </div>
+
+        {(!purchase.stocks || purchase.stocks.length === 0) ? (
+          <div className="p-4 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs text-[#65705F]">
+            No direct stock inventory record found for this purchase lot.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {purchase.stocks.map((stk) => {
+              const directSales = stk.saleItems || []
+              const downstreamProcessings = stk.processings || []
+
+              return (
+                <div
+                  key={stk.id}
+                  className="bg-[#F7F4EA]/70 border border-[#DDD8C9] rounded-xl p-4 space-y-3 text-xs"
+                >
+                  {/* Stock Lot Info */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DDD8C9]">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-[#283128] text-sm">
+                        Lot Room: {stk.storageLocation.name}
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold border uppercase bg-[#FFFDF7] text-[#3F6B3A] border-[#C6DCC3]">
+                        {stk.status}
+                      </span>
+                    </div>
+                    <div className="font-medium text-[#65705F]">
+                      Current In-Godown: <strong className="text-[#283128]">{Number(stk.quantityKg).toLocaleString('en-IN')} kg</strong> (≈ {Number(stk.equivalentBags).toLocaleString('en-IN')} bags)
+                    </div>
+                  </div>
+
+                  {/* Downstream Processing Runs */}
+                  {downstreamProcessings.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="font-bold text-[#3F6B3A] flex items-center gap-1">
+                        <Factory className="w-3.5 h-3.5" />
+                        <span>Downstream Processing Milling ({downstreamProcessings.length} run{downstreamProcessings.length === 1 ? '' : 's'})</span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2">
+                        {downstreamProcessings.map((pr) => (
+                          <div
+                            key={pr.id}
+                            className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-lg p-3 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between font-medium">
+                              <span className="font-bold text-[#283128]">
+                                Run #{pr.processingNumber} ({pr.millType.replace('_', ' ')})
+                              </span>
+                              <span className="text-[#65705F]">
+                                Input: {Number(pr.inputQuantityKg).toLocaleString('en-IN')} kg
+                              </span>
+                            </div>
+
+                            {/* Outputs and Sales from this Processing run */}
+                            {pr.outputs.map((out) => (
+                              <div
+                                key={out.id}
+                                className="pl-3 border-l-2 border-[#C6DCC3] py-0.5 space-y-1 text-[11px]"
+                              >
+                                <div className="flex items-center justify-between text-[#65705F]">
+                                  <span>
+                                    Output: <strong className="text-[#283128]">{out.quality} ({out.sizeGrade})</strong> in {out.storageLocation.name}
+                                  </span>
+                                  <span className="font-semibold text-[#3F6B3A]">
+                                    {Number(out.quantityKg).toLocaleString('en-IN')} kg (≈ {Number(out.equivalentBags)} bags)
+                                  </span>
+                                </div>
+                                {out.stocks.flatMap((s) => s.saleItems).length > 0 && (
+                                  <div className="text-[10px] text-[#8A5A32] flex flex-wrap gap-2 pt-0.5">
+                                    <span>Sold to:</span>
+                                    {out.stocks.flatMap((s) => s.saleItems).map((si) => (
+                                      <Link
+                                        key={si.id}
+                                        href={`/sales/${si.sale.id}`}
+                                        className="underline hover:text-[#3F6B3A] font-medium"
+                                      >
+                                        Sale {si.sale.saleNumber} ({si.sale.customer.name})
+                                      </Link>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Direct Sales (Raw Pods or Already-Processed Kernels sold directly) */}
+                  {directSales.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="font-bold text-[#C8943D] flex items-center gap-1">
+                        <Receipt className="w-3.5 h-3.5" />
+                        <span>Direct Sales from this Lot ({directSales.length})</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {directSales.map((si) => (
+                          <Link
+                            key={si.id}
+                            href={`/sales/${si.sale.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FFFDF7] border border-[#DDD8C9] rounded-lg text-xs font-medium text-[#283128] hover:border-[#3F6B3A]"
+                          >
+                            <span>Sale #{si.sale.saleNumber}</span>
+                            <span className="text-[#65705F]">({si.sale.customer.name})</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {downstreamProcessings.length === 0 && directSales.length === 0 && (
+                    <div className="text-[11px] text-[#65705F] italic">
+                      Stock is currently stored in godown room awaiting milling or dispatch.
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,15 +1,17 @@
 import { getContacts } from '@/modules/contacts/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
-import { getAvailableProcessedStocks } from '@/modules/sales/queries'
+import { getAvailableSaleStocks } from '@/modules/sales/queries'
+import { getReferenceBagWeights } from '@/modules/settings/queries'
 import { NewSaleForm } from './new-sale-form'
 
 export const dynamic = 'force-dynamic'
 
 export default async function NewSalePage() {
-  const [allContacts, availableStocks, storageLocations] = await Promise.all([
+  const [allContacts, availableStocks, storageLocations, refWeights] = await Promise.all([
     getContacts({ contactType: 'ALL' }),
-    getAvailableProcessedStocks(),
+    getAvailableSaleStocks(),
     getStorageLocations(),
+    getReferenceBagWeights(),
   ])
 
   // Sort so CUSTOMER and BOTH contacts come first in the selector
@@ -26,6 +28,8 @@ export default async function NewSalePage() {
       customers={sortedCustomers}
       availableStocks={availableStocks}
       storageLocations={storageLocations}
+      rawRefWeight={refWeights.rawBagWeightKg}
+      processedRefWeight={refWeights.processedBagWeightKg}
     />
   )
 }

@@ -11,6 +11,8 @@ import {
   Info,
   CheckCircle2,
   Scale,
+  RotateCcw,
+  Receipt,
 } from 'lucide-react'
 import { db } from '@/lib/db'
 import { formatCurrency, formatWeight } from '@/lib/utils'
@@ -21,8 +23,10 @@ import {
   getPurchasesReport,
   getStockReport,
   getProcessingReport,
+  getExpensesReport,
 } from '@/modules/reporting/queries'
 import ReportFilters from './report-filters'
+import { requireAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +43,7 @@ interface ReportsPageProps {
     storageLocationId?: string
     millType?: string
     paymentStatus?: string
+    category?: string
   }>
 }
 
@@ -49,6 +54,7 @@ const statusBadgeStyles: Record<string, string> = {
 }
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
+  await requireAdmin()
   const params = await searchParams
   const currentTab = params.tab || 'PROFIT'
   const currentPeriod = (params.period as ReportPeriod) || 'THIS_MONTH'
@@ -73,6 +79,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   let purchasesData = null
   let stockData = null
   let processingData = null
+  let expensesData = null
 
   if (currentTab === 'SALES') {
     salesData = await getSalesReport({
@@ -110,6 +117,16 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       millType: params.millType as any,
     })
+  } else if (currentTab === 'EXPENSES') {
+    expensesData = await getExpensesReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      category: params.category as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      paymentStatus: params.paymentStatus as any,
+    })
   } else {
     // Default to PROFIT
     profitData = await getProfitReport({
@@ -125,6 +142,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     { id: 'PURCHASES', label: 'Procurement Report', icon: ShoppingBag },
     { id: 'STOCK', label: 'Stock Report', icon: Warehouse },
     { id: 'PROCESSING', label: 'Milling Report', icon: Cog },
+    { id: 'EXPENSES', label: 'Expenses & Payables', icon: Receipt },
   ]
 
   return (
@@ -201,7 +219,15 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           {/* Top KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Sales Revenue</span>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Net Sales Revenue</span>
+                {profitData.sales.returnedDeduction > 0 && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] inline-flex items-center gap-1">
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    <span>-₹{profitData.sales.returnedDeduction.toLocaleString('en-IN')} ret.</span>
+                  </span>
+                )}
+              </div>
               <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
                 {formatCurrency(profitData.sales.totalRevenue)}
               </p>
@@ -278,8 +304,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                   <span className="font-semibold text-[#8A5A32]">{formatCurrency(profitData.procurement.cashPaid)}</span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-[#DDD8C9]">
-                  <span className="text-[#65705F]">Operational Cash Outflows (Milling, Labour, Rent)</span>
-                  <span className="font-semibold text-[#65705F]">{formatCurrency(profitData.operations.totalExpenses)}</span>
+                  <span className="text-[#65705F]">Operating Cash Outflows (Milling, Labour, Paid Expenses)</span>
+                  <span className="font-semibold text-[#65705F]">{formatCurrency(profitData.operations.totalCashOutflows - profitData.procurement.cashPaid)}</span>
+                </div>
+                <div className="flex justify-between items-center py-1 text-[11px] text-[#65705F]">
+                  <span>Operating Expenses Incurred vs Paid:</span>
+                  <span>{formatCurrency(profitData.operations.operatingExpensesIncurred)} incurred · {formatCurrency(profitData.operations.operatingExpensesPaid)} paid</span>
                 </div>
                 <div className="flex justify-between items-center pt-2 text-sm sm:text-base font-extrabold">
                   <span className="text-[#283128]">Net Cash Operational Inflow / (Outflow)</span>
@@ -291,7 +321,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
               <div className="pt-2 text-xs text-[#65705F] bg-[#F7F4EA] p-3 rounded-xl">
                 <p>
-                  <strong>Floating Balances:</strong> ₹{profitData.sales.floatingReceivables.toLocaleString('en-IN')} pending to receive from buyers · ₹{profitData.procurement.floatingPayables.toLocaleString('en-IN')} pending to pay to suppliers.
+                  <strong>Floating Balances:</strong> ₹{profitData.sales.floatingReceivables.toLocaleString('en-IN')} pending to receive · ₹{(profitData.procurement.floatingPayables + profitData.operations.operatingExpensesDue).toLocaleString('en-IN')} pending to pay (₹{profitData.procurement.floatingPayables.toLocaleString('en-IN')} to suppliers + ₹{profitData.operations.operatingExpensesDue.toLocaleString('en-IN')} operating expenses).
                 </p>
               </div>
             </div>
@@ -343,13 +373,31 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       {currentTab === 'SALES' && salesData && (
         <div className="space-y-6">
           {/* Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total B2B Sales</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Gross Sales</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatCurrency(salesData.totals.grossAmount)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">{salesData.totals.salesCount} Invoices</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Returned Deductions</span>
+              <p className={`text-xl sm:text-2xl font-extrabold mt-1 ${salesData.totals.returnedAmount > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`}>
+                {salesData.totals.returnedAmount > 0 ? `-${formatCurrency(salesData.totals.returnedAmount)}` : '₹0'}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">
+                {salesData.returns.length} Returns · {salesData.totals.returnedBags} Bags
+              </p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Net Billable Sales</span>
               <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
                 {formatCurrency(salesData.totals.totalAmount)}
               </p>
-              <p className="text-xs text-[#65705F] mt-1">{salesData.totals.salesCount} Invoices</p>
+              <p className="text-xs text-[#65705F] mt-1">Settlement Total</p>
             </div>
 
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
@@ -369,19 +417,11 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             </div>
 
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Physical Volume</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Net Volume</span>
               <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
                 {formatWeight(salesData.totals.totalKg)}
               </p>
-              <p className="text-xs text-[#65705F] mt-1">Actual Weight Sold</p>
-            </div>
-
-            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Equivalent Bags</span>
-              <p className="text-xl sm:text-2xl font-extrabold text-[#C8943D] mt-1">
-                {salesData.totals.totalBags.toLocaleString('en-IN')}
-              </p>
-              <p className="text-xs text-[#65705F] mt-1">50 kg settlement basis</p>
+              <p className="text-xs text-[#65705F] mt-1">{salesData.totals.totalBags.toLocaleString('en-IN')} Bags (50kg)</p>
             </div>
           </div>
 
@@ -442,6 +482,116 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             </div>
           </div>
 
+          {/* DEDICATED SECTION: RETURNED STOCK & DEDUCTIONS LEDGER */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#FAF4E6] border border-[#E8D5AC] flex items-center justify-center text-[#C8943D]">
+                  <RotateCcw className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
+                    <span>Returned Stock & Deductions Ledger</span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC]">
+                      {salesData.returns.length} {salesData.returns.length === 1 ? 'Record' : 'Records'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-[#65705F]">
+                    Audit trail of returned stock, restocked godown locations, and monetary bill deductions
+                  </p>
+                </div>
+              </div>
+              <div className="text-left sm:text-right">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block">Total Return Deductions</span>
+                <span className="text-base font-extrabold text-[#B94A4A]">
+                  {salesData.totals.returnedAmount > 0 ? `-${formatCurrency(salesData.totals.returnedAmount)}` : '₹0'}
+                </span>
+              </div>
+            </div>
+
+            {salesData.returns.length === 0 ? (
+              <div className="p-8 text-center text-[#65705F] space-y-1">
+                <CheckCircle2 className="w-6 h-6 text-[#3F6B3A] mx-auto opacity-70" />
+                <p className="text-xs font-semibold text-[#283128]">No sales returns recorded for this period.</p>
+                <p className="text-[11px] text-[#65705F]">All customer dispatches were accepted without return deductions.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Return #</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Sale Invoice</th>
+                      <th className="p-3">Customer</th>
+                      <th className="p-3">Variety / Quality / Grade</th>
+                      <th className="p-3 text-right">Returned Weight</th>
+                      <th className="p-3 text-right">Eq. Bags</th>
+                      <th className="p-3 text-right">Sold Rate / Bag</th>
+                      <th className="p-3 text-right">Deducted Amount</th>
+                      <th className="p-3">Restocked In</th>
+                      <th className="p-3">Reason & User</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {salesData.returns.map((ret) => (
+                      <tr key={ret.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 font-bold text-[#283128] whitespace-nowrap">
+                          {ret.returnNumber}
+                        </td>
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(ret.returnDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td className="p-3 font-bold text-[#3F6B3A] whitespace-nowrap">
+                          <Link href={`/sales/${ret.saleId}`} className="hover:underline flex items-center gap-1">
+                            <span>{ret.saleNumber}</span>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </Link>
+                        </td>
+                        <td className="p-3 font-semibold text-[#283128]">{ret.customerName}</td>
+                        <td className="p-3 text-[#65705F]">
+                          <span className="font-medium text-[#283128]">{ret.quality}</span> · {ret.sizeGrade} ({ret.variety})
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#283128]">
+                          {formatWeight(ret.quantityKg)}
+                        </td>
+                        <td className="p-3 text-right text-[#C8943D] font-bold">
+                          {ret.equivalentBags}
+                        </td>
+                        <td className="p-3 text-right text-[#65705F]">
+                          {formatCurrency(ret.ratePerBag)}
+                        </td>
+                        <td className="p-3 text-right font-extrabold text-[#B94A4A] whitespace-nowrap">
+                          -{formatCurrency(ret.deductedAmount)}
+                        </td>
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F7F4EA] border border-[#DDD8C9] text-[11px] font-medium text-[#283128]">
+                            <Warehouse className="w-3 h-3 text-[#3F6B3A]" />
+                            <span>{ret.destinationLocationName}</span>
+                          </span>
+                        </td>
+                        <td className="p-3 text-[#65705F]">
+                          <p className="font-medium text-[#283128] line-clamp-1">{ret.reason}</p>
+                          <p className="text-[10px] text-[#65705F]">By {ret.userName}</p>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={5} className="p-3">TOTAL RETURN DEDUCTIONS</td>
+                      <td className="p-3 text-right">{formatWeight(salesData.totals.returnedKg)}</td>
+                      <td className="p-3 text-right text-[#C8943D]">{salesData.totals.returnedBags.toLocaleString('en-IN')}</td>
+                      <td></td>
+                      <td className="p-3 text-right text-[#B94A4A]">-{formatCurrency(salesData.totals.returnedAmount)}</td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+
           {/* Detailed Sales Data Table */}
           <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
             <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
@@ -468,7 +618,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       <th className="p-3">Grades</th>
                       <th className="p-3 text-right">Net KG</th>
                       <th className="p-3 text-right">Bags</th>
-                      <th className="p-3 text-right">Total Amount</th>
+                      <th className="p-3 text-right">Net Amount</th>
                       <th className="p-3 text-right">Received</th>
                       <th className="p-3 text-right">Due</th>
                       <th className="p-3 text-center">Status</th>
@@ -490,7 +640,15 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                         <td className="p-3 text-[#65705F]">{row.gradesSummary}</td>
                         <td className="p-3 text-right font-semibold text-[#283128]">{formatWeight(row.totalWeightKg)}</td>
                         <td className="p-3 text-right text-[#65705F]">{row.totalBags}</td>
-                        <td className="p-3 text-right font-bold text-[#283128]">{formatCurrency(row.totalAmount)}</td>
+                        <td className="p-3 text-right font-bold text-[#283128]">
+                          <div>{formatCurrency(row.totalAmount)}</div>
+                          {row.hasReturns && (
+                            <div className="text-[10px] font-normal text-[#65705F] whitespace-nowrap mt-0.5">
+                              <span className="line-through">₹{row.grossAmount.toLocaleString('en-IN')}</span>{' '}
+                              <span className="text-[#B94A4A] font-bold">-₹{row.returnedAmount.toLocaleString('en-IN')} ret.</span>
+                            </div>
+                          )}
+                        </td>
                         <td className="p-3 text-right text-[#3F6B3A] font-semibold">{formatCurrency(row.amountPaid)}</td>
                         <td className="p-3 text-right">
                           <span className={row.amountDue > 0 ? 'font-bold text-[#B94A4A]' : 'text-[#65705F]'}>
@@ -510,7 +668,14 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       <td colSpan={4} className="p-3">TOTAL ({salesData.totals.salesCount} sales)</td>
                       <td className="p-3 text-right">{formatWeight(salesData.totals.totalKg)}</td>
                       <td className="p-3 text-right">{salesData.totals.totalBags.toLocaleString('en-IN')}</td>
-                      <td className="p-3 text-right">{formatCurrency(salesData.totals.totalAmount)}</td>
+                      <td className="p-3 text-right">
+                        <div>{formatCurrency(salesData.totals.totalAmount)}</div>
+                        {salesData.totals.returnedAmount > 0 && (
+                          <div className="text-[10px] font-normal text-[#65705F]">
+                            Net (-₹{salesData.totals.returnedAmount.toLocaleString('en-IN')})
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3 text-right text-[#3F6B3A]">{formatCurrency(salesData.totals.amountReceived)}</td>
                       <td className="p-3 text-right text-[#B94A4A]">{formatCurrency(salesData.totals.amountDue)}</td>
                       <td></td>
@@ -890,7 +1055,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
           </div>
 
           {/* Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Milling Runs</span>
               <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
@@ -914,12 +1079,23 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Output Graded Kernels</span>
-              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
-                {formatWeight(processingData.totals.totalOutputKg)}
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatWeight(processingData.totals.totalKernelKg)}
               </p>
               <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
                 <span>Equivalent Bags</span>
-                <span className="font-bold text-[#3F6B3A]">{processingData.totals.totalOutputBags.toLocaleString('en-IN')} (50kg)</span>
+                <span className="font-bold text-[#3F6B3A]">{processingData.totals.totalKernelBags.toLocaleString('en-IN')} (50kg)</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D]">Husk By-Product</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#C8943D] mt-1">
+                {formatWeight(processingData.totals.totalHuskKg)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Equivalent Bags</span>
+                <span className="font-bold text-[#8A5A32]">{processingData.totals.totalHuskBags.toLocaleString('en-IN')} (50kg)</span>
               </div>
             </div>
 
@@ -953,8 +1129,19 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                     </div>
                     <div className="flex justify-between">
                       <span>Output Kernels:</span>
-                      <span className="font-semibold text-[#3F6B3A]">{formatWeight(m.outputKg)}</span>
+                      <span className="font-semibold text-[#3F6B3A]">{formatWeight(m.kernelKg)}</span>
                     </div>
+                    {m.millType === 'OWN_MILL' ? (
+                      <div className="flex justify-between">
+                        <span>Husk Retained:</span>
+                        <span className="font-semibold text-[#C8943D]">{formatWeight(m.huskKg)}</span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between text-[11px] italic text-[#8A5A32]">
+                        <span>Husk:</span>
+                        <span>Retained by Mill Operator</span>
+                      </div>
+                    )}
                     {m.cost > 0 && (
                       <div className="flex justify-between font-bold text-[#8A5A32]">
                         <span>Fee Recorded:</span>
@@ -993,6 +1180,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       <th className="p-3">Variety</th>
                       <th className="p-3 text-right">Input Raw Pods</th>
                       <th className="p-3 text-right">Output Kernels</th>
+                      <th className="p-3 text-right">Output Husk</th>
                       <th className="p-3">Output Breakdown</th>
                       <th className="p-3 text-right">Milling Fee</th>
                       <th className="p-3 text-center">Status</th>
@@ -1019,8 +1207,18 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                           <span className="block text-[10px] text-[#65705F]">({r.inputBags} b)</span>
                         </td>
                         <td className="p-3 text-right font-bold text-[#3F6B3A]">
-                          {formatWeight(r.outputKg)}
-                          <span className="block text-[10px] text-[#C8943D]">({r.outputBags} b)</span>
+                          {formatWeight(r.kernelKg)}
+                          <span className="block text-[10px] text-[#3F6B3A]">({r.kernelBags} b)</span>
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#C8943D]">
+                          {r.huskKg > 0 ? (
+                            <>
+                              {formatWeight(r.huskKg)}
+                              <span className="block text-[10px] text-[#8A5A32]">({r.huskBags} b)</span>
+                            </>
+                          ) : (
+                            <span className="text-[#65705F] italic">—</span>
+                          )}
                         </td>
                         <td className="p-3 text-[#65705F] max-w-xs truncate" title={r.outputsSummary}>
                           {r.outputsSummary}
@@ -1041,7 +1239,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                     <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
                       <td colSpan={4} className="p-3">TOTAL ({processingData.totals.runsCount} runs)</td>
                       <td className="p-3 text-right">{formatWeight(processingData.totals.totalInputKg)}</td>
-                      <td className="p-3 text-right text-[#3F6B3A]">{formatWeight(processingData.totals.totalOutputKg)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatWeight(processingData.totals.totalKernelKg)}</td>
+                      <td className="p-3 text-right text-[#C8943D]">{formatWeight(processingData.totals.totalHuskKg)}</td>
                       <td></td>
                       <td className="p-3 text-right text-[#8A5A32]">{formatCurrency(processingData.totals.totalProcessingCost)}</td>
                       <td></td>
@@ -1051,6 +1250,262 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB 6: EXPENSES & OPERATING PAYABLES REPORT */}
+      {currentTab === 'EXPENSES' && expensesData && (
+        <div className="space-y-6">
+          {/* Business Rule Notice */}
+          <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-2xl p-4 sm:p-5 text-[#8A5A32] flex items-start gap-3 shadow-xs">
+            <Info className="w-5 h-5 text-[#C8943D] shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm space-y-1">
+              <p className="font-bold text-[#283128]">
+                Operating Expenses & Payables Ledger ({expensesData.dateRange.label})
+              </p>
+              <p className="text-[#65705F] leading-relaxed">
+                Tracks operating overheads on an accrual basis with additive historical payments. Incurred amounts reflect obligations created, paid amounts reflect cash disbursed, and outstanding amounts form operational payables that appear in the <strong>Money / To Pay</strong> ledger.
+              </p>
+            </div>
+          </div>
+
+          {/* Top KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Total Incurred Overheads</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
+                {formatCurrency(expensesData.totals.totalIncurred)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Total Bills:</span>
+                <span className="font-bold text-[#283128]">{expensesData.totals.expensesCount}</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Total Cash Paid</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(expensesData.totals.totalPaid)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Fully Settled:</span>
+                <span className="font-bold text-[#3F6B3A]">{expensesData.totals.paidCount} bills</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#B94A4A]">Outstanding Payables</span>
+              <p className="text-2xl sm:text-3xl font-extrabold text-[#B94A4A] mt-1">
+                {formatCurrency(expensesData.totals.totalOutstanding)}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Pending Bills:</span>
+                <span className="font-bold text-[#B94A4A]">{expensesData.totals.unpaidCount + expensesData.totals.partialCount}</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A5A32]">Settlement Status</span>
+              <div className="mt-2 space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-[#3F6B3A] font-semibold">{expensesData.totals.paidCount} Paid</span>
+                  <span className="text-[#C8943D] font-semibold">{expensesData.totals.partialCount} Partial</span>
+                  <span className="text-[#B94A4A] font-semibold">{expensesData.totals.unpaidCount} Due</span>
+                </div>
+                <div className="w-full bg-[#EAE4D2] h-2 rounded-full overflow-hidden flex">
+                  {expensesData.totals.totalIncurred > 0 && (
+                    <>
+                      <div
+                        className="bg-[#3F6B3A] h-full"
+                        style={{ width: `${Math.round((expensesData.totals.totalPaid / expensesData.totals.totalIncurred) * 100)}%` }}
+                        title={`Paid: ${Math.round((expensesData.totals.totalPaid / expensesData.totals.totalIncurred) * 100)}%`}
+                      />
+                      <div
+                        className="bg-[#B94A4A] h-full"
+                        style={{ width: `${Math.round((expensesData.totals.totalOutstanding / expensesData.totals.totalIncurred) * 100)}%` }}
+                        title={`Due: ${Math.round((expensesData.totals.totalOutstanding / expensesData.totals.totalIncurred) * 100)}%`}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 border-t border-[#DDD8C9] pt-2">
+                <Link href="/money?tab=EXPENSES" className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1">
+                  <span>Manage & Pay Dues</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Category Breakdown Cards */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
+            <h2 className="text-xs font-extrabold text-[#283128] uppercase tracking-wider">
+              Breakdown by Expense Category
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {expensesData.categoryBreakdown.map((cat) => (
+                <div key={cat.category} className="p-3.5 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl space-y-2">
+                  <div className="flex justify-between items-center">
+                    <p className="font-bold text-[#283128] text-sm">{cat.label}</p>
+                    <span className="text-xs text-[#65705F]">{cat.count} bills</span>
+                  </div>
+                  <div className="text-xs space-y-1 text-[#65705F] border-t border-[#E8D5AC] pt-2">
+                    <div className="flex justify-between">
+                      <span>Incurred:</span>
+                      <span className="font-semibold text-[#283128]">{formatCurrency(cat.amountIncurred)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Paid:</span>
+                      <span className="font-semibold text-[#3F6B3A]">{formatCurrency(cat.amountPaid)}</span>
+                    </div>
+                    {cat.amountDue > 0 && (
+                      <div className="flex justify-between font-bold text-[#B94A4A]">
+                        <span>Due:</span>
+                        <span>{formatCurrency(cat.amountDue)}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Detailed Expenses Ledger Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                  Operating Expenses Ledger ({expensesData.expenses.length})
+                </h2>
+                <span className="text-xs text-[#65705F]">Period: {expensesData.dateRange.label}</span>
+              </div>
+              <Link
+                href="/expenses/new"
+                className="px-3 py-1.5 bg-[#3F6B3A] text-white rounded-xl text-xs font-bold hover:bg-[#2F562C] transition-colors"
+              >
+                + Record Expense
+              </Link>
+            </div>
+
+            {expensesData.expenses.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <Receipt className="w-8 h-8 text-[#C8943D] mx-auto opacity-70" />
+                <p className="text-sm font-semibold">No operating expenses found for this period.</p>
+                <p className="text-xs">Incurred expenses and payables will be catalogued here.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Category</th>
+                      <th className="p-3">Description</th>
+                      <th className="p-3 text-right">Incurred</th>
+                      <th className="p-3 text-right">Paid</th>
+                      <th className="p-3 text-right">Due</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-center">Payments</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {expensesData.expenses.map((exp) => (
+                      <tr key={exp.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(exp.expenseDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className="p-3 font-semibold text-[#283128]">
+                          {exp.categoryLabel}
+                        </td>
+                        <td className="p-3 text-[#65705F] max-w-xs truncate" title={exp.description}>
+                          {exp.description}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#283128]">
+                          {formatCurrency(exp.amount)}
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#3F6B3A]">
+                          {formatCurrency(exp.amountPaid)}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#B94A4A]">
+                          {exp.amountDue > 0 ? formatCurrency(exp.amountDue) : '—'}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeStyles[exp.paymentStatus] || 'bg-[#F7F4EA]'}`}>
+                            {exp.paymentStatus}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center text-[#65705F]">
+                          {exp.payments.length} {exp.payments.length === 1 ? 'record' : 'records'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={3} className="p-3">TOTAL ({expensesData.totals.expensesCount} bills)</td>
+                      <td className="p-3 text-right text-[#283128]">{formatCurrency(expensesData.totals.totalIncurred)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">{formatCurrency(expensesData.totals.totalPaid)}</td>
+                      <td className="p-3 text-right text-[#B94A4A]">{formatCurrency(expensesData.totals.totalOutstanding)}</td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Recent Payment Ledger */}
+          {expensesData.recentPayments.length > 0 && (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
+              <div className="p-4 border-b border-[#DDD8C9]">
+                <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                  Payment History Activity ({expensesData.recentPayments.length})
+                </h2>
+                <p className="text-xs text-[#65705F]">Chronological record of expense disbursements</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
+                      <th className="p-3">Payment Date</th>
+                      <th className="p-3">Category</th>
+                      <th className="p-3">Description</th>
+                      <th className="p-3">Payment Method</th>
+                      <th className="p-3">Reference</th>
+                      <th className="p-3 text-right">Amount Paid</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {expensesData.recentPayments.map((p) => (
+                      <tr key={p.id} className="hover:bg-[#F7F4EA] transition-colors">
+                        <td className="p-3 text-[#65705F] whitespace-nowrap">
+                          {new Date(p.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className="p-3 font-semibold text-[#283128]">
+                          {p.category.replace(/_/g, ' ')}
+                        </td>
+                        <td className="p-3 text-[#65705F] max-w-xs truncate">
+                          {p.description}
+                        </td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
+                            {p.paymentMethod}
+                          </span>
+                        </td>
+                        <td className="p-3 text-[#65705F]">
+                          {p.reference || '—'}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#3F6B3A]">
+                          {formatCurrency(p.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

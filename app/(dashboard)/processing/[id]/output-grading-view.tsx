@@ -43,6 +43,7 @@ type ProcessingDetailProps = {
     }
     outputs: Array<{
       id: string
+      outputType?: string
       quality: string
       sizeGrade: string
       quantityKg: number
@@ -58,6 +59,7 @@ type ProcessingDetailProps = {
 }
 
 export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDetailProps) {
+  const [outputType, setOutputType] = useState<'KERNEL' | 'HUSK'>('KERNEL')
   const [outputQuality, setOutputQuality] = useState('')
   const [outputGrade, setOutputGrade] = useState('Grade A')
   const [outputKg, setOutputKg] = useState('')
@@ -82,6 +84,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
 
     const formData = new FormData(e.currentTarget)
     formData.append('processingId', run.id)
+    formData.append('outputType', outputType)
 
     const res = await addProcessingOutputAction(null, formData)
 
@@ -92,6 +95,10 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
     } else {
       setOutputQuality('')
       setOutputKg('')
+      if (outputType === 'HUSK') {
+        setOutputType('KERNEL')
+        setOutputGrade('Grade A')
+      }
     }
   }
 
@@ -313,6 +320,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                 <table className="w-full text-left text-sm text-[#283128]">
                   <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                     <tr>
+                      <th className="py-3 px-4">Type</th>
                       <th className="py-3 px-4">Quality / Description</th>
                       <th className="py-3 px-4">Grade</th>
                       <th className="py-3 px-4 text-right">Weight (KG)</th>
@@ -324,9 +332,20 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   <tbody className="divide-y divide-[#DDD8C9]/60">
                     {run.outputs.map((out) => (
                       <tr key={out.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {out.outputType === 'HUSK' ? (
+                            <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
+                              Husk By-Product
+                            </span>
+                          ) : (
+                            <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
+                              Kernel Output
+                            </span>
+                          )}
+                        </td>
                         <td className="py-3.5 px-4 font-bold text-[#283128]">{out.quality}</td>
                         <td className="py-3.5 px-4">
-                          <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
+                          <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9]">
                             {out.sizeGrade}
                           </span>
                         </td>
@@ -343,7 +362,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                           <td className="py-3.5 px-4 text-right">
                             <button
                               onClick={() => handleDeleteOutput(out.id)}
-                              className="text-[#D93838] hover:text-[#B02020] p-1.5 rounded-lg hover:bg-[#FFF0F0] transition-colors"
+                              className="text-[#D93838] hover:text-[#B02020] p-1.5 rounded-lg hover:bg-[#FFF0F0] transition-colors cursor-pointer"
                               title="Delete output"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -375,9 +394,55 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
               )}
 
               <form onSubmit={handleAddOutput} className="space-y-4">
+                {/* Mill Ownership Husk Notice / Selector */}
+                {run.millType === 'OWN_MILL' ? (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
+                      Output Type *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOutputType('KERNEL')
+                          if (outputQuality === 'Groundnut Husk') setOutputQuality('')
+                          if (outputGrade === 'By-Product') setOutputGrade('Grade A')
+                        }}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                          outputType === 'KERNEL'
+                            ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#3F6B3A]'
+                            : 'bg-white text-[#65705F] border-[#DDD8C9] hover:bg-[#F7F4EA]'
+                        }`}
+                      >
+                        Groundnut Kernels
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOutputType('HUSK')
+                          if (!outputQuality) setOutputQuality('Groundnut Husk')
+                          setOutputGrade('By-Product')
+                        }}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                          outputType === 'HUSK'
+                            ? 'bg-[#FAF4E6] text-[#8A5A32] border-[#8A5A32]'
+                            : 'bg-white text-[#65705F] border-[#DDD8C9] hover:bg-[#F7F4EA]'
+                        }`}
+                      >
+                        Husk By-Product
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs text-[#65705F] leading-relaxed">
+                    <strong className="text-[#283128] block mb-0.5">Mill Operator Retains Husk</strong>
+                    Under {run.millType === 'MONTHLY_RENTED_MILL' ? 'Monthly Rented' : 'External'} Mill arrangements, husk by-product remains with the mill. Only groundnut kernel grades are recorded for our business inventory.
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    Quality Description *
+                    {outputType === 'HUSK' ? 'Husk Quality / Description *' : 'Quality Description *'}
                   </label>
                   <input
                     type="text"
@@ -385,26 +450,42 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                     required
                     value={outputQuality}
                     onChange={(e) => setOutputQuality(e.target.value)}
-                    placeholder="e.g. Premium Kernel, Broken Kernel, Shells"
+                    placeholder={
+                      outputType === 'HUSK'
+                        ? 'e.g. Groundnut Husk, Clean Shells'
+                        : 'e.g. Premium Kernel, Bold Kernel, Split'
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    Size Grade *
+                    {outputType === 'HUSK' ? 'Grade / Classification *' : 'Size Grade *'}
                   </label>
-                  <select
-                    name="sizeGrade"
-                    value={outputGrade}
-                    onChange={(e) => setOutputGrade(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    <option value="Grade A">Grade A (70/80 Count)</option>
-                    <option value="Grade B">Grade B (80/90 Count)</option>
-                    <option value="Grade C">Grade C (Small / Split)</option>
-                    <option value="Waste">Waste / Shells / Hull</option>
-                  </select>
+                  {outputType === 'HUSK' ? (
+                    <select
+                      name="sizeGrade"
+                      value={outputGrade}
+                      onChange={(e) => setOutputGrade(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                    >
+                      <option value="By-Product">Standard By-Product</option>
+                      <option value="Boiler Fuel">Boiler Fuel Grade</option>
+                      <option value="Raw Husk">Raw Shells / Husk</option>
+                    </select>
+                  ) : (
+                    <select
+                      name="sizeGrade"
+                      value={outputGrade}
+                      onChange={(e) => setOutputGrade(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                    >
+                      <option value="Grade A">Grade A (70/80 Count)</option>
+                      <option value="Grade B">Grade B (80/90 Count)</option>
+                      <option value="Grade C">Grade C (Small / Split)</option>
+                    </select>
+                  )}
                 </div>
 
                 <div>

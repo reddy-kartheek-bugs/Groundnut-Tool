@@ -31,6 +31,8 @@ export interface TaskItem {
     saleNumber: string
     totalAmount: number
     amountDue: number
+    deductedAmount: number
+    hasReturns: boolean
   } | null
 }
 
@@ -90,12 +92,26 @@ export async function getTasks(options?: {
     ]
   }
 
-  const tasks = await db.task.findMany({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const taskModel = (db as any).task
+  const tasks = await taskModel.findMany({
     where,
     include: {
       relatedContact: { select: { id: true, name: true, phone: true, contactType: true } },
       relatedPurchase: { select: { id: true, purchaseNumber: true, totalAmount: true, amountDue: true } },
-      relatedSale: { select: { id: true, saleNumber: true, totalAmount: true, amountDue: true } },
+      relatedSale: {
+        select: {
+          id: true,
+          saleNumber: true,
+          totalAmount: true,
+          amountDue: true,
+          returns: {
+            select: {
+              deductedAmount: true,
+            },
+          },
+        },
+      },
     },
     orderBy: [
       { status: 'asc' },
@@ -105,7 +121,8 @@ export async function getTasks(options?: {
     take: options?.limit,
   })
 
-  return tasks.map((t): TaskItem => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return tasks.map((t: any): TaskItem => {
     const d = new Date(t.dueDate)
     const isOverdue = d < startOfToday && t.status !== 'DONE'
     const isToday = d >= startOfToday && d <= endOfToday
@@ -133,12 +150,20 @@ export async function getTasks(options?: {
           }
         : null,
       relatedSale: t.relatedSale
-        ? {
-            id: t.relatedSale.id,
-            saleNumber: t.relatedSale.saleNumber,
-            totalAmount: Number(t.relatedSale.totalAmount),
-            amountDue: Number(t.relatedSale.amountDue),
-          }
+        ? (() => {
+            const deducted = (t.relatedSale.returns || []).reduce(
+              (sum: number, r: { deductedAmount?: unknown }) => sum + Number(r.deductedAmount || 0),
+              0
+            )
+            return {
+              id: t.relatedSale.id,
+              saleNumber: t.relatedSale.saleNumber,
+              totalAmount: Number(t.relatedSale.totalAmount),
+              amountDue: Number(t.relatedSale.amountDue),
+              deductedAmount: deducted,
+              hasReturns: deducted > 0,
+            }
+          })()
         : null,
     }
   })
@@ -160,12 +185,26 @@ export async function getTaskById(id: string): Promise<TaskItem | null> {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
-  const t = await db.task.findUnique({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const taskModel = (db as any).task
+  const t = await taskModel.findUnique({
     where: { id },
     include: {
       relatedContact: { select: { id: true, name: true, phone: true, contactType: true } },
       relatedPurchase: { select: { id: true, purchaseNumber: true, totalAmount: true, amountDue: true } },
-      relatedSale: { select: { id: true, saleNumber: true, totalAmount: true, amountDue: true } },
+      relatedSale: {
+        select: {
+          id: true,
+          saleNumber: true,
+          totalAmount: true,
+          amountDue: true,
+          returns: {
+            select: {
+              deductedAmount: true,
+            },
+          },
+        },
+      },
     },
   })
 
@@ -198,12 +237,20 @@ export async function getTaskById(id: string): Promise<TaskItem | null> {
         }
       : null,
     relatedSale: t.relatedSale
-      ? {
-          id: t.relatedSale.id,
-          saleNumber: t.relatedSale.saleNumber,
-          totalAmount: Number(t.relatedSale.totalAmount),
-          amountDue: Number(t.relatedSale.amountDue),
-        }
+      ? (() => {
+          const deducted = (t.relatedSale.returns || []).reduce(
+            (sum: number, r: { deductedAmount?: unknown }) => sum + Number(r.deductedAmount || 0),
+            0
+          )
+          return {
+            id: t.relatedSale.id,
+            saleNumber: t.relatedSale.saleNumber,
+            totalAmount: Number(t.relatedSale.totalAmount),
+            amountDue: Number(t.relatedSale.amountDue),
+            deductedAmount: deducted,
+            hasReturns: deducted > 0,
+          }
+        })()
       : null,
   }
 }
@@ -311,6 +358,7 @@ export async function getDashboardOperations(targetDate?: Date): Promise<TodayOp
       include: {
         customer: { select: { name: true } },
         items: { select: { quantityKg: true } },
+        returns: { select: { quantityKg: true } },
       },
       orderBy: { saleDate: 'desc' },
       take: 5,
@@ -356,13 +404,16 @@ export async function getDashboardOperations(targetDate?: Date): Promise<TodayOp
       s.items.forEach((i) => {
         totalWeightKg += Number(i.quantityKg)
       })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const returnedKg = (s.returns || []).reduce((sum: number, ret: any) => sum + Number(ret.quantityKg || 0), 0)
+      const netWeightKg = Math.max(0, totalWeightKg - returnedKg)
       return {
         id: s.id,
         saleNumber: s.saleNumber,
         customerName: s.customer.name,
         totalAmount: Number(s.totalAmount),
         amountDue: Number(s.amountDue),
-        totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
+        totalWeightKg: Math.round(netWeightKg * 1000) / 1000,
       }
     }),
     operationalTasks,
@@ -379,37 +430,95 @@ export interface ActivityFeedItem {
   link: string
 }
 
+interface ActivityPurchase {
+  id: string
+  purchaseNumber: string
+  supplier: { name: string }
+  totalWeightKg: unknown
+  variety: string
+  totalAmount: unknown
+  createdAt: Date
+}
+
+interface ActivitySale {
+  id: string
+  saleNumber: string
+  customer: { name: string }
+  totalAmount: unknown
+  createdAt: Date
+}
+
+interface ActivitySalePayment {
+  id: string
+  saleId: string
+  amount: unknown
+  paymentMethod: string
+  createdAt: Date
+  sale: { customer: { name: string } }
+}
+
+interface ActivityPurchasePayment {
+  id: string
+  purchaseId: string
+  amount: unknown
+  paymentMethod: string
+  createdAt: Date
+  purchase: { supplier: { name: string } }
+}
+
+interface ActivityProcessing {
+  id: string
+  processingNumber: string
+  millType: string
+  inputQuantityKg: unknown
+  processingCost?: unknown
+  createdAt: Date
+}
+
+interface ActivityExpensePayment {
+  id: string
+  amount: unknown
+  createdAt: Date
+  expense?: { category: string; description: string } | null
+}
+
 export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> {
-  const [purchases, sales, salePayments, purchasePayments, processings] = await Promise.all([
+  const [purchases, sales, salePayments, purchasePayments, processings, expensePayments] = await Promise.all([
     db.purchase.findMany({
       include: { supplier: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
-    }),
+    }) as Promise<ActivityPurchase[]>,
     db.sale.findMany({
       include: { customer: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
-    }),
+    }) as Promise<ActivitySale[]>,
     db.salePayment.findMany({
       include: { sale: { include: { customer: { select: { name: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
-    }),
+    }) as Promise<ActivitySalePayment[]>,
     db.purchasePayment.findMany({
       include: { purchase: { include: { supplier: { select: { name: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
-    }),
+    }) as Promise<ActivityPurchasePayment[]>,
     db.processing.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit,
-    }),
+    }) as Promise<ActivityProcessing[]>,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (((db as any).expensePayment || (db as any).ExpensePayment)?.findMany({
+      include: { expense: { select: { category: true, description: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    }) || Promise.resolve([])) as Promise<ActivityExpensePayment[]>,
   ])
 
   const feed: ActivityFeedItem[] = []
 
-  purchases.forEach((p) => {
+  purchases.forEach((p: ActivityPurchase) => {
     feed.push({
       id: `p-${p.id}`,
       type: 'PURCHASE',
@@ -421,7 +530,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> 
     })
   })
 
-  sales.forEach((s) => {
+  sales.forEach((s: ActivitySale) => {
     feed.push({
       id: `s-${s.id}`,
       type: 'SALE',
@@ -433,7 +542,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> 
     })
   })
 
-  salePayments.forEach((sp) => {
+  salePayments.forEach((sp: ActivitySalePayment) => {
     feed.push({
       id: `sp-${sp.id}`,
       type: 'PAYMENT_RECEIVED',
@@ -445,7 +554,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> 
     })
   })
 
-  purchasePayments.forEach((pp) => {
+  purchasePayments.forEach((pp: ActivityPurchasePayment) => {
     feed.push({
       id: `pp-${pp.id}`,
       type: 'PAYMENT_MADE',
@@ -457,7 +566,7 @@ export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> 
     })
   })
 
-  processings.forEach((pr) => {
+  processings.forEach((pr: ActivityProcessing) => {
     feed.push({
       id: `pr-${pr.id}`,
       type: 'PROCESSING',
@@ -466,6 +575,18 @@ export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> 
       amount: pr.processingCost ? Number(pr.processingCost) : null,
       timestamp: pr.createdAt,
       link: `/processing`,
+    })
+  })
+
+  ;(expensePayments || []).forEach((ep: ActivityExpensePayment) => {
+    feed.push({
+      id: `ep-${ep.id}`,
+      type: 'PAYMENT_MADE',
+      title: `Paid ₹${Number(ep.amount).toLocaleString('en-IN')}`,
+      subtitle: ep.expense ? `${ep.expense.category.replace(/_/g, ' ')}: ${ep.expense.description}` : 'Expense payment',
+      amount: Number(ep.amount),
+      timestamp: ep.createdAt,
+      link: `/expenses`,
     })
   })
 

@@ -1,10 +1,12 @@
 'use server'
 
 import bcrypt from 'bcryptjs'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { loginSchema } from './rules'
 import { getUserByEmail } from './queries'
 import { createSession, destroySession } from '@/lib/auth'
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/rate-limit'
 
 export type AuthState = {
   error?: string
@@ -31,10 +33,28 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
   const { email, password } = validated.data
 
+  const headerStore = await headers()
+  const clientIp =
+    headerStore.get('x-forwarded-for')?.split(',')[0].trim() ||
+    headerStore.get('x-real-ip') ||
+    '127.0.0.1'
+  const rateLimitKey = `${clientIp}:${email.toLowerCase()}`
+
+  // 1. Enforce rate limiting against repeated brute force attempts
+  const rateCheck = checkRateLimit(rateLimitKey)
+  if (!rateCheck.allowed) {
+    return {
+      error: `Too many failed login attempts. Please try again in ${rateCheck.retryAfterSec || 900} seconds.`,
+    }
+  }
+
+  let userRole: 'ADMIN' | 'DATA_ENTRY' = 'ADMIN'
+
   try {
     const user = await getUserByEmail(email)
 
     if (!user) {
+      recordFailedAttempt(rateLimitKey)
       return {
         error: 'Invalid email address or password.',
       }
@@ -43,12 +63,17 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
     const passwordsMatch = await bcrypt.compare(password, user.passwordHash)
 
     if (!passwordsMatch) {
+      recordFailedAttempt(rateLimitKey)
       return {
         error: 'Invalid email address or password.',
       }
     }
 
-    await createSession(user.id, user.email, user.name)
+    // Reset rate limit on successful credentials
+    resetRateLimit(rateLimitKey)
+
+    userRole = user.role as 'ADMIN' | 'DATA_ENTRY'
+    await createSession(user.id, user.email, user.name, userRole, user.tokenVersion)
   } catch (error) {
     console.error('Login action error:', error)
     return {
@@ -56,7 +81,12 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
     }
   }
 
-  redirect('/')
+  // Redirect role appropriately: ADMIN to Dashboard, DATA_ENTRY to Purchases
+  if (userRole === 'DATA_ENTRY') {
+    redirect('/purchases')
+  } else {
+    redirect('/')
+  }
 }
 
 export async function logoutAction() {

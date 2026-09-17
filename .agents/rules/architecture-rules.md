@@ -2,182 +2,188 @@
 trigger: always_on
 ---
 
-# Groundnut SaaS Architecture Rules
+# Architecture Rules
 
-## 1. Technology Stack
+## Architecture
 
-Use:
+Use one Next.js application.
+
+Architecture:
+
+Browser
+→ Next.js App
+→ Server Actions / Domain Logic
+→ Prisma
+→ PostgreSQL
+
+Do not introduce unnecessary separate frontend/backend applications.
+
+Do not introduce microservices for MVP requirements.
+
+## Stack
+
+Preferred stack:
 
 - Next.js
 - TypeScript
 - App Router
-- Server Actions
 - Tailwind CSS
 - PostgreSQL
 - Prisma
+- Server Actions
 
-Do not introduce a separate backend service for V1.
+## Folder Structure
 
-Do not introduce microservices.
+Use:
 
-Do not replace the stack without explicit approval.
-
-## 2. Architecture
-
-Use three logical layers:
-
-Presentation
-→ Application
-→ Data
-
-Presentation:
-React/Next.js screens.
-
-Application:
-Domain modules and server actions.
-
-Data:
-PostgreSQL accessed through Prisma.
-
-## 3. Database Access
-
-UI components must NEVER directly write to Prisma.
-
-UI screens call server actions.
-
-Server actions call domain/application logic.
-
-Domain modules own their database tables.
-
-Prisma is the only database access mechanism.
-
-## 4. Domain Modules
-
-Keep business logic separated by domain.
-
-Expected modules:
-
+app/
+components/
 modules/
-├── procurement/
-├── inventory/
-├── processing/
-├── sales/
-├── workforce/
-├── finance/
-├── tasks/
-└── reporting/
+lib/
+prisma/
+docs/
+.agents/
 
-Each module should contain appropriate files such as:
+Domain modules may include:
 
-actions.ts
-queries.ts
-rules.ts
-
-Do not put all business logic into page.tsx files.
-
-## 5. Module Ownership
-
-Contacts owns contacts.
-
-Procurement owns:
-
-- purchases
-- purchase_payments
-- procurement_trips
-- procurement_trip_workers
-
-Inventory owns:
-
-- storage_locations
-- stock
-
-Processing owns:
-
+- procurement
+- inventory
 - processing
-- processing_outputs
-
-Sales owns:
-
 - sales
-- sale_items
-- sale_payments
-
-Workforce owns:
-
-- workers
-- worker_payments
-
-Finance owns:
-
-- expenses
-- read-only financial aggregation
-
-Tasks owns:
-
+- workforce
+- finance
 - tasks
+- reporting
+- contacts
 
-Reporting performs read-only aggregation.
+## Domain Boundaries
 
-## 6. Transactions
+Business mutations should occur through controlled server-side domain logic.
 
-Use Prisma database transactions for critical operations.
+The browser/UI must not directly write to PostgreSQL.
 
-Especially:
+Financial and inventory mutations must use server-side validation.
 
-- recording payments
-- completing processing
-- stock deductions
-- sales
-- purchases
-- operations affecting financial balances
+## Transactional Operations
 
-A failed transaction must not leave partial data.
+Use database transactions for operations where multiple related records must remain consistent.
 
-## 7. Traceability
+Examples:
 
-Financial and stock history must be additive.
+- Purchase creation and stock creation
+- Purchase payment and balance changes
+- Sale creation and stock reduction
+- Sale payment and receivable updates
+- Processing and stock movement
+- Stock movement
+- Stock adjustment
+- External mill payable creation
+- Related expense creation
 
-Do not silently overwrite historical transactions.
+## Inventory Integrity
 
-Payments are records.
+Inventory quantity must never become negative.
 
-Stock movements should preserve enough information to determine what happened.
+Use atomic/conditional database operations where concurrent stock changes are possible.
 
-## 8. Data Types
+Do not rely only on frontend validation.
 
-Money:
+## Financial Integrity
 
-Use fixed precision Decimal/Numeric.
+Balances should be derived from source transaction/payment data where possible.
 
-Weight:
+Do not rely on stale cached totals when accurate aggregation is practical.
 
-Use fixed precision Decimal/Numeric.
+Historical payments must remain additive.
 
-Never use JavaScript floating point as the authoritative value for financial calculations.
+## Traceability
 
-Do not use Float for money or weight.
+Maintain relationships necessary for:
 
-## 9. Indexing
+Purchase
+→ Raw Stock
+→ Processing
+→ Processing Output
+→ Sale
 
-Add appropriate indexes for frequently queried fields.
+Formal business batch numbers are not required.
 
-At minimum consider:
+Internal database identifiers are acceptable for technical traceability.
 
-- supplier_id
-- customer_id
-- payment_status
-- due_date
-- task status
-- storage_location_id
+## Stock Movement
 
-Do not prematurely introduce complicated database optimization.
+Stock movements must preserve:
 
-## 10. Future Multi-Tenancy
+- Source
+- Destination
+- Quantity
+- Date/time
+- Reason/reference
+- User
 
-V1 is single-tenant.
+A movement must not accidentally create or destroy stock.
 
-Do not implement multi-tenancy now.
+## Roles
 
-However, avoid architecture decisions that make future business_id support unnecessarily difficult.
+The application must implement server-side authorization.
 
-Do not build subscription billing in V1.
+ADMIN and DATA_ENTRY are distinct roles.
+
+Do not rely on hiding navigation items for authorization.
+
+## Authentication
+
+Protected routes and server actions require authentication.
+
+Authentication configuration must fail safely if required production secrets are missing.
+
+Session invalidation requirements must be respected.
+
+## Database
+
+Use PostgreSQL through Prisma.
+
+Do not reset, truncate or destroy the live business database during testing.
+
+Do not assume a separate test database exists.
+
+## Existing Data
+
+Existing real business data must be preserved.
+
+Schema changes must be backward-conscious.
+
+Do not perform destructive migrations without explicit approval.
+
+## Performance
+
+Use appropriate indexes for:
+
+- Contacts
+- Purchases
+- Purchase payments
+- Sales
+- Sale payments
+- Stock
+- Processing
+- Processing outputs
+- Expenses
+- Workers
+- Tasks
+- Payment allocation relationships
+
+Avoid unnecessary repeated database queries.
+
+## Read vs Write Separation
+
+Read-only queries must not mutate the database.
+
+Do not trigger side effects from pages or queries that are expected to only read data.
+
+## Architecture Priority
+
+Business requirements take priority over architectural convenience.
+
+Do not change business behavior merely because a different data model is easier to implement.
+
+If an architectural change is required to correctly implement a confirmed business rule, make the architecture support the business rule.

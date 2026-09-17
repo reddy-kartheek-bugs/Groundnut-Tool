@@ -2,119 +2,162 @@
 trigger: always_on
 ---
 
-# Groundnut SaaS Security Rules
+# Security Rules
 
-## 1. Authentication
+## Authentication
 
-Every application screen must require authentication.
+All protected application routes require authentication.
 
-There must be no unauthenticated write path.
+All protected server actions must verify authentication.
 
-Server actions must verify the user's authenticated session before modifying data.
+Authentication must be enforced server-side.
 
-## 2. Authorization
+Do not rely on frontend route hiding.
 
-V1 can use a simple Owner/Staff permission model.
+## Authorization
 
-Still structure permission checks so they can become more granular later.
+The system has two roles:
 
-Example:
+### ADMIN
 
-canEditPurchase(user)
+Full access.
 
-Do not scatter authorization logic throughout UI components.
+### DATA_ENTRY
 
-## 3. Secrets
+Operational create/edit/view access without management dashboards or management functions.
 
-Never commit:
+Authorization must be enforced on the server.
 
-- database passwords
-- API keys
-- authentication secrets
-- private credentials
+Never assume that hiding a navigation item provides security.
 
-Use environment variables.
+## ADMIN-Only Operations
 
-Never place secrets in client-side code.
+ADMIN authorization is required for operations such as:
 
-## 4. Server Actions
+- Business dashboard access
+- Management reports
+- User management
+- Permission management
+- Stock adjustments
+- Manual payment allocation overrides
+- Management settings
+- Other explicitly management-only functions
 
-Treat every server action as an externally callable boundary.
+## Session Security
 
-Validate all inputs.
+Session tokens must support invalidation after security-sensitive changes.
 
-Authenticate the request.
+Password changes or account revocation must not leave indefinitely valid sessions active.
 
-Authorize the operation.
+Use a server-validated token/session version or equivalent mechanism.
 
-Then perform the database operation.
+Do not rely only on long-lived JWT expiry.
 
-Never trust values coming from the browser.
+## JWT
 
-## 5. Financial Data
+JWT secrets must be stored securely.
 
-Payments are financial records.
+Never hardcode secrets.
 
-Never:
+Never use development fallback secrets in production.
 
-- overwrite payment history
-- allow negative balances
-- trust client-calculated totals
-- use floating point as authoritative money values
+If required production secrets are missing, fail safely.
 
-Financial mutations must happen transactionally.
+## Passwords
 
-## 6. Stock Data
+Passwords must be hashed using a secure password hashing algorithm.
 
-Never trust the client to determine whether enough stock exists.
+Never store plaintext passwords.
 
-The server/database transaction must verify available stock before deduction.
+Never log passwords.
 
-Never allow stock quantity to become negative.
+## Rate Limiting
 
-## 7. Error Handling
+Authentication endpoints should have protection against repeated login attempts.
+
+A reasonable baseline is:
+
+5 login attempts per 15 minutes per IP.
+
+Do not weaken authentication controls merely for development convenience.
+
+## Input Validation
+
+Validate all user input server-side.
+
+Validate:
+
+- IDs
+- Dates
+- Quantities
+- Prices
+- Amounts
+- Payment methods
+- Roles
+- Contact types
+- Stock types
+- Processing types
+- Status values
+
+Never trust client-provided totals or balances.
+
+## Financial Security
+
+Financial mutations must be transactional.
+
+Do not allow:
+
+- Negative payment amounts
+- Invalid payment totals
+- Negative balances
+- Unauthorized payment edits
+- Silent historical payment deletion
+
+## Inventory Security
+
+Never allow stock to become negative.
+
+Stock reduction must be atomic.
+
+Do not trust client-side stock availability.
+
+## Auditability
+
+Important changes should preserve:
+
+- User
+- Timestamp
+- Change
+- Reason where applicable
+
+Do not silently destroy financial or inventory history.
+
+## Database Safety
+
+Never expose database credentials to the browser.
+
+Never place secrets in client-side environment variables.
+
+Do not execute destructive operations against the live business database during testing.
+
+## Error Handling
 
 Do not expose:
 
-- stack traces
-- SQL errors
-- Prisma internals
-- database credentials
-- environment variables
+- Database credentials
+- Stack traces containing secrets
+- Internal authentication secrets
+- Sensitive configuration
 
-Return business-friendly errors.
+Production errors should be safe and user-readable.
 
-Log technical details server-side.
+## Authorization Rule
 
-## 8. Auditability
+Every new server action must answer:
 
-Critical operations should preserve enough information to investigate discrepancies.
+1. Who is authenticated?
+2. What role do they have?
+3. Are they authorized to perform this operation?
+4. Is the operation valid for the current business state?
 
-Especially:
-
-- payments
-- processing completion
-- stock changes
-- important financial actions
-
-Do not silently delete historical financial records.
-
-## 9. Database Safety
-
-Use foreign keys.
-
-Use transactions for multi-step operations.
-
-Use regular automated database backups.
-
-The business data contains financial and inventory information and must be treated as important data.
-
-## 10. Production Safety
-
-Do not experiment against production data.
-
-Use development/preview environments for development.
-
-Production should contain real business data only after the workflow has been validated.
-
-Never use destructive database commands against production without explicit confirmation.
+If any answer is unclear, stop and inspect the requirement.

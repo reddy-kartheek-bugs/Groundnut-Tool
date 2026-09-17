@@ -20,6 +20,7 @@ const typeBadgeStyles: Record<string, string> = {
   TRADER: 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]',
   CUSTOMER: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]',
   BOTH: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]',
+  EXTERNAL_MILL: 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]',
 }
 
 interface ContactsPageProps {
@@ -46,6 +47,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
     { label: 'Traders', value: 'TRADER', count: counts.TRADER },
     { label: 'Customers', value: 'CUSTOMER', count: counts.CUSTOMER },
     { label: 'Both (Buy & Sell)', value: 'BOTH', count: counts.BOTH },
+    { label: 'External Mills', value: 'EXTERNAL_MILL', count: counts.EXTERNAL_MILL },
   ]
 
   return (
@@ -191,7 +193,8 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
 
           {/* Desktop View: Clean Table */}
           <div className="hidden md:block bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl overflow-hidden shadow-xs">
-            <table className="w-full text-left text-sm text-[#283128]">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-[#283128] min-w-[720px]">
               <thead className="bg-[#F7F4EA] text-xs font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
                   <th className="py-3.5 px-4">Contact Name</th>
@@ -257,7 +260,8 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
               </tbody>
             </table>
           </div>
-        </>
+        </div>
+      </>
       )}
     </div>
   )

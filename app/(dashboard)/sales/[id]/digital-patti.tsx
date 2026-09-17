@@ -12,14 +12,17 @@ import {
   Warehouse,
   IndianRupee,
   Clock,
+  RotateCcw,
 } from 'lucide-react'
 import { RecordPaymentModal } from './record-payment-modal'
+import { SalesReturnModal } from './sales-return-modal'
 
 interface SaleItemData {
   id: string
   variety: string
-  quality: string
+  quality: string | null
   sizeGrade: string
+  stockState?: 'RAW' | 'PROCESSED'
   quantityKg: number
   equivalentBags: number
   ratePerBag: number
@@ -36,6 +39,27 @@ interface SalePaymentData {
   paymentDate: Date
   paymentMethod: string
   notes?: string | null
+}
+
+interface SaleReturnData {
+  id: string
+  returnNumber: string
+  returnDate: Date
+  variety: string
+  quality: string
+  sizeGrade: string
+  status: string
+  quantityKg: number
+  equivalentBags: number
+  ratePerBag: number
+  deductedAmount: number
+  saleItemId?: string | null
+  reason: string
+  userName: string
+  destinationLocation: {
+    id: string
+    name: string
+  }
 }
 
 interface SaleDetailProps {
@@ -57,12 +81,25 @@ interface SaleDetailProps {
     }
     items: SaleItemData[]
     payments: SalePaymentData[]
+    returns?: SaleReturnData[]
     totalWeightKg: number
     totalBags: number
+    grossAmount?: number
+    totalReturnedAmount?: number
+    grossWeightKg?: number
+    returnedWeightKg?: number
+    grossBags?: number
+    returnedBags?: number
+    customerCredit?: number
   }
+  isAdmin?: boolean
+  storageLocations?: Array<{
+    id: string
+    name: string
+  }>
 }
 
-export function DigitalPatti({ sale }: SaleDetailProps) {
+export function DigitalPatti({ sale, isAdmin = false, storageLocations = [] }: SaleDetailProps) {
   const [copied, setCopied] = useState(false)
 
   const formattedDate = new Date(sale.saleDate).toLocaleDateString('en-IN', {
@@ -71,30 +108,62 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
     year: 'numeric',
   })
 
+  const hasReturns = Boolean(sale.returns && sale.returns.length > 0)
+  const grossAmount = sale.grossAmount ?? sale.items.reduce((sum, it) => sum + it.amount, 0)
+  const totalReturnedAmount =
+    sale.totalReturnedAmount ??
+    (sale.returns || []).reduce((sum, ret) => sum + (ret.deductedAmount || 0), 0)
+  const grossWeightKg = sale.grossWeightKg ?? sale.items.reduce((sum, it) => sum + it.quantityKg, 0)
+  const returnedWeightKg =
+    sale.returnedWeightKg ?? (sale.returns || []).reduce((sum, ret) => sum + ret.quantityKg, 0)
+  const grossBags = sale.grossBags ?? sale.items.reduce((sum, it) => sum + it.equivalentBags, 0)
+  const returnedBags =
+    sale.returnedBags ?? (sale.returns || []).reduce((sum, ret) => sum + ret.equivalentBags, 0)
+  const customerCredit =
+    sale.customerCredit ?? Math.max(0, Math.round((sale.amountPaid - sale.totalAmount) * 100) / 100)
+
   function handlePrint() {
     window.print()
   }
 
   function handleShareWhatsApp() {
     const lines = [
-      `🌾 *GROUNDNUT SALE PATTI — ${sale.saleNumber}*`,
-      `📅 Date: ${formattedDate}`,
-      `👤 Customer: ${sale.customer.name}${sale.customer.phone ? ` (${sale.customer.phone})` : ''}`,
-      sale.customer.location ? `📍 Location: ${sale.customer.location}` : '',
+      `*GROUNDNUT SALE PATTI — ${sale.saleNumber}*`,
+      `Date: ${formattedDate}`,
+      `Customer: ${sale.customer.name}${sale.customer.phone ? ` (${sale.customer.phone})` : ''}`,
+      sale.customer.location ? `Location: ${sale.customer.location}` : '',
       `─────────────────`,
-      `*ITEMS SOLD:*`,
+      `*ITEMS DELIVERED:*`,
       ...sale.items.map(
         (it) =>
-          `• ${it.quality} (${it.sizeGrade}): ${it.quantityKg.toLocaleString('en-IN')} kg ≈ ${it.equivalentBags} bags @ ₹${it.ratePerBag.toLocaleString('en-IN')}/bag = ₹${it.amount.toLocaleString('en-IN')}`
+          `• [${it.stockState === 'RAW' ? 'RAW PODS' : 'PROCESSED'}] ${it.quality} (${it.sizeGrade}): ${it.quantityKg.toLocaleString('en-IN')} kg ≈ ${it.equivalentBags} bags @ ₹${it.ratePerBag.toLocaleString('en-IN')}/bag = ₹${it.amount.toLocaleString('en-IN')}`
       ),
-      `─────────────────`,
-      `📦 Total Weight: ${sale.totalWeightKg.toLocaleString('en-IN')} kg`,
-      `🎒 Total Units: ${sale.totalBags} bags (50kg ref)`,
-      `💰 *Total Sale Value: ₹${sale.totalAmount.toLocaleString('en-IN')}*`,
-      `✅ *Amount Paid: ₹${sale.amountPaid.toLocaleString('en-IN')}*`,
+      ...(hasReturns
+        ? [
+            `─────────────────`,
+            `*RETURNED STOCK DEDUCTIONS:*`,
+            ...sale.returns!.map(
+              (ret) =>
+                `• [${ret.returnNumber}] ${ret.quality} (${ret.sizeGrade}): -${ret.quantityKg.toLocaleString('en-IN')} kg (-${ret.equivalentBags} bags) @ ₹${ret.ratePerBag.toLocaleString('en-IN')}/bag = -₹${ret.deductedAmount.toLocaleString('en-IN')}`
+            ),
+            `─────────────────`,
+            `Gross Sale Value: ₹${grossAmount.toLocaleString('en-IN')}`,
+            `Less Returned Stock: -₹${totalReturnedAmount.toLocaleString('en-IN')}`,
+            `*Net Sale Value: ₹${sale.totalAmount.toLocaleString('en-IN')}*`,
+            `*Net Delivered Units: ${sale.totalWeightKg.toLocaleString('en-IN')} kg (${sale.totalBags} bags)*`,
+          ]
+        : [
+            `─────────────────`,
+            `Total Weight: ${sale.totalWeightKg.toLocaleString('en-IN')} kg`,
+            `Total Units: ${sale.totalBags} bags`,
+            `*Total Sale Value: ₹${sale.totalAmount.toLocaleString('en-IN')}*`,
+          ]),
+      `*Amount Paid: ₹${sale.amountPaid.toLocaleString('en-IN')}*`,
       sale.amountDue > 0
-        ? `⚠️ *Balance Due: ₹${sale.amountDue.toLocaleString('en-IN')}*`
-        : `🎉 *Status: Fully Settled (PAID)*`,
+        ? `*Balance Due: ₹${sale.amountDue.toLocaleString('en-IN')}*`
+        : customerCredit > 0
+        ? `*Status: Fully Settled (Customer Credit Balance: ₹${customerCredit.toLocaleString('en-IN')})*`
+        : `*Status: Fully Settled (PAID)*`,
       `─────────────────`,
     ]
       .filter(Boolean)
@@ -162,6 +231,14 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
             <Printer className="w-4 h-4 text-[#65705F]" />
             <span>Print Patti</span>
           </button>
+
+          {isAdmin && (
+            <SalesReturnModal
+              saleId={sale.id}
+              items={sale.items}
+              storageLocations={storageLocations}
+            />
+          )}
 
           <RecordPaymentModal
             saleId={sale.id}
@@ -264,7 +341,7 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
                 <th className="py-3 px-3">Grade</th>
                 <th className="py-3 px-3">Godown Room</th>
                 <th className="py-3 px-3 text-right">Weight (KG)</th>
-                <th className="py-3 px-3 text-right">Bags (50kg)</th>
+                <th className="py-3 px-3 text-right">Equiv Bags</th>
                 <th className="py-3 px-3 text-right">Rate / Bag</th>
                 <th className="py-3 px-3 text-right">Amount (₹)</th>
               </tr>
@@ -274,7 +351,14 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
                 <tr key={item.id} className="hover:bg-[#F7F4EA]/30">
                   <td className="py-3.5 px-3 text-xs text-[#65705F] font-bold">{index + 1}</td>
                   <td className="py-3.5 px-3">
-                    <div className="font-bold text-[#283128]">{item.quality}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-[#283128]">{item.quality}</span>
+                      {item.stockState === 'RAW' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC] font-bold uppercase">
+                          Raw Pods
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-[#65705F]">{item.variety}</div>
                   </td>
                   <td className="py-3.5 px-3">
@@ -297,23 +381,123 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
                   </td>
                 </tr>
               ))}
+              {/* If returns exist, render them as deductions right inside the itemized table */}
+              {hasReturns && (
+                <>
+                  <tr className="bg-[#FAF4E6]/80 border-t-2 border-[#DDD8C9]">
+                    <td colSpan={8} className="py-2.5 px-3 text-[11px] font-bold text-[#8A5A32] uppercase tracking-wider">
+                      <div className="flex items-center gap-1.5">
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Returned Stock Deductions</span>
+                      </div>
+                    </td>
+                  </tr>
+                  {sale.returns!.map((ret) => (
+                    <tr key={ret.id} className="bg-rose-50/40 text-rose-950 font-medium">
+                      <td className="py-3 px-3 text-xs font-bold text-rose-700 flex items-center gap-1">
+                        <RotateCcw className="w-3 h-3 shrink-0" />
+                        <span>{ret.returnNumber}</span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-xs text-rose-900">
+                          {ret.quality} ({ret.sizeGrade})
+                        </div>
+                        <div className="text-[11px] text-[#65705F]">{ret.variety}</div>
+                        <div className="text-[10px] text-[#65705F] italic mt-0.5">
+                          Reason: {ret.reason}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className="inline-flex px-2 py-0.5 text-[10px] font-bold rounded-md bg-rose-100 text-rose-800 border border-rose-200 uppercase">
+                          Returned
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-xs text-[#65705F]">
+                        Restored to: {ret.destinationLocation.name}
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-rose-700">
+                        -{ret.quantityKg.toLocaleString('en-IN')} kg
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-rose-700">
+                        -{ret.equivalentBags}
+                      </td>
+                      <td className="py-3 px-3 text-right text-xs text-[#65705F]">
+                        ₹{ret.ratePerBag.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-3 px-3 text-right font-black text-rose-700">
+                        -₹{ret.deductedAmount.toLocaleString('en-IN')}
+                      </td>
+                    </tr>
+                  ))}
+                </>
+              )}
             </tbody>
             <tfoot className="bg-[#FAF4E6] border-t-2 border-[#DDD8C9] font-black">
-              <tr>
-                <td colSpan={4} className="py-3.5 px-3 text-xs uppercase text-[#966B24]">
-                  Totals
-                </td>
-                <td className="py-3.5 px-3 text-right text-xs text-[#283128]">
-                  {sale.totalWeightKg.toLocaleString('en-IN')} kg
-                </td>
-                <td className="py-3.5 px-3 text-right text-xs text-[#3F6B3A]">
-                  {sale.totalBags} bags
-                </td>
-                <td className="py-3.5 px-3 text-right text-xs text-[#65705F]">—</td>
-                <td className="py-3.5 px-3 text-right text-base text-[#283128]">
-                  ₹{sale.totalAmount.toLocaleString('en-IN')}
-                </td>
-              </tr>
+              {hasReturns ? (
+                <>
+                  <tr className="border-b border-[#DDD8C9]/60 text-xs text-[#65705F]">
+                    <td colSpan={4} className="py-2.5 px-3 uppercase">
+                      Gross Delivered
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      {grossWeightKg.toLocaleString('en-IN')} kg
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      {grossBags} bags
+                    </td>
+                    <td className="py-2.5 px-3 text-right">—</td>
+                    <td className="py-2.5 px-3 text-right font-bold text-[#283128]">
+                      ₹{grossAmount.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                  <tr className="border-b border-[#DDD8C9]/60 text-xs text-rose-700">
+                    <td colSpan={4} className="py-2.5 px-3 uppercase">
+                      Less: Returned Stock
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      -{returnedWeightKg.toLocaleString('en-IN')} kg
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      -{returnedBags} bags
+                    </td>
+                    <td className="py-2.5 px-3 text-right">—</td>
+                    <td className="py-2.5 px-3 text-right font-bold">
+                      -₹{totalReturnedAmount.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                  <tr className="text-sm text-[#283128]">
+                    <td colSpan={4} className="py-3.5 px-3 text-xs uppercase text-[#966B24]">
+                      Net Deliverables & Total
+                    </td>
+                    <td className="py-3.5 px-3 text-right text-xs text-[#283128]">
+                      {sale.totalWeightKg.toLocaleString('en-IN')} kg
+                    </td>
+                    <td className="py-3.5 px-3 text-right text-xs text-[#3F6B3A]">
+                      {sale.totalBags} bags
+                    </td>
+                    <td className="py-3.5 px-3 text-right text-xs text-[#65705F]">—</td>
+                    <td className="py-3.5 px-3 text-right text-base text-[#283128]">
+                      ₹{sale.totalAmount.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                </>
+              ) : (
+                <tr>
+                  <td colSpan={4} className="py-3.5 px-3 text-xs uppercase text-[#966B24]">
+                    Totals
+                  </td>
+                  <td className="py-3.5 px-3 text-right text-xs text-[#283128]">
+                    {sale.totalWeightKg.toLocaleString('en-IN')} kg
+                  </td>
+                  <td className="py-3.5 px-3 text-right text-xs text-[#3F6B3A]">
+                    {sale.totalBags} bags
+                  </td>
+                  <td className="py-3.5 px-3 text-right text-xs text-[#65705F]">—</td>
+                  <td className="py-3.5 px-3 text-right text-base text-[#283128]">
+                    ₹{sale.totalAmount.toLocaleString('en-IN')}
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </div>
@@ -332,8 +516,20 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
           </div>
 
           <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl p-4 space-y-2 text-sm">
+            {hasReturns && (
+              <>
+                <div className="flex items-center justify-between text-[#65705F] text-xs">
+                  <span>Gross Total Amount:</span>
+                  <span className="font-semibold text-[#283128]">₹{grossAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex items-center justify-between text-rose-700 text-xs">
+                  <span>Less: Returned Stock Deduction:</span>
+                  <span className="font-bold">-₹{totalReturnedAmount.toLocaleString('en-IN')}</span>
+                </div>
+              </>
+            )}
             <div className="flex items-center justify-between text-[#283128]">
-              <span className="font-semibold">Gross Total Amount:</span>
+              <span className="font-semibold">{hasReturns ? 'Net Billable Sale Total:' : 'Total Sale Value:'}</span>
               <span className="font-bold">₹{sale.totalAmount.toLocaleString('en-IN')}</span>
             </div>
             <div className="flex items-center justify-between text-[#3F6B3A]">
@@ -348,6 +544,12 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
                 ₹{sale.amountDue.toLocaleString('en-IN')}
               </span>
             </div>
+            {customerCredit > 0 && (
+              <div className="pt-2 border-t border-[#DDD8C9] flex items-center justify-between text-xs font-bold text-[#8A5A32]">
+                <span>Customer Credit / Refund Balance:</span>
+                <span>₹{customerCredit.toLocaleString('en-IN')}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -446,6 +648,79 @@ export function DigitalPatti({ sale }: SaleDetailProps) {
           ))}
         </div>
       </div>
+      {/* Sales Returns Audit Card (Stock restored to ADMIN-selected godown room) */}
+      {sale.returns && sale.returns.length > 0 && (
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden print:hidden">
+          <div className="p-4 border-b border-[#DDD8C9] bg-[#FAF4E6]/50 flex items-center justify-between">
+            <div>
+              <h2 className="font-bold text-[#283128] text-base flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-[#C8943D]" />
+                Customer Sales Returns ({sale.returns.length})
+              </h2>
+              <p className="text-xs text-[#65705F] mt-0.5">
+                Physical stock restored to godown room. Monetary deduction applied to the sale patti, customer balance, and receivables ledger.
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-[#283128]">
+              <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                <tr>
+                  <th className="py-3 px-4">Return #</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Item Returned</th>
+                  <th className="py-3 px-4">Destination Godown</th>
+                  <th className="py-3 px-4">Reason</th>
+                  <th className="py-3 px-4 text-right">Quantity</th>
+                  <th className="py-3 px-4 text-right">Rate / Bag</th>
+                  <th className="py-3 px-4 text-right">Deducted Money</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD8C9]/60">
+                {sale.returns.map((ret) => (
+                  <tr key={ret.id} className="hover:bg-[#F7F4EA]/40">
+                    <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#283128]">
+                      {ret.returnNumber}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-[#65705F]">
+                      {new Date(ret.returnDate).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="font-semibold text-[#283128] text-xs">
+                        {ret.quality} ({ret.sizeGrade})
+                      </div>
+                      <div className="text-[11px] text-[#65705F]">{ret.variety}</div>
+                    </td>
+                    <td className="py-3.5 px-4 text-xs font-medium text-[#283128]">
+                      {ret.destinationLocation.name}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-[#65705F]">
+                      {ret.reason}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-bold text-rose-700">
+                      -{ret.quantityKg.toLocaleString('en-IN')} kg
+                      <span className="text-[11px] font-normal text-[#65705F] block">
+                        ≈ -{ret.equivalentBags} bags
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right text-xs text-[#65705F]">
+                      ₹{ret.ratePerBag.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-black text-rose-700">
+                      -₹{ret.deductedAmount.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

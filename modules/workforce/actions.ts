@@ -80,7 +80,7 @@ export async function updateWorkerAction(
     workerType: formData.get('workerType'),
     dailyWage: formData.get('dailyWage') || null,
     monthlySalary: formData.get('monthlySalary') || null,
-    active: formData.get('active') === 'true',
+    active: formData.get('active') === 'true' || formData.get('active') === 'on' || formData.get('active') === '1',
     notes: (formData.get('notes') as string) || null,
   }
 
@@ -111,6 +111,7 @@ export async function updateWorkerAction(
     revalidatePath(`/workers/${data.id}`)
     revalidatePath('/workers')
     revalidatePath('/money')
+    revalidatePath('/')
 
     return { success: true }
   } catch (err) {

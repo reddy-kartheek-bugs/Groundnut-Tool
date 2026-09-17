@@ -66,6 +66,7 @@ export default function NewContactPage() {
               { id: 'TRADER', label: 'Trader', desc: 'Raw / processed trader' },
               { id: 'CUSTOMER', label: 'Customer', desc: 'B2B kernel buyer' },
               { id: 'BOTH', label: 'Both', desc: 'Buys & sells stock' },
+              { id: 'EXTERNAL_MILL', label: 'External Mill', desc: 'Job-work decortication mill' },
             ].map((item) => (
               <label
                 key={item.id}

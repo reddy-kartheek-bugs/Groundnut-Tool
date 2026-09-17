@@ -1,4 +1,4 @@
-import { PaymentStatus, SourceType, StockState, MillType, ProcessingStatus } from '@prisma/client'
+import { PaymentStatus, SourceType, StockState, MillType, ProcessingStatus, ExpenseCategory } from '@prisma/client'
 
 export type ReportPeriod = 'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'ALL_TIME' | 'CUSTOM'
 
@@ -49,6 +49,8 @@ export interface ProfitReportData {
     label: string
   }
   sales: {
+    grossRevenue: number
+    returnedDeduction: number
     totalRevenue: number
     cashCollected: number
     floatingReceivables: number
@@ -66,7 +68,11 @@ export interface ProfitReportData {
     processingFees: number
     labourWages: number
     operatingExpenses: number
+    operatingExpensesIncurred: number
+    operatingExpensesPaid: number
+    operatingExpensesDue: number
     totalExpenses: number
+    totalCashOutflows: number
   }
   margins: {
     // Net Operational Margin = Total Sales Value - (Procurement + Milling + Labour + Other Expenses)
@@ -99,6 +105,26 @@ export interface SalesGradeBreakdown {
   totalAmount: number
 }
 
+export interface SalesReportReturnItem {
+  id: string
+  returnNumber: string
+  returnDate: Date
+  saleId: string
+  saleNumber: string
+  customerId: string
+  customerName: string
+  variety: string
+  quality: string
+  sizeGrade: string
+  quantityKg: number
+  equivalentBags: number
+  ratePerBag: number
+  deductedAmount: number
+  reason: string
+  userName: string
+  destinationLocationName: string
+}
+
 export interface SalesReportRow {
   id: string
   saleNumber: string
@@ -109,6 +135,9 @@ export interface SalesReportRow {
   gradesSummary: string
   totalWeightKg: number
   totalBags: number
+  grossAmount: number
+  returnedAmount: number
+  hasReturns: boolean
   totalAmount: number
   amountPaid: number
   amountDue: number
@@ -124,14 +153,21 @@ export interface SalesReportData {
   }
   totals: {
     salesCount: number
-    totalKg: number
-    totalBags: number
+    grossAmount: number
+    returnedAmount: number
     totalAmount: number
+    grossKg: number
+    returnedKg: number
+    totalKg: number
+    grossBags: number
+    returnedBags: number
+    totalBags: number
     amountReceived: number
     amountDue: number
   }
   customerBreakdown: SalesCustomerBreakdown[]
   gradeBreakdown: SalesGradeBreakdown[]
+  returns: SalesReportReturnItem[]
   sales: SalesReportRow[]
 }
 
@@ -259,6 +295,10 @@ export interface ProcessingRunRow {
   inputBags: number
   outputKg: number
   outputBags: number
+  kernelKg: number
+  kernelBags: number
+  huskKg: number
+  huskBags: number
   processingCost: number | null
   outputsSummary: string
 }
@@ -276,6 +316,10 @@ export interface ProcessingReportData {
     totalInputBags: number
     totalOutputKg: number
     totalOutputBags: number
+    totalKernelKg: number
+    totalKernelBags: number
+    totalHuskKg: number
+    totalHuskBags: number
     totalProcessingCost: number
   }
   millTypeBreakdown: {
@@ -284,7 +328,77 @@ export interface ProcessingReportData {
     runsCount: number
     inputKg: number
     outputKg: number
+    kernelKg: number
+    huskKg: number
     cost: number
   }[]
   runs: ProcessingRunRow[]
 }
+
+// 6. Expenses & Operating Payables Report Data
+export interface ExpensesReportFilters extends BaseReportFilters {
+  category?: ExpenseCategory | 'ALL'
+  paymentStatus?: PaymentStatus | 'ALL'
+}
+
+export interface ExpenseReportPaymentItem {
+  id: string
+  paymentDate: Date
+  amount: number
+  paymentMethod: string
+  reference?: string | null
+  notes?: string | null
+}
+
+export interface ExpenseReportRow {
+  id: string
+  expenseDate: Date
+  category: ExpenseCategory
+  categoryLabel: string
+  description: string
+  amount: number
+  amountPaid: number
+  amountDue: number
+  paymentStatus: PaymentStatus
+  payments: ExpenseReportPaymentItem[]
+}
+
+export interface ExpenseCategoryBreakdown {
+  category: ExpenseCategory
+  label: string
+  count: number
+  amountIncurred: number
+  amountPaid: number
+  amountDue: number
+}
+
+export interface ExpensesReportData {
+  period: ReportPeriod
+  dateRange: {
+    start: Date | null
+    end: Date | null
+    label: string
+  }
+  totals: {
+    expensesCount: number
+    totalIncurred: number
+    totalPaid: number
+    totalOutstanding: number
+    unpaidCount: number
+    partialCount: number
+    paidCount: number
+  }
+  categoryBreakdown: ExpenseCategoryBreakdown[]
+  expenses: ExpenseReportRow[]
+  recentPayments: {
+    id: string
+    expenseId: string
+    category: ExpenseCategory
+    description: string
+    paymentDate: Date
+    amount: number
+    paymentMethod: string
+    reference?: string | null
+  }[]
+}
+

@@ -1,9 +1,10 @@
 import { db } from '@/lib/db'
-import { PaymentStatus, Prisma } from '@prisma/client'
+import { PaymentStatus, Prisma, StockState } from '@prisma/client'
 
 export async function getPurchases(options?: {
   supplierId?: string
   paymentStatus?: string
+  stockState?: StockState | 'ALL'
   search?: string
   limit?: number
 }) {
@@ -15,6 +16,10 @@ export async function getPurchases(options?: {
 
   if (options?.paymentStatus && options.paymentStatus !== 'ALL') {
     where.paymentStatus = options.paymentStatus as PaymentStatus
+  }
+
+  if (options?.stockState && options.stockState !== 'ALL') {
+    where.stockState = options.stockState
   }
 
   if (options?.search && options.search.trim() !== '') {
@@ -56,32 +61,109 @@ export async function getPurchaseById(id: string) {
       tasks: {
         orderBy: { createdAt: 'desc' },
       },
+      stocks: {
+        include: {
+          storageLocation: { select: { id: true, name: true } },
+          processings: {
+            include: {
+              outputs: {
+                include: {
+                  storageLocation: { select: { id: true, name: true } },
+                  stocks: {
+                    include: {
+                      saleItems: {
+                        include: {
+                          sale: {
+                            select: {
+                              id: true,
+                              saleNumber: true,
+                              saleDate: true,
+                              customer: { select: { name: true } },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { processingDate: 'desc' },
+          },
+          saleItems: {
+            include: {
+              sale: {
+                select: {
+                  id: true,
+                  saleNumber: true,
+                  saleDate: true,
+                  customer: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   })
 
   return purchase
 }
 
-export async function getProcurementSummary() {
-  const aggregate = await db.purchase.aggregate({
-    _sum: {
-      totalWeightKg: true,
-      equivalentBags: true,
-      totalAmount: true,
-      amountPaid: true,
-      amountDue: true,
-    },
-    _count: {
-      id: true,
-    },
-  })
+export async function getProcurementSummary(options?: { stockState?: StockState | 'ALL' }) {
+  const where: Prisma.PurchaseWhereInput = {}
+  if (options?.stockState && options.stockState !== 'ALL') {
+    where.stockState = options.stockState
+  }
 
-  const statusCounts = await db.purchase.groupBy({
-    by: ['paymentStatus'],
-    _count: {
-      id: true,
-    },
-  })
+  const [aggregate, statusCounts, rawAggregate, processedAggregate] = await Promise.all([
+    db.purchase.aggregate({
+      where,
+      _sum: {
+        totalWeightKg: true,
+        equivalentBags: true,
+        totalAmount: true,
+        amountPaid: true,
+        amountDue: true,
+      },
+      _count: {
+        id: true,
+      },
+    }),
+    db.purchase.groupBy({
+      by: ['paymentStatus'],
+      where,
+      _count: {
+        id: true,
+      },
+    }),
+    db.purchase.aggregate({
+      where: { stockState: 'RAW' },
+      _sum: {
+        totalWeightKg: true,
+        equivalentBags: true,
+        totalAmount: true,
+        amountPaid: true,
+        amountDue: true,
+      },
+      _count: {
+        id: true,
+      },
+    }),
+    db.purchase.aggregate({
+      where: { stockState: 'PROCESSED' },
+      _sum: {
+        totalWeightKg: true,
+        equivalentBags: true,
+        totalAmount: true,
+        amountPaid: true,
+        amountDue: true,
+      },
+      _count: {
+        id: true,
+      },
+    }),
+  ])
 
   const countsByStatus = {
     UNPAID: 0,
@@ -103,6 +185,22 @@ export async function getProcurementSummary() {
     unpaidCount: countsByStatus.UNPAID,
     partialCount: countsByStatus.PARTIAL,
     paidCount: countsByStatus.PAID,
+
+    // Differentiated Raw metrics (43 kg standard)
+    rawWeightKg: Number(rawAggregate._sum.totalWeightKg || 0),
+    rawEquivalentBags: Number(rawAggregate._sum.equivalentBags || 0),
+    rawTotalAmount: Number(rawAggregate._sum.totalAmount || 0),
+    rawPaid: Number(rawAggregate._sum.amountPaid || 0),
+    rawDue: Number(rawAggregate._sum.amountDue || 0),
+    rawCount: rawAggregate._count.id || 0,
+
+    // Differentiated Processed metrics (50 kg standard)
+    processedWeightKg: Number(processedAggregate._sum.totalWeightKg || 0),
+    processedEquivalentBags: Number(processedAggregate._sum.equivalentBags || 0),
+    processedTotalAmount: Number(processedAggregate._sum.totalAmount || 0),
+    processedPaid: Number(processedAggregate._sum.amountPaid || 0),
+    processedDue: Number(processedAggregate._sum.amountDue || 0),
+    processedCount: processedAggregate._count.id || 0,
   }
 }
 
@@ -162,3 +260,26 @@ export async function getSupplierBalances(options?: { search?: string }) {
   // Sort by total amount due descending (most urgent payables first)
   return balances.sort((a, b) => b.totalAmountDue - a.totalAmountDue)
 }
+
+export async function getDistinctVarieties(): Promise<string[]> {
+  try {
+    const [purchaseVarieties, stockVarieties] = await Promise.all([
+      db.purchase.findMany({ select: { variety: true }, distinct: ['variety'] }),
+      db.stock.findMany({ select: { variety: true }, distinct: ['variety'] }),
+    ])
+
+    const set = new Set<string>()
+    for (const p of purchaseVarieties) {
+      if (p.variety && p.variety.trim()) set.add(p.variety.trim())
+    }
+    for (const s of stockVarieties) {
+      if (s.variety && s.variety.trim()) set.add(s.variety.trim())
+    }
+
+    return Array.from(set).sort()
+  } catch (error) {
+    console.error('Error fetching distinct varieties:', error)
+    return []
+  }
+}
+

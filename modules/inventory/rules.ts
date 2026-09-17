@@ -15,3 +15,34 @@ export const createStorageLocationSchema = z.object({
 })
 
 export type CreateStorageLocationInput = z.infer<typeof createStorageLocationSchema>
+
+export const recordStockMovementSchema = z.object({
+  stockId: z.string().min(1, 'Stock is required'),
+  destinationLocationId: z.string().min(1, 'Destination location is required'),
+  quantityKg: z.coerce.number().positive('Transfer quantity must be greater than 0'),
+  reason: z.string().optional(),
+})
+
+export type RecordStockMovementInput = z.infer<typeof recordStockMovementSchema>
+
+export const adjustStockSchema = z.object({
+  stockId: z.string().min(1, 'Stock is required'),
+  adjustmentType: z.enum(['INCREASE', 'DECREASE']),
+  quantityKg: z.coerce.number().positive('Adjustment quantity must be greater than 0'),
+  reason: z.string().min(3, 'Audit reason is mandatory for stock adjustment'),
+})
+
+export type AdjustStockInput = z.infer<typeof adjustStockSchema>
+
+export const marketPriceSchema = z.object({
+  variety: z.string().min(1, 'Variety is required'),
+  quality: z.string().min(1, 'Quality is required'),
+  stockState: z.enum(['RAW', 'PROCESSED']),
+  minPricePerBag: z.coerce.number().positive('Min price must be greater than 0'),
+  maxPricePerBag: z.coerce.number().positive('Max price must be greater than 0'),
+  effectiveDate: z.string().min(1, 'Effective date is required'),
+  notes: z.string().optional(),
+})
+
+export type MarketPriceInput = z.infer<typeof marketPriceSchema>
+

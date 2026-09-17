@@ -27,10 +27,13 @@ import {
   getRecentActivity,
 } from '@/modules/tasks/queries'
 import { completeTaskAction } from '@/modules/tasks/actions'
+import { requireAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
+  await requireAdmin()
+
   const [
     receivables,
     payables,

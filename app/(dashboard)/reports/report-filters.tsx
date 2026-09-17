@@ -64,6 +64,7 @@ export default function ReportFilters({
   const storageLocationId = searchParams.get('storageLocationId') || ''
   const millType = searchParams.get('millType') || 'ALL'
   const paymentStatus = searchParams.get('paymentStatus') || 'ALL'
+  const category = searchParams.get('category') || 'ALL'
 
   function updateQuery(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString())
@@ -117,6 +118,7 @@ export default function ReportFilters({
     storageLocationId,
     millType !== 'ALL' ? millType : '',
     paymentStatus !== 'ALL' ? paymentStatus : '',
+    category !== 'ALL' ? category : '',
     currentPeriod === 'CUSTOM' ? 'CUSTOM' : '',
   ].filter(Boolean).length
 
@@ -355,9 +357,10 @@ export default function ReportFilters({
                   onChange={(e) => updateQuery({ stockState: e.target.value })}
                   className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
                 >
-                  <option value="ALL">All Stock (Raw + Processed)</option>
+                  <option value="ALL">All Stock (Raw + Processed + Husk)</option>
                   <option value="RAW">Raw Groundnuts (Pods in Shell)</option>
                   <option value="PROCESSED">Processed Kernels (Cleaned / Graded)</option>
+                  <option value="HUSK">Husk By-Product (50kg basis)</option>
                 </select>
               </div>
             </>
@@ -377,6 +380,42 @@ export default function ReportFilters({
                   <option value="OWN_MILL">Own Mill</option>
                   <option value="MONTHLY_RENTED_MILL">Monthly Rented Mill</option>
                   <option value="EXTERNAL_MILL">External Mill (Custom Job)</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          {/* EXPENSES FILTERS */}
+          {currentTab === 'EXPENSES' && (
+            <>
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Expense Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => updateQuery({ category: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="ALL">All Categories</option>
+                  <option value="MILL_RENT">Mill Rent</option>
+                  <option value="TRANSPORT">Transport & Freight</option>
+                  <option value="FUEL">Fuel / Diesel</option>
+                  <option value="PROCESSING">Milling & Processing</option>
+                  <option value="LABOUR">Labour & Wages</option>
+                  <option value="OTHER">Other General Expenses</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
+                <select
+                  value={paymentStatus}
+                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="ALL">All Payment States</option>
+                  <option value="PAID">Fully Paid</option>
+                  <option value="PARTIAL">Partially Paid</option>
+                  <option value="UNPAID">Payment Due (Unpaid)</option>
                 </select>
               </div>
             </>

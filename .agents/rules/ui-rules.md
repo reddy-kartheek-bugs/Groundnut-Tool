@@ -2,212 +2,269 @@
 trigger: always_on
 ---
 
-# Groundnut SaaS UI Rules
+# UI Rules
 
-## 1. Primary User
+## Product Feel
 
-The primary user is a business owner who:
+The UI must feel:
 
-- is not a technical user
-- primarily uses a smartphone
-- may use the application from villages
-- may have poor network connectivity
-- is used to notebooks, paper pattis, phone calls and memory
+- Premium
+- Warm
+- Trustworthy
+- Modern
+- Professional
+- Calm
+- Business-focused
+- Connected to agriculture and groundnut trading
 
-The UI must therefore be simple and fast.
+It must not look like a generic ERP template.
 
-## 2. Mobile First
+## Theme
 
-Design for mobile first.
+Light theme only.
 
-Do not design desktop screens first and shrink them afterward.
+Do not introduce dark mode.
+
+## Visual Inspiration
+
+Use visual inspiration from:
+
+- Green crops
+- Groundnut plants
+- Groundnut shells
+- Harvest
+- Soil
+- Indian agriculture
+- Agricultural trading
+
+The design should communicate:
+
+- Trust
+- Business
+- Agriculture
+- Groundnut trading
+- Practical operations
+
+Do not make it overly decorative.
+
+## Color Palette
+
+Primary agricultural green:
+
+#3F6B3A
+
+Fresh green:
+
+#6F9B45
+
+Groundnut gold:
+
+#C8943D
+
+Harvest gold:
+
+#D9AD55
+
+Earth brown:
+
+#8A5A32
+
+Main cream:
+
+#F7F4EA
+
+Card warm white:
+
+#FFFDF7
+
+Border:
+
+#DDD8C9
+
+Primary text:
+
+#283128
+
+Muted text:
+
+#65705F
+
+## Color Usage
+
+Use green for:
+
+- Primary actions
+- Main brand identity
+- Important positive states
+- Navigation emphasis
+
+Use gold for:
+
+- Groundnut-related highlights
+- Secondary emphasis
+- Important business highlights
+
+Use earth brown sparingly.
+
+Do not create a rainbow-style ERP where every module gets a different bright color.
+
+Avoid arbitrary blue/purple/orange/emerald module colors.
+
+## Buttons
+
+Primary buttons:
+
+- Green background
+- White text
+- Clear readable label
+
+Primary green:
+
+#3F6B3A
+
+Hover:
+
+#2F562C
+
+Buttons must have clear tap targets.
+
+## Navigation
+
+Use professional icons.
+
+Do not use emojis as primary navigation icons.
+
+Main navigation should remain clear and business-oriented.
+
+Suggested sections:
+
+- Dashboard
+- Purchases
+- Stock
+- Sales
+- Money
+- Workers
+- Tasks
+- Reports
+- Settings
+
+## Typography
+
+Prioritize:
+
+- Readability
+- Clear hierarchy
+- Large enough text
+- Good contrast
+- Easy scanning
+
+The application may be used outdoors or in practical business environments.
+
+## Mobile
+
+Mobile-first design is required.
 
 Use:
 
-- large tap targets
-- readable text
-- simple forms
-- minimal typing
-- searchable selectors
-- obvious actions
-- responsive layouts
+- Large tap targets
+- Readable forms
+- Simple tables or responsive cards
+- Clear actions
+- Minimal unnecessary decoration
 
-The application must still work well on desktop.
+## Forms
 
-## 3. Business Language
+Forms should follow the real business workflow.
 
-Use language the owner understands.
+Do not force unnecessary fields.
 
-Prefer:
+Do not invent business fields merely because a generic ERP usually has them.
 
-- To Receive
-- To Pay
-- Purchase
-- Sale
-- Patti
-- Stock
-- Processing
+Important values should be clear.
+
+Examples:
+
+- Actual KG
+- Rate
+- Total amount
 - Payment
-- Follow-up
+- Balance
+- Quality
+- Size
+- Storage location
 
-Avoid unnecessary accounting or enterprise terminology.
+## Stock UI
 
-Do not make the user understand technical database concepts.
+Make it easy to understand:
 
-## 4. Dashboard
+- Raw stock
+- Processed stock
+- Storage location
+- Quality
+- Size
+- Quantity KG
+- Equivalent bags
 
-The dashboard should answer these questions immediately:
+Actual KG should be visually important.
 
-1. How much money should I receive?
-2. How much money do I need to pay?
-3. How much raw stock do I have?
-4. How much processed stock do I have?
-5. What needs to happen today?
-6. Who needs a payment follow-up?
+## Financial UI
 
-Do not overload the dashboard with unnecessary analytics in V1.
+Make it easy to understand:
 
-## 5. Forms
+- To receive
+- To pay
+- Paid
+- Due
+- Partial
+- Payment history
 
-Forms should be short.
+Avoid ambiguous labels.
 
-Use progressive disclosure when necessary.
+## Dashboard
 
-Example purchase flow:
+The dashboard should prioritize real business information.
 
-Supplier
-→ Source
-→ Variety
-→ Weight
-→ Rate
-→ Payment
-→ Storage
-→ Save
+Important areas include:
 
-Equivalent bags should be calculated automatically.
+- Money to receive
+- Money to pay
+- Raw stock
+- Processed stock
+- Processing
+- Procurement
+- Sales
+- Payment follow-ups
+- Tasks
+- Profit-related insights
 
-Never ask the user to manually calculate 43 kg divisions.
+Never display fake values.
 
-## 6. Contact Selection
+## Data Entry
 
-Use searchable contact selectors.
+Data-entry workflows should be fast and practical.
 
-Allow adding a new contact from relevant transaction screens.
+Avoid unnecessary steps.
 
-Avoid forcing users to leave a purchase form just to create a contact.
+Do not hide important business information just to make the UI look minimal.
 
-## 7. Money Screens
+## Responsive Tables
 
-The user should quickly understand:
+Tables should remain usable on mobile.
 
-TOTAL
-PAID
-DUE
+Where a table becomes too wide:
 
-Do not hide outstanding balances inside complicated tables.
+- Use responsive cards
+- Allow horizontal scrolling when appropriate
+- Keep critical values visible
 
-For Receivables:
+## UI Business Rule
 
-Customer
-→ Total Due
-→ Last Payment
-→ Next Follow-up
-→ Add Payment
+UI must reflect the confirmed business rules.
 
-For Payables:
+The UI must not silently introduce new business behavior.
 
-Supplier/Party
-→ Total Due
-→ Last Payment
-→ Add Payment
+If a UI decision requires a business decision that has not been confirmed:
 
-## 8. Stock
+Do not invent it.
 
-Show stock in business terms.
-
-Group by:
-
-Storage Room
-→ Variety
-→ Quality
-→ Size/Grade
-
-Clearly distinguish:
-
-RAW
-
-and
-
-PROCESSED
-
-Do not expose batch-number concepts.
-
-## 9. Processing
-
-The processing UI should reflect the real workflow.
-
-At minimum:
-
-Select raw stock
-→ Select mill
-→ Enter input
-→ Process
-→ Enter outputs
-→ Save
-
-Do not add unnecessary manufacturing/ERP concepts.
-
-## 10. Error Messages
-
-Errors must be written in business language.
-
-Bad:
-
-"PrismaTransactionValidationError"
-
-Good:
-
-"Could not save payment. Please try again."
-
-Bad:
-
-"Insufficient inventory constraint violation."
-
-Good:
-
-"Not enough Grade A stock available."
-
-Never expose raw stack traces to the owner.
-
-## 11. Connectivity
-
-Forms should:
-
-- show submitting state
-- show success clearly
-- show failure clearly
-- allow retrying
-
-Do not claim that V1 supports full offline sync.
-
-Offline-first synchronization is deferred.
-
-## 12. Digital Patti
-
-Where applicable, provide a simple printable/shareable transaction view.
-
-It should feel familiar to the owner rather than like a complicated accounting invoice.
-
-## 13. Avoid Feature Creep
-
-Do not add:
-
-- AI chat
-- complex charts
-- advanced accounting screens
-- unnecessary settings
-- enterprise dashboards
-
-unless explicitly requested.
-
-The first goal is adoption by the actual business owner.
+Report the unresolved decision.

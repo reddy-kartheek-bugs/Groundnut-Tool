@@ -25,9 +25,10 @@ export function calculateSaleTotal(items: Array<{ amount: number }>): number {
 export const saleItemSchema = z.object({
   storageLocationId: z.string().min(1, 'Storage location is required'),
   stockId: z.string().optional().nullable(),
-  variety: z.string().min(1, 'Variety is required').default('TMV-2'),
+  stockState: z.enum(['RAW', 'PROCESSED', 'HUSK']).default('PROCESSED'),
+  variety: z.string().min(1, 'Variety is required'),
   quality: z.string().min(1, 'Quality is required'),
-  sizeGrade: z.string().min(1, 'Size grade is required'),
+  sizeGrade: z.string().default('Standard'),
   quantityKg: z.coerce.number().positive('Quantity must be greater than 0'),
   ratePerBag: z.coerce.number().positive('Rate per bag must be greater than 0'),
 })

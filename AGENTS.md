@@ -1,116 +1,196 @@
-# Groundnut Business SaaS — Agent Instructions
+# Groundnut Business SaaS Agent Instructions
 
-## What this is
+## Mandatory Reading
 
-A single-tenant V1 web app that digitizes a family groundnut procurement,
-processing and B2B trading business — replacing notebooks, paper "pattis"
-and memory with one system for purchases, stock, processing, sales, money
-owed in both directions, and daily follow-ups.
+Before modifying this project, read:
 
-Full specs live in `docs/`. Read the relevant section before starting any
-task — do not guess at schema, screens, or scope.
+1. docs/confirmed-business-rules.md
+2. .agents/rules/business-rules.md
+3. .agents/rules/architecture-rules.md
+4. .agents/rules/development-rules.md
+5. .agents/rules/security-rules.md
+6. .agents/rules/ui-rules.md
 
-- `docs/PRD.md` — goals, personas, success metrics, user stories (Must/
-  Should/Could), functional requirements (FR-x.x IDs), release plan, risks.
-- `docs/MVP-design-doc.md` — business workflow, database schema (16
-  entities, Section 3), screen-by-screen UI design (Section 4), MVP scope
-  (Section 5), worked example transaction (Section 7).
-- `docs/architecture-doc.md` — layers, module boundaries (Section 3), data
-  flow for key scenarios (Section 4), deployment (Section 7), folder
-  structure (Section 8), multi-tenant roadmap (Section 10).
+These files define the current business, architecture, development, security and UI rules.
 
-## Tech stack (do not substitute without asking)
+## Source of Truth
 
-- Next.js + TypeScript (App Router), server actions — no separate backend.
-- Tailwind CSS.
-- PostgreSQL, accessed only through Prisma.
-- Auth: simple email/password (single business, few users) for V1.
-- Hosting: Vercel + managed Postgres (Supabase/Neon/Railway).
+The priority order is:
 
-## Folder structure
+1. Confirmed real-world business requirements
+2. docs/confirmed-business-rules.md
+3. .agents/rules/
+4. Existing implementation
+5. Generic software conventions
+6. AI assumptions
 
-Mirror architecture-doc.md Section 8: `app/` routes grouped by domain
-(purchases, stock, sales, money, workers, tasks, reports), `modules/`
-holding the application layer (actions.ts, queries.ts, rules.ts per
-domain), `prisma/schema.prisma` as the schema source of truth.
+Never reverse this order.
 
-## Domain modules (architecture-doc.md Section 3)
+## Business Reality Comes First
 
-Each module owns its tables and is the ONLY code path allowed to write to
-them. UI screens call module server actions; they never write to the
-database directly.
+This application represents a real groundnut trading and processing business.
 
-| Module      | Owns                                                                      | Key rule                                                                   |
-| ----------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Contacts    | contacts                                                                  | One record per real party; contact_type can be BOTH                        |
-| Procurement | purchases, purchase_payments, procurement_trips, procurement_trip_workers | equivalent_bags = total_weight_kg ÷ reference_bag_weight_kg (default 43kg) |
-| Inventory   | storage_locations, stock                                                  | Stock quantity can never go negative                                       |
-| Processing  | processing, processing_outputs                                            | Output quantities + loss should reconcile against input                    |
-| Sales       | sales, sale_items, sale_payments                                          | Same due/paid logic as Procurement, mirrored                               |
-| Workforce   | workers, worker_payments                                                  | Daily vs monthly wage logic                                                |
-| Finance     | expenses + read-only aggregation                                          | Never writes to other modules' tables                                      |
-| Tasks       | tasks                                                                     | Auto-creates follow-up when a sale/purchase is left with a balance due     |
+Do not redesign the business workflow to match a generic ERP.
 
-## Non-negotiable business rules
+Do not decide that another workflow is "better" without explicit business confirmation.
 
-- Money and weight fields: fixed-precision numeric, never floating point.
-- `equivalent_bags` is always DERIVED (weight_kg / reference_bag_weight_kg),
-  never entered directly by a user.
-- Stock quantity and `amount_due` must never go negative — enforce this in
-  a Prisma transaction at the data layer, not just in the UI.
-- Every payment (purchase or sale) is an ADDITIVE record in
-  purchase_payments / sale_payments — never overwrite a running total
-  directly; always recompute amount_paid / amount_due from the payment
-  history.
-- Completing a processing run must, in one transaction: insert
-  processing_outputs, add new PROCESSED stock rows, and reduce/close the
-  source RAW stock row.
-- Saving a sale or purchase with amount_due > 0 must auto-create a Task
-  (COLLECT_PAYMENT or PAY_SUPPLIER) if one doesn't already exist for it.
-- Reference bag weights (default 43kg for RAW procurement, 50kg for PROCESSED
-  kernels/trading) are configurable Settings, never hardcoded.
-- No batch numbers — stock is tracked by storage_location + variety +
-  quality/grade, per MVP-design-doc.md Section 3.3. Preserve
-  source_purchase_id / source_processing_output_id for traceability
-  underneath, but don't expose "batch" language in the UI.
+Do not replace a confirmed workflow with standard accounting behavior.
 
-## Build order — follow phases in sequence, do not skip ahead
+## No Guessing
 
-1. **Phase 1**: Auth, app shell, Contacts module.
-2. **Phase 2**: Purchases, purchase_payments, supplier balances.
-3. **Phase 3**: Storage, Stock, Processing, processing_outputs.
-4. **Phase 4**: Customers, Sales, sale_payments, receivables.
-5. **Phase 5**: Workers, worker_payments, Expenses, payables.
-6. **Phase 6**: Tasks, Calendar, full Dashboard.
-7. **Phase 7**: Reports — purchases, sales, stock, profit.
+If a business requirement is unclear:
 
-Each phase must end with something usable end-to-end (schema + server
-actions + screen), matching PRD.md Section 11 (Release Plan). Confirm
-which phase we're on before starting work if it isn't stated in the task.
+- Do not guess.
+- Do not invent.
+- Do not silently choose.
+- Do not use generic ERP behavior as the answer.
+- Identify the exact unresolved decision.
+- Explain which part of the application is affected.
 
-## Explicitly out of scope for V1 — do not build unless asked
+## Financial Rules
 
-AI assistant / natural-language querying, formal accounting or GST
-compliance, payroll automation, multi-company/multi-tenant support,
-customer-facing portal, native mobile app, WhatsApp/SMS automation,
-offline-first sync, subscription billing. (See PRD.md Section 5.2 and
-MVP-design-doc.md Section 5.2 for the full list.)
+Never invent:
 
-## When a task is ambiguous
+- Profit formulas
+- Cost allocation rules
+- Payment allocation rules
+- Pricing rules
+- Credit-period rules
+- Accounting treatment
 
-Check `docs/PRD.md` Section 12 (Open Questions) first — several real
-business rules (exact reference bag weight, worker pay structure, mill
-rent structure) are still pending confirmation from the business owner.
-Don't hardcode an assumption silently; use the documented default and
-leave a `// TODO: confirm with owner — see PRD.md Section 12` comment.
+unless they are explicitly confirmed.
 
-## Definition of done for any task
+## Inventory Rules
 
-- Matches the FR-x.x requirement(s) in PRD.md Section 7, if applicable.
-- Passes a type-check and build.
-- Verified in the built-in browser against the relevant screen spec in
-  MVP-design-doc.md Section 4, not just assumed to work.
-- No business rule above is violated (check the list before marking done).
+Actual KG is the source of truth.
+
+Raw reference bag:
+
+43 KG
+
+Processed reference bag:
+
+50 KG
+
+Equivalent bags are derived.
+
+Do not allow negative stock.
+
+Preserve stock movement history.
+
+ADMIN stock adjustments require reasons and auditability.
+
+## Payment Rules
+
+Payments are historical records.
+
+Do not overwrite payment history.
+
+Default allocation is oldest outstanding first.
+
+ADMIN can override allocation.
+
+Payment date is mandatory.
+
+Transaction reference is optional.
+
+## Roles
+
+ADMIN:
+
+Full access.
+
+DATA_ENTRY:
+
+Operational create/edit/view access but no management dashboard or management-only functions.
+
+Server-side authorization is mandatory.
+
+## Database Safety
+
+The database may contain real business data.
+
+Never:
+
+- Reset it
+- Truncate it
+- Drop production tables
+- Delete all data
+- Run destructive test scripts
+
+unless explicitly instructed and the target environment is confirmed safe.
+
+## Testing
+
+Prefer non-destructive tests.
+
+Test realistic business workflows.
+
+Verify:
+
+- Financial totals
+- Stock totals
+- Payment balances
+- Receivables
+- Payables
+- Traceability
+- Authorization
+- Auditability
+
+## Code Quality
+
+Keep the code:
+
+- Type-safe
+- Modular
+- Maintainable
+- Simple
+- Consistent with existing architecture
+
+Avoid unnecessary abstraction.
+
+Avoid unnecessary dependencies.
+
+Avoid premature microservices.
+
+## UI
+
+Use the confirmed light agricultural business design.
+
+Do not introduce dark mode.
+
+Do not introduce rainbow module colors.
+
+Do not use emojis as primary navigation icons.
+
+## Documentation
+
+When a confirmed business rule changes:
+
+1. Update docs/confirmed-business-rules.md.
+2. Update affected .agents/rules/ files.
+3. Update implementation.
+4. Test the affected workflow.
+
+Documentation and implementation must remain aligned.
+
+## Existing Project Rules
+
+Keep and follow the existing generated Next.js/Antigravity agent instructions already present in the project.
+
+If there is a conflict between generic generated instructions and confirmed business rules, confirmed business rules take priority for business behavior.
+
+## Absolute Rule
+
+The developer or AI agent must not independently make business decisions.
+
+When implementation requires a business decision:
+
+STOP.
+
+REPORT THE DECISION.
+
+DO NOT INVENT THE ANSWER.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

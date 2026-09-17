@@ -18,6 +18,7 @@ import {
   type ExpenseCategory,
   type ExpenseListItem,
 } from '@/modules/finance/queries'
+import { RecordExpensePaymentModal } from '@/app/(dashboard)/money/record-expense-payment-modal'
 
 export const dynamic = 'force-dynamic'
 
@@ -100,46 +101,48 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Total Spent</span>
-            <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
+            <span>Total Incurred</span>
+            <IndianRupee className="w-4 h-4 text-[#283128]" />
           </div>
           <p className="text-2xl font-black text-[#283128]">
-            ₹{summary.totalAllTime.toLocaleString('en-IN')}
+            ₹{summary.totalIncurredAllTime.toLocaleString('en-IN')}
           </p>
-          <p className="text-[11px] text-[#65705F]">{summary.count} recorded expenses</p>
+          <p className="text-[11px] text-[#65705F]">{summary.count} total expenses</p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>Total Paid</span>
+            <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
+          </div>
+          <p className="text-2xl font-black text-[#3F6B3A]">
+            ₹{summary.totalPaidAllTime.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">{summary.paidCount} fully paid</p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
+            <span>Outstanding Due</span>
+            <IndianRupee className="w-4 h-4 text-[#B94A4A]" />
+          </div>
+          <p className="text-2xl font-black text-[#B94A4A]">
+            ₹{summary.totalDueAllTime.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[11px] text-[#65705F]">
+            {summary.unpaidCount + summary.partialCount} pending/partial
+          </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
             <span>This Month</span>
-            <Calendar className="w-4 h-4 text-[#3F6B3A]" />
+            <Calendar className="w-4 h-4 text-[#C8943D]" />
           </div>
-          <p className="text-2xl font-black text-[#3F6B3A]">
+          <p className="text-2xl font-black text-[#C8943D]">
             ₹{summary.totalThisMonth.toLocaleString('en-IN')}
           </p>
           <p className="text-[11px] text-[#65705F]">Current billing period</p>
-        </div>
-
-        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Mill Rent</span>
-            <Building2 className="w-4 h-4 text-[#8A5A32]" />
-          </div>
-          <p className="text-2xl font-black text-[#8A5A32]">
-            ₹{summary.byCategory.MILL_RENT.toLocaleString('en-IN')}
-          </p>
-          <p className="text-[11px] text-[#65705F]">Warehouse & mill leases</p>
-        </div>
-
-        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Transport & Fuel</span>
-            <Truck className="w-4 h-4 text-[#C8943D]" />
-          </div>
-          <p className="text-2xl font-black text-[#C8943D]">
-            ₹{(summary.byCategory.TRANSPORT + summary.byCategory.FUEL).toLocaleString('en-IN')}
-          </p>
-          <p className="text-[11px] text-[#65705F]">Procurement vehicle logistics</p>
         </div>
       </div>
 
@@ -212,20 +215,23 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
         </div>
       ) : (
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
-          <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
-            <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
-              <tr>
-                <th className="py-3.5 px-4">Date</th>
-                <th className="py-3.5 px-4">Category</th>
-                <th className="py-3.5 px-4">Description</th>
-                <th className="py-3.5 px-4">Method</th>
-                <th className="py-3.5 px-4 text-right">Amount (₹)</th>
-                <th className="py-3.5 px-4 hidden md:table-cell">Notes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DDD8C9]">
-              {expenses.map((exp: ExpenseListItem) => (
-                <tr key={exp.id} className="hover:bg-[#F7F4EA]/50 transition-colors">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm text-[#283128] min-w-[860px]">
+              <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                <tr>
+                  <th className="py-3.5 px-4">Date</th>
+                  <th className="py-3.5 px-4">Category</th>
+                  <th className="py-3.5 px-4 min-w-[180px]">Description</th>
+                  <th className="py-3.5 px-4 text-right">Incurred (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Paid (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Due (₹)</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDD8C9]">
+                {expenses.map((exp: ExpenseListItem) => (
+                  <tr key={exp.id} className="hover:bg-[#F7F4EA]/50 transition-colors">
                   <td className="py-3.5 px-4 font-medium text-[#283128] whitespace-nowrap">
                     {new Date(exp.expenseDate).toLocaleDateString('en-IN', {
                       day: 'numeric',
@@ -233,7 +239,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                       year: 'numeric',
                     })}
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3.5 px-4 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border uppercase ${
                         categoryBadgeStyles[exp.category] || 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]'
@@ -243,24 +249,61 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                       <span>{exp.category.replace('_', ' ')}</span>
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 font-bold text-[#283128]">{exp.description}</td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="px-2 py-0.5 bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] rounded font-bold text-[11px]">
-                      {exp.paymentMethod}
-                    </span>
+                  <td className="py-3.5 px-4 font-bold text-[#283128]">
+                    <div>{exp.description}</div>
+                    {exp.notes && (
+                      <div className="text-[11px] text-[#65705F] font-normal truncate max-w-xs">
+                        {exp.notes}
+                      </div>
+                    )}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-black text-[#B94A4A] text-base whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-right font-bold text-[#283128] whitespace-nowrap">
                     ₹{exp.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </td>
-                  <td className="py-3.5 px-4 text-xs text-[#65705F] hidden md:table-cell max-w-xs truncate">
-                    {exp.notes || <span className="text-[#65705F]/40">—</span>}
+                  <td className="py-3.5 px-4 text-right font-semibold text-[#3F6B3A] whitespace-nowrap">
+                    ₹{exp.amountPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-3.5 px-4 text-right font-black text-[#B94A4A] whitespace-nowrap">
+                    ₹{exp.amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${
+                        exp.paymentStatus === 'PAID'
+                          ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                          : exp.paymentStatus === 'PARTIAL'
+                          ? 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                          : 'bg-[#FDF2F2] text-[#B94A4A] border-[#F4C7C7]'
+                      }`}
+                    >
+                      {exp.paymentStatus}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    {exp.amountDue > 0 ? (
+                      <RecordExpensePaymentModal
+                        expenseId={exp.id}
+                        description={exp.description}
+                        category={exp.category}
+                        totalAmount={exp.amount}
+                        amountPaid={exp.amountPaid}
+                        amountDue={exp.amountDue}
+                        triggerText="Pay"
+                        triggerClassName="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+                      />
+                    ) : (
+                      <span className="text-xs font-semibold text-[#3F6B3A] px-2 py-1">
+                        Settled
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
-    </div>
-  )
+      </div>
+    )}
+  </div>
+)
 }

@@ -1,16 +1,20 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { requireAuth, requireAdmin } from '@/lib/auth'
 import {
   createSaleSchema,
   recordSalePaymentSchema,
   calculateEquivalentBags,
   calculateSaleItemAmount,
   calculateSaleTotal,
-  DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG,
 } from './rules'
+import { getReferenceBagWeights } from '@/modules/settings/queries'
+import type { Prisma, StockState } from '@prisma/client'
+
+type StockWithLocation = Prisma.StockGetPayload<{ include: { storageLocation: true } }>
 
 export type ActionState = {
   error?: string
@@ -69,12 +73,12 @@ export async function createSaleAction(
 
   const data = validated.data
 
-  // Calculate items with derived equivalent bags and item amounts
+  const refWeights = await getReferenceBagWeights()
+
+  // Calculate items with derived equivalent bags and item amounts based on stock state (raw vs processed)
   const processedItems = data.items.map((item) => {
-    const equivalentBags = calculateEquivalentBags(
-      item.quantityKg,
-      DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG
-    )
+    const refBagWeight = item.stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+    const equivalentBags = calculateEquivalentBags(item.quantityKg, refBagWeight)
     const amount = calculateSaleItemAmount(equivalentBags, item.ratePerBag)
     return {
       ...item,
@@ -124,10 +128,10 @@ export async function createSaleAction(
     // Transactional creation & stock deduction
     await db.$transaction(
       async (tx) => {
-        // 1. Verify and deduct processed stock for each sale item
+        // 1. Verify and deduct stock (raw or processed) for each sale item
       for (const item of processedItems) {
-        // Find matching available processed stock
-        let stock = null
+        // Find matching available stock
+        let stock: StockWithLocation | null = null
         if (item.stockId) {
           stock = await tx.stock.findUnique({
             where: { id: item.stockId },
@@ -139,9 +143,9 @@ export async function createSaleAction(
           stock = await tx.stock.findFirst({
             where: {
               storageLocationId: item.storageLocationId,
+              variety: item.variety,
               quality: item.quality,
-              sizeGrade: item.sizeGrade,
-              status: 'PROCESSED',
+              status: item.stockState as StockState,
               quantityKg: { gt: 0 },
             },
             include: { storageLocation: true },
@@ -150,14 +154,14 @@ export async function createSaleAction(
 
         if (!stock) {
           throw new Error(
-            `No available processed stock found for ${item.quality} (${item.sizeGrade}) in the selected storage room.`
+            `No available ${item.stockState.toLowerCase()} stock found for ${item.variety} (${item.quality}) in the selected storage room.`
           )
         }
 
         const availableKg = Number(stock.quantityKg)
         if (item.quantityKg > availableKg) {
           throw new Error(
-            `Not enough ${item.quality} (${item.sizeGrade}) stock in ${stock.storageLocation.name}. Available: ${availableKg.toLocaleString('en-IN')} kg, Requested: ${item.quantityKg.toLocaleString('en-IN')} kg.`
+            `Not enough ${item.variety} (${item.quality}) stock in ${stock.storageLocation.name}. Available: ${availableKg.toLocaleString('en-IN')} kg, Requested: ${item.quantityKg.toLocaleString('en-IN')} kg.`
           )
         }
 
@@ -174,7 +178,7 @@ export async function createSaleAction(
 
         if (updateResult.count === 0) {
           throw new Error(
-            `Not enough ${item.quality} (${item.sizeGrade}) stock available in ${stock.storageLocation.name}. Another transaction may have consumed the stock.`
+            `Not enough ${item.variety} stock available in ${stock.storageLocation.name}. Another transaction may have consumed the stock.`
           )
         }
 
@@ -183,9 +187,10 @@ export async function createSaleAction(
           where: { id: stock.id },
         })
 
+        const stockRefWeight = updatedStock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
         const updatedBags = calculateEquivalentBags(
           Number(updatedStock.quantityKg),
-          DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG
+          stockRefWeight
         )
 
         await tx.stock.update({
@@ -216,14 +221,16 @@ export async function createSaleAction(
 
       // 3. Insert SaleItem records
       for (const item of processedItems) {
-        await tx.saleItem.create({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (tx as any).saleItem.create({
           data: {
             saleId: sale.id,
             storageLocationId: item.storageLocationId,
             stockId: item.stockId,
-            variety: item.variety || 'TMV-2',
+            stockState: item.stockState,
+            variety: item.variety,
             quality: item.quality,
-            sizeGrade: item.sizeGrade,
+            sizeGrade: item.sizeGrade || (item.stockState === 'RAW' ? 'Ungraded' : 'Standard'),
             quantityKg: item.quantityKg,
             equivalentBags: item.equivalentBags,
             ratePerBag: item.ratePerBag,
@@ -407,4 +414,323 @@ export async function recordSalePaymentAction(
   revalidatePath('/money')
   revalidatePath('/')
   return { success: true }
+}
+
+const salesReturnSchema = z.object({
+  saleId: z.string().min(1, 'Sale is required'),
+  saleItemId: z.string().min(1, 'Sale item is required'),
+  destinationLocationId: z.string().min(1, 'Destination storage room is required (Admin chosen)'),
+  variety: z.string().min(1, 'Variety is required'),
+  quality: z.string().min(1, 'Quality classification is required (Admin chosen)'),
+  sizeGrade: z.string().min(1, 'Size grade classification is required (Admin chosen)'),
+  quantityKg: z.coerce.number().positive('Return quantity must be greater than 0'),
+  reason: z.string().min(3, 'Return reason is required for auditability'),
+})
+
+export async function recordSalesReturnAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const session = await requireAdmin()
+
+  const rawData = {
+    saleId: (formData.get('saleId') as string) || '',
+    saleItemId: (formData.get('saleItemId') as string) || '',
+    destinationLocationId: (formData.get('destinationLocationId') as string) || '',
+    variety: (formData.get('variety') as string) || '',
+    quality: (formData.get('quality') as string) || '',
+    sizeGrade: (formData.get('sizeGrade') as string) || '',
+    quantityKg: formData.get('quantityKg'),
+    reason: (formData.get('reason') as string) || '',
+  }
+
+  const validated = salesReturnSchema.safeParse(rawData)
+  if (!validated.success) {
+    return { fieldErrors: validated.error.flatten().fieldErrors }
+  }
+
+  const data = validated.data
+
+  try {
+    const refWeights = await getReferenceBagWeights()
+
+    await db.$transaction(async (tx) => {
+      const sale = await tx.sale.findUnique({
+        where: { id: data.saleId },
+        include: { items: true, returns: true },
+      })
+
+      if (!sale) {
+        throw new Error('Sale not found.')
+      }
+
+      const saleItem = sale.items.find((it) => it.id === data.saleItemId)
+      if (!saleItem) {
+        throw new Error('Selected sale item was not found.')
+      }
+
+      // Check return quantity does not exceed remaining delivered quantity for this item
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const alreadyReturnedKg = ((sale.returns as any[]) || [])
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((r: any) => r.saleItemId === saleItem.id)
+        .reduce((sum, r) => sum + Number(r.quantityKg), 0)
+
+      const remainingDeliveredKg = Number(saleItem.quantityKg) - alreadyReturnedKg
+      if (data.quantityKg > remainingDeliveredKg) {
+        throw new Error(
+          `Return quantity (${data.quantityKg} kg) cannot exceed remaining delivered quantity (${remainingDeliveredKg} kg).`
+        )
+      }
+
+      const count = await tx.salesReturn.count()
+      const returnNumber = `RET-${String(count + 1).padStart(5, '0')}`
+
+      const stockState = (saleItem as unknown as { stockState?: 'RAW' | 'PROCESSED' }).stockState || 'PROCESSED'
+      const refWeight = stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+      const returnedBags = calculateEquivalentBags(data.quantityKg, refWeight)
+      const ratePerBag = Number(saleItem.ratePerBag)
+      const deductedAmount = calculateSaleItemAmount(returnedBags, ratePerBag)
+
+      // Find or create stock lot in ADMIN-selected storage room
+      const existingStock = await tx.stock.findFirst({
+        where: {
+          storageLocationId: data.destinationLocationId,
+          variety: data.variety,
+          quality: data.quality,
+          sizeGrade: data.sizeGrade,
+          status: stockState,
+        },
+      })
+
+      if (existingStock) {
+        const newKg = Number(existingStock.quantityKg) + data.quantityKg
+        const newBags = calculateEquivalentBags(newKg, refWeight)
+        await tx.stock.update({
+          where: { id: existingStock.id },
+          data: {
+            quantityKg: newKg,
+            equivalentBags: newBags,
+          },
+        })
+      } else {
+        await tx.stock.create({
+          data: {
+            storageLocationId: data.destinationLocationId,
+            variety: data.variety,
+            quality: data.quality,
+            sizeGrade: data.sizeGrade,
+            status: stockState,
+            quantityKg: data.quantityKg,
+            equivalentBags: returnedBags,
+            notes: `Returned from sale ${sale.saleNumber}`,
+          },
+        })
+      }
+
+      // Record SalesReturn audit log with rate and deducted financial amount
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const txAny = tx as any
+      await txAny.salesReturn.create({
+        data: {
+          returnNumber,
+          saleId: sale.id,
+          saleItemId: saleItem.id,
+          customerId: sale.customerId,
+          destinationLocationId: data.destinationLocationId,
+          variety: data.variety,
+          quality: data.quality,
+          sizeGrade: data.sizeGrade,
+          status: stockState,
+          quantityKg: data.quantityKg,
+          equivalentBags: returnedBags,
+          ratePerBag,
+          deductedAmount,
+          reason: data.reason,
+          userId: session.userId,
+          userName: session.name || session.email,
+        },
+      })
+
+      // Deduct returned money from the sale total and recalculate due balance
+      const currentTotal = Number(sale.totalAmount)
+      const currentPaid = Number(sale.amountPaid)
+      const newTotalAmount = Math.max(0, Math.round((currentTotal - deductedAmount) * 100) / 100)
+      const newAmountDue = Math.max(0, Math.round((newTotalAmount - currentPaid) * 100) / 100)
+      const newPaymentStatus =
+        newAmountDue === 0
+          ? 'PAID'
+          : currentPaid > 0
+          ? 'PARTIAL'
+          : 'UNPAID'
+
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: {
+          totalAmount: newTotalAmount,
+          amountDue: newAmountDue,
+          paymentStatus: newPaymentStatus,
+        },
+      })
+    })
+
+    revalidatePath(`/sales/${data.saleId}`)
+    revalidatePath('/sales')
+    revalidatePath('/sales/receivables')
+    revalidatePath('/money')
+    revalidatePath('/')
+    revalidatePath('/stock')
+    revalidatePath('/reports')
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to record sales return.'
+    return { error: message }
+  }
+}
+
+export async function allocateCustomerPaymentAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const session = await requireAuth()
+
+  const customerId = (formData.get('customerId') as string) || ''
+  const paymentDateStr = (formData.get('paymentDate') as string) || ''
+  const amount = parseFloat((formData.get('amount') as string) || '0')
+  const paymentMethod = (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH'
+  const notes = (formData.get('notes') as string) || ''
+  const manualAllocationsJson = (formData.get('manualAllocationsJson') as string) || ''
+
+  if (!customerId) return { error: 'Customer is required.' }
+  if (isNaN(amount) || amount <= 0) return { error: 'Payment amount must be greater than zero.' }
+
+  const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+
+  // If manual override is requested, verify caller is ADMIN
+  let manualAllocations: Array<{ saleId: string; amount: number }> | null = null
+  if (manualAllocationsJson) {
+    if (session.role !== 'ADMIN') {
+      return { error: 'Only administrators can manually override payment allocations.' }
+    }
+    try {
+      manualAllocations = JSON.parse(manualAllocationsJson)
+    } catch {
+      return { error: 'Invalid manual allocation format.' }
+    }
+  }
+
+  try {
+    await db.$transaction(async (tx) => {
+      if (manualAllocations && manualAllocations.length > 0) {
+        // ADMIN manual override allocation
+        const totalManual = manualAllocations.reduce((sum, a) => sum + Number(a.amount || 0), 0)
+        if (Math.abs(totalManual - amount) > 0.01) {
+          throw new Error(
+            `Sum of manual allocations (₹${totalManual}) must equal total payment amount (₹${amount}).`
+          )
+        }
+
+        for (const alloc of manualAllocations) {
+          if (alloc.amount <= 0) continue
+          const sale = await tx.sale.findUnique({
+            where: { id: alloc.saleId },
+          })
+          if (!sale) throw new Error(`Sale not found for ID ${alloc.saleId}`)
+
+          const due = Number(sale.amountDue)
+          if (alloc.amount > due) {
+            throw new Error(
+              `Allocated amount (₹${alloc.amount}) exceeds outstanding balance (₹${due}) for sale ${sale.saleNumber}.`
+            )
+          }
+
+          // Create additive payment
+          await tx.salePayment.create({
+            data: {
+              saleId: sale.id,
+              paymentDate,
+              amount: alloc.amount,
+              paymentMethod,
+              notes: notes ? `[Admin Allocation] ${notes}` : '[Admin Allocation Override]',
+            },
+          })
+
+          const sumAgg = await tx.salePayment.aggregate({
+            where: { saleId: sale.id },
+            _sum: { amount: true },
+          })
+          const newPaid = Number(sumAgg._sum.amount || 0)
+          const newDue = Math.max(0, Number(sale.totalAmount) - newPaid)
+          const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
+
+          await tx.sale.update({
+            where: { id: sale.id },
+            data: {
+              amountPaid: newPaid,
+              amountDue: newDue,
+              paymentStatus: newStatus,
+            },
+          })
+        }
+      } else {
+        // Default Rule: Oldest outstanding sale first
+        const outstandingSales = await tx.sale.findMany({
+          where: {
+            customerId,
+            amountDue: { gt: 0 },
+          },
+          orderBy: [{ saleDate: 'asc' }, { createdAt: 'asc' }],
+        })
+
+        if (outstandingSales.length === 0) {
+          throw new Error('This customer has no outstanding balances to allocate payment against.')
+        }
+
+        let remainingToAllocate = amount
+        for (const sale of outstandingSales) {
+          if (remainingToAllocate <= 0) break
+
+          const saleDue = Number(sale.amountDue)
+          const allocAmount = Math.min(remainingToAllocate, saleDue)
+
+          await tx.salePayment.create({
+            data: {
+              saleId: sale.id,
+              paymentDate,
+              amount: allocAmount,
+              paymentMethod,
+              notes: notes || '[Oldest-First Allocation]',
+            },
+          })
+
+          const sumAgg = await tx.salePayment.aggregate({
+            where: { saleId: sale.id },
+            _sum: { amount: true },
+          })
+          const newPaid = Number(sumAgg._sum.amount || 0)
+          const newDue = Math.max(0, Number(sale.totalAmount) - newPaid)
+          const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
+
+          await tx.sale.update({
+            where: { id: sale.id },
+            data: {
+              amountPaid: newPaid,
+              amountDue: newDue,
+              paymentStatus: newStatus,
+            },
+          })
+
+          remainingToAllocate = Math.round((remainingToAllocate - allocAmount) * 100) / 100
+        }
+      }
+    })
+
+    revalidatePath('/sales')
+    revalidatePath('/money')
+    revalidatePath('/')
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to allocate customer payment.'
+    return { error: message }
+  }
 }

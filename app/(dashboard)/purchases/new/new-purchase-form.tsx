@@ -17,6 +17,9 @@ import {
   Loader2,
   CheckCircle2,
   Building2,
+  Wheat,
+  Layers,
+  Info,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -24,17 +27,28 @@ import { cn } from '@/lib/utils'
 interface NewPurchaseFormProps {
   contacts: Contact[]
   storageLocations?: Array<{ id: string; name: string }>
+  existingVarieties?: string[]
+  defaultRawWeight?: number
+  defaultProcessedWeight?: number
+  initialStockState?: 'RAW' | 'PROCESSED'
 }
 
-export default function NewPurchaseForm({ contacts, storageLocations = [] }: NewPurchaseFormProps) {
+export default function NewPurchaseForm({
+  contacts,
+  storageLocations = [],
+  existingVarieties = [],
+  defaultRawWeight = 43,
+  defaultProcessedWeight = 50,
+  initialStockState = 'RAW',
+}: NewPurchaseFormProps) {
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
 
   // Form values for live calculations
+  const [stockState, setStockState] = useState<'RAW' | 'PROCESSED'>(initialStockState)
   const [sourceType, setSourceType] = useState<'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER'>(
-    'DIRECT_FARMER'
+    initialStockState === 'PROCESSED' ? 'OTHER_TRADER' : 'DIRECT_FARMER'
   )
-  const [stockState, setStockState] = useState<'RAW' | 'PROCESSED'>('RAW')
   const [quality, setQuality] = useState<string>('Grade A')
   const [sizeGrade, setSizeGrade] = useState<string>('Bold (40/50)')
   const [supplierId, setSupplierId] = useState('')
@@ -42,37 +56,45 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().split('T')[0]
   )
-  const [variety, setVariety] = useState('TMV-2')
+  const [variety, setVariety] = useState(
+    existingVarieties.length > 0 ? existingVarieties[0] : 'TMV-2'
+  )
 
   const [totalWeightKg, setTotalWeightKg] = useState<string>('')
-  const [refBagWeightKg, setRefBagWeightKg] = useState<string>('43')
+  const [refBagWeightKg, setRefBagWeightKg] = useState<string>(
+    initialStockState === 'PROCESSED'
+      ? defaultProcessedWeight.toString()
+      : defaultRawWeight.toString()
+  )
   const [ratePerBag, setRatePerBag] = useState<string>('')
   const [initialPayment, setInitialPayment] = useState<string>('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
+
+  const handleStockStateChange = (state: 'RAW' | 'PROCESSED') => {
+    setStockState(state)
+    if (state === 'PROCESSED') {
+      setSourceType('OTHER_TRADER')
+      setRefBagWeightKg(defaultProcessedWeight.toString())
+    } else {
+      setSourceType('DIRECT_FARMER')
+      setRefBagWeightKg(defaultRawWeight.toString())
+    }
+  }
 
   const handleSourceTypeChange = (type: 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') => {
     setSourceType(type)
     if (type === 'OTHER_TRADER') {
       setStockState('PROCESSED')
-      setRefBagWeightKg('50')
+      setRefBagWeightKg(defaultProcessedWeight.toString())
     } else {
       setStockState('RAW')
-      setRefBagWeightKg('43')
-    }
-  }
-
-  const handleStockStateChange = (state: 'RAW' | 'PROCESSED') => {
-    setStockState(state)
-    if (state === 'PROCESSED') {
-      setRefBagWeightKg('50')
-    } else {
-      setRefBagWeightKg('43')
+      setRefBagWeightKg(defaultRawWeight.toString())
     }
   }
 
   // Derived calculations
   const weightNum = parseFloat(totalWeightKg) || 0
-  const refWeightNum = parseFloat(refBagWeightKg) || 43
+  const refWeightNum = parseFloat(refBagWeightKg) || (stockState === 'PROCESSED' ? 50 : 43)
   const rateNum = parseFloat(ratePerBag) || 0
   const initPayNum = parseFloat(initialPayment) || 0
 
@@ -88,10 +110,14 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
 
   const amountDue = Math.max(0, Math.round((totalAmount - initPayNum) * 100) / 100)
 
-  // Filter contacts by type
-  const suppliers = contacts.filter((c) =>
-    ['FARMER', 'TRADER', 'BOTH'].includes(c.contactType)
-  )
+  // Filter contacts by type and selected stock state
+  const suppliers = contacts.filter((c) => {
+    if (stockState === 'RAW') {
+      return ['FARMER', 'BOTH'].includes(c.contactType)
+    }
+    return ['TRADER', 'BOTH'].includes(c.contactType)
+  })
+
   const brokers = contacts.filter((c) =>
     ['BROKER', 'BOTH'].includes(c.contactType)
   )
@@ -121,114 +147,174 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
         </div>
       )}
 
-      {/* Section 1: Supplier & Source Details */}
+      {/* Top Switcher: Raw Pods vs Processed Kernels */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-xs">
+        <div className="flex items-center justify-between px-1">
+          <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
+            Select Purchase Classification <span className="text-[#3F6B3A]">*</span>
+          </label>
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border',
+              stockState === 'RAW'
+                ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                : 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
+            )}
+          >
+            {stockState === 'RAW' ? (
+              <>
+                <Wheat className="w-3.5 h-3.5" />
+                <span>Raw Pod Basis (43 kg standard)</span>
+              </>
+            ) : (
+              <>
+                <Layers className="w-3.5 h-3.5" />
+                <span>Cleaned Kernel Basis (50 kg standard)</span>
+              </>
+            )}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => handleStockStateChange('RAW')}
+            className={cn(
+              'p-4 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
+              stockState === 'RAW'
+                ? 'bg-[#EBF2E8] border-[#3F6B3A] text-[#283128] shadow-xs ring-2 ring-[#3F6B3A]'
+                : 'bg-[#FFFDF7] border-[#DDD8C9] text-[#65705F] hover:bg-[#F7F4EA]'
+            )}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={cn(
+                  'w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5',
+                  stockState === 'RAW'
+                    ? 'bg-[#3F6B3A] border-[#3F6B3A] text-white'
+                    : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F]'
+                )}
+              >
+                <Wheat className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-bold text-sm text-[#283128]">
+                  Raw Groundnuts (Pods)
+                </div>
+                <p className="text-[11px] text-[#65705F] mt-0.5">
+                  From farmers & brokers • 43 kg/bag standard basis • For milling or raw sale
+                </p>
+              </div>
+            </div>
+            <span
+              className={cn(
+                'w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-3',
+                stockState === 'RAW' ? 'border-[#3F6B3A] bg-[#3F6B3A]' : 'border-[#DDD8C9]'
+              )}
+            >
+              {stockState === 'RAW' && <span className="w-2 h-2 rounded-full bg-white" />}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStockStateChange('PROCESSED')}
+            className={cn(
+              'p-4 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
+              stockState === 'PROCESSED'
+                ? 'bg-[#FAF4E6] border-[#C8943D] text-[#8A5A32] shadow-xs ring-2 ring-[#C8943D]'
+                : 'bg-[#FFFDF7] border-[#DDD8C9] text-[#65705F] hover:bg-[#F7F4EA]'
+            )}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={cn(
+                  'w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5',
+                  stockState === 'PROCESSED'
+                    ? 'bg-[#8A5A32] border-[#8A5A32] text-white'
+                    : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F]'
+                )}
+              >
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-bold text-sm text-[#283128]">
+                  Processed Kernels (Seeds)
+                </div>
+                <p className="text-[11px] text-[#65705F] mt-0.5">
+                  From other traders • 50 kg/bag standard basis • Graded for B2B commercial sales
+                </p>
+              </div>
+            </div>
+            <span
+              className={cn(
+                'w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-3',
+                stockState === 'PROCESSED' ? 'border-[#C8943D] bg-[#C8943D]' : 'border-[#DDD8C9]'
+              )}
+            >
+              {stockState === 'PROCESSED' && <span className="w-2 h-2 rounded-full bg-white" />}
+            </span>
+          </button>
+        </div>
+        <input type="hidden" name="stockState" value={stockState} />
+      </div>
+
+      {/* Section 1: Supplier & Procurement Channel */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs">
         <h2 className="text-base font-bold text-[#283128] flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
           <User className="w-5 h-5 text-[#3F6B3A]" />
-          <span>1. Supplier & Procurement Channel</span>
+          <span>
+            {stockState === 'RAW'
+              ? '1. Farmer / Broker & Procurement Channel'
+              : '1. Trader & Kernel Grading Details'}
+          </span>
         </h2>
 
-        {/* Source Type Selector */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-            Purchase Channel / Source Type
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 'DIRECT_FARMER', label: 'Direct Farmer' },
-              { id: 'BROKER', label: 'Via Broker' },
-              { id: 'OTHER_TRADER', label: 'Other Trader' },
-            ].map((type) => (
-              <button
-                key={type.id}
-                type="button"
-                onClick={() => handleSourceTypeChange(type.id as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER')}
-                className={cn(
-                  'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all text-center cursor-pointer',
-                  sourceType === type.id
-                    ? 'bg-[#3F6B3A] text-white border-[#3F6B3A] shadow-xs'
-                    : 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9] hover:border-[#3F6B3A]'
-                )}
-              >
-                {type.label}
-              </button>
-            ))}
-          </div>
-          <input type="hidden" name="sourceType" value={sourceType} />
-        </div>
-
-        {/* Stock Type: Raw Groundnuts vs Processed Kernels */}
-        <div className="space-y-2 pt-1 border-t border-[#DDD8C9]/60">
-          <div className="flex items-center justify-between">
+        {/* Source Type Selector for Raw or Fixed for Processed */}
+        {stockState === 'RAW' ? (
+          <div className="space-y-2">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Stock Classification <span className="text-[#3F6B3A]">*</span>
+              Procurement Source Channel
             </label>
-            <span className="text-[11px] font-semibold text-[#8A5A32]">
-              {stockState === 'RAW' ? '🥜 Raw Pods (43 kg standard)' : '🌰 Cleaned Kernels (50 kg standard)'}
-            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: 'DIRECT_FARMER', label: 'Direct Farmer' },
+                { id: 'BROKER', label: 'Via Broker' },
+              ].map((type) => (
+                <button
+                  key={type.id}
+                  type="button"
+                  onClick={() => handleSourceTypeChange(type.id as 'DIRECT_FARMER' | 'BROKER')}
+                  className={cn(
+                    'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all text-center cursor-pointer',
+                    sourceType === type.id
+                      ? 'bg-[#3F6B3A] text-white border-[#3F6B3A] shadow-xs'
+                      : 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9] hover:border-[#3F6B3A]'
+                  )}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
+            <input type="hidden" name="sourceType" value={sourceType} />
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleStockStateChange('RAW')}
-              className={cn(
-                'p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
-                stockState === 'RAW'
-                  ? 'bg-[#EBF2E8] border-[#3F6B3A] text-[#283128] shadow-xs ring-1 ring-[#3F6B3A]'
-                  : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F] hover:border-[#3F6B3A]'
-              )}
-            >
-              <div>
-                <div className="flex items-center gap-2 font-bold text-sm text-[#283128]">
-                  <span>🥜</span>
-                  <span>Raw Groundnuts (Pods)</span>
-                </div>
-                <p className="text-[11px] text-[#65705F] mt-0.5">
-                  Unprocessed pods in shell • Settlement unit 43 kg/bag
-                </p>
-              </div>
-              <span
-                className={cn(
-                  'w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2',
-                  stockState === 'RAW' ? 'border-[#3F6B3A] bg-[#3F6B3A]' : 'border-[#DDD8C9]'
-                )}
-              >
-                {stockState === 'RAW' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+        ) : (
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
+              Purchase Channel
+            </label>
+            <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between text-xs font-bold text-[#8A5A32]">
+              <span className="flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-[#C8943D]" />
+                <span>Other Trader (Wholesale De-shelled & Graded Kernels)</span>
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStockStateChange('PROCESSED')}
-              className={cn(
-                'p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between',
-                stockState === 'PROCESSED'
-                  ? 'bg-[#FAF4E6] border-[#8A5A32] text-[#283128] shadow-xs ring-1 ring-[#8A5A32]'
-                  : 'bg-[#F7F4EA] border-[#DDD8C9] text-[#65705F] hover:border-[#8A5A32]'
-              )}
-            >
-              <div>
-                <div className="flex items-center gap-2 font-bold text-sm text-[#283128]">
-                  <span>🌰</span>
-                  <span>Processed Kernels (Seeds)</span>
-                </div>
-                <p className="text-[11px] text-[#65705F] mt-0.5">
-                  De-shelled & ready to sell • Trading unit 50 kg/bag
-                </p>
-              </div>
-              <span
-                className={cn(
-                  'w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2',
-                  stockState === 'PROCESSED' ? 'border-[#8A5A32] bg-[#8A5A32]' : 'border-[#DDD8C9]'
-                )}
-              >
-                {stockState === 'PROCESSED' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+              <span className="text-[10px] px-2 py-0.5 bg-white/60 rounded border border-[#E8D5AC]">
+                B2B Source
               </span>
-            </button>
+            </div>
+            <input type="hidden" name="sourceType" value="OTHER_TRADER" />
           </div>
-          <input type="hidden" name="stockState" value={stockState} />
-        </div>
+        )}
 
         {/* Progressive Disclosure: Processed Kernel Grading & Specifications */}
         {stockState === 'PROCESSED' && (
@@ -309,9 +395,12 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
               </div>
             </div>
 
-            <p className="text-[11px] text-[#65705F]">
-              ✨ <strong>Instant B2B Availability:</strong> These kernels will be added directly into <strong>Processed Stock</strong> and can be sold in <strong>New Sale (/sales/new)</strong> immediately without needing a processing run.
-            </p>
+            <div className="flex items-start gap-2 bg-[#FFFDF7] p-2.5 rounded-xl border border-[#E8D5AC] text-[11px] text-[#65705F]">
+              <Info className="w-3.5 h-3.5 text-[#8A5A32] shrink-0 mt-0.5" />
+              <p>
+                <strong className="text-[#283128]">Instant B2B Availability:</strong> These kernels will enter <strong className="text-[#8A5A32]">Processed Stock</strong> directly and can be sold immediately without needing a milling run.
+              </p>
+            </div>
           </div>
         )}
 
@@ -319,7 +408,8 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Select Supplier <span className="text-[#3F6B3A]">*</span>
+              {stockState === 'RAW' ? 'Select Farmer / Supplier' : 'Select Trader Contact'}{' '}
+              <span className="text-[#3F6B3A]">*</span>
             </label>
             <Link
               href="/contacts/new"
@@ -338,7 +428,9 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
             className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
             required
           >
-            <option value="">-- Choose Supplier Contact --</option>
+            <option value="">
+              {stockState === 'RAW' ? '-- Choose Farmer Contact --' : '-- Choose Trader Contact --'}
+            </option>
             {(suppliers.length > 0 ? suppliers : contacts).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} {c.location ? `(${c.location})` : ''} — [{c.contactType}]
@@ -404,10 +496,18 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
               name="variety"
               value={variety}
               onChange={(e) => setVariety(e.target.value)}
+              list="variety-suggestions"
               placeholder="e.g. TMV-2, K-6, Kadiri-9"
               className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
               required
             />
+            {existingVarieties.length > 0 && (
+              <datalist id="variety-suggestions">
+                {existingVarieties.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -524,7 +624,8 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
           {/* Rate per Bag */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Rate per Equivalent Bag (₹) <span className="text-[#3F6B3A]">*</span>
+              {stockState === 'RAW' ? 'Rate per 43 kg Bag of Pods (₹)' : 'Rate per 50 kg Bag of Kernels (₹)'}{' '}
+              <span className="text-[#3F6B3A]">*</span>
             </label>
             <div className="relative">
               <span className="absolute left-3.5 top-3 text-[#65705F] font-bold">₹</span>
@@ -626,7 +727,11 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
           <textarea
             name="notes"
             rows={2}
-            placeholder="e.g. Patti #104, driver details, bag condition, quality notes..."
+            placeholder={
+              stockState === 'RAW'
+                ? 'e.g. Farmer mandi receipt, vehicle number, 100g sample note, bag condition...'
+                : 'e.g. Trader invoice number, transport details, moisture %...'
+            }
             className="w-full px-3.5 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
           />
         </div>
@@ -635,7 +740,7 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
       {/* Form Action Buttons */}
       <div className="flex items-center justify-end gap-3 pt-2">
         <Link
-          href="/purchases"
+          href={`/purchases?type=${stockState}`}
           className="px-5 py-3 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] font-bold rounded-xl text-sm transition-all border border-[#DDD8C9] cursor-pointer"
         >
           Cancel
@@ -653,7 +758,11 @@ export default function NewPurchaseForm({ contacts, storageLocations = [] }: New
           ) : (
             <>
               <CheckCircle2 className="w-4 h-4" />
-              <span>Save & Generate Patti</span>
+              <span>
+                {stockState === 'RAW'
+                  ? 'Save & Generate Raw Pods Patti'
+                  : 'Save & Generate Processed Kernels Patti'}
+              </span>
             </>
           )}
         </button>

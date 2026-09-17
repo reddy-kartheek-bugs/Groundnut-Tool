@@ -1,48 +1,29 @@
 import { z } from 'zod'
 
-export const createWorkerSchema = z
-  .object({
-    name: z.string().trim().min(1, 'Worker name is required.'),
-    phone: z.string().trim().optional().nullable(),
-    workerType: z.enum(['DAILY', 'MONTHLY'], {
-      message: 'Worker type must be DAILY or MONTHLY.',
-    }),
-    dailyWage: z.coerce.number().positive('Daily wage must be greater than 0.').optional().nullable(),
-    monthlySalary: z.coerce.number().positive('Monthly salary must be greater than 0.').optional().nullable(),
-    notes: z.string().trim().optional().nullable(),
-  })
-  .refine(
-    (data) => {
-      if (data.workerType === 'DAILY' && data.dailyWage !== null && data.dailyWage !== undefined) {
-        return data.dailyWage > 0
-      }
-      return true
-    },
-    {
-      message: 'Please enter a valid daily wage for daily workers.',
-      path: ['dailyWage'],
-    }
-  )
-  .refine(
-    (data) => {
-      if (data.workerType === 'MONTHLY' && (data.monthlySalary === null || data.monthlySalary === undefined)) {
-        return false
-      }
-      return true
-    },
-    {
-      message: 'Monthly salary is required for monthly workers.',
-      path: ['monthlySalary'],
-    }
-  )
+const optionalPositiveNumber = z.preprocess((val) => {
+  if (val === '' || val === null || val === undefined) return null
+  const num = Number(val)
+  return isNaN(num) ? val : num
+}, z.number().positive('Must be greater than 0.').nullable().optional())
+
+export const createWorkerSchema = z.object({
+  name: z.string().trim().min(1, 'Worker name is required.'),
+  phone: z.string().trim().optional().nullable(),
+  workerType: z.enum(['DAILY', 'MONTHLY'], {
+    message: 'Worker type must be DAILY or MONTHLY.',
+  }),
+  dailyWage: optionalPositiveNumber,
+  monthlySalary: optionalPositiveNumber,
+  notes: z.string().trim().optional().nullable(),
+})
 
 export const updateWorkerSchema = z.object({
   id: z.string().min(1, 'Worker ID is required.'),
   name: z.string().trim().min(1, 'Worker name is required.'),
   phone: z.string().trim().optional().nullable(),
   workerType: z.enum(['DAILY', 'MONTHLY']),
-  dailyWage: z.coerce.number().positive().optional().nullable(),
-  monthlySalary: z.coerce.number().positive().optional().nullable(),
+  dailyWage: optionalPositiveNumber,
+  monthlySalary: optionalPositiveNumber,
   active: z.coerce.boolean(),
   notes: z.string().trim().optional().nullable(),
 })

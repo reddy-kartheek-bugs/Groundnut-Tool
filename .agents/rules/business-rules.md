@@ -2,301 +2,219 @@
 trigger: always_on
 ---
 
-# Groundnut SaaS Business Rules
+# Business Rules
 
-These rules are NON-NEGOTIABLE.
+## Authority
 
-The business workflow described in:
+The authoritative business rules are defined in:
 
-- docs/PRD.md
-- docs/MVP-design-doc.md
-- docs/architecture-doc.md
+docs/confirmed-business-rules.md
 
-is the source of truth.
+Before modifying business logic, database models, workflows, financial calculations, inventory logic, payment allocation, processing, sales, purchases or permissions, read that file first.
 
-Never replace the real business workflow with generic ERP assumptions.
+If another document or implementation conflicts with confirmed business rules, do not silently choose one.
 
-## 1. Business Model
+Report the conflict.
 
-This is a groundnut procurement, processing and B2B trading business.
+## Core Workflow
 
-The business:
+Supplier
+→ Purchase
+→ Procurement
+→ Raw Stock
+→ Processing
+→ Grading
+→ Processed Stock
+→ Sale
+→ Customer Credit
+→ Payment
 
-- Buys raw groundnuts directly from farmers.
-- Buys raw groundnuts through intermediary brokers.
-- Sometimes buys already-processed groundnuts from other traders/processors.
-- Processes raw groundnuts.
-- Removes the outer shell.
-- Grades groundnuts by size.
-- Sometimes performs additional manual handpicking/grading.
-- Stores raw and processed stock in physical storage rooms.
-- Sells mainly to B2B customers.
-- Frequently operates using credit and installment payments.
+Additional supported flows:
 
-Do not assume this is a retail POS system.
+Already-Processed Purchase
+→ Processed Stock
+→ Sale
 
-## 2. Contacts
+Raw Stock
+→ Raw Sale
 
-Use one unified contacts table.
+## Units
 
-A contact may be:
+Raw reference bag:
 
-- FARMER
-- BROKER
-- TRADER
-- CUSTOMER
-- BOTH
+43 KG
 
-Do not create separate Farmer, Broker, Trader and Customer entities unless explicitly requested.
+Processed reference bag:
 
-The same real-world person/business can have multiple relationships.
+50 KG
 
-## 3. Procurement
+Actual KG is always the source of truth.
+
+Equivalent bags must be calculated from actual KG.
+
+Never require manual equivalent-bag entry when it can be derived.
+
+Reference weights must be configurable by ADMIN.
+
+## Purchases
 
 Purchases may come from:
 
-- DIRECT_FARMER
-- BROKER
-- OTHER_TRADER
+- Direct farmer
+- Broker
+- Other trader
 
-If the source is BROKER, the broker must be captured.
+A procurement trip may contain multiple separate purchase records.
 
-A procurement trip may contain multiple purchases.
+Each supplier transaction remains separate.
 
-A purchase may optionally belong to a procurement trip.
+## Processing
 
-## 4. Weight
+Processing supports:
 
-Actual physical weight is always stored in kilograms.
+- Own mill: We own the mill. After processing, we receive kernels AND husk. Husk is recorded as a separate by-product, creates stock (`StockState.HUSK`), can later be sold, and is tracked separately from kernel stock.
+- Monthly rented mill: The mill is rented monthly. The mill operator keeps the husk. We DO NOT receive or own the husk. The system strictly rejects husk outputs and never creates husk stock for our business.
+- External mill: We send groundnuts to an external mill. The mill operator keeps the husk. The system strictly rejects husk outputs and never creates husk stock for our business.
 
-`equivalent_bags` is calculated:
+No fixed theoretical yield formula.
 
-equivalent_bags = total_weight_kg / reference_bag_weight_kg
+Record actual input and actual outputs.
 
-The default reference weight for RAW groundnut pods is 43 kg.
+Multiple outputs are supported.
 
-The default reference weight for PROCESSED groundnut kernels is 50 kg.
+Husk is separate from processed kernel stock.
 
-These are settlement/reference units (43 kg for raw procurement, 50 kg for processed trading).
+## Sales
 
-It does NOT mean every physical bag weighs exactly 43 kg or 50 kg.
+Sales support:
 
-Never allow users to directly enter equivalent_bags.
+- Processed groundnuts
+- Raw groundnuts
 
-Never use equivalent_bags as the source of truth.
+Processed reference:
 
-The reference bag weight must eventually be configurable through Settings.
+50 KG
 
-If the exact business rule is uncertain, do not silently invent one.
+Raw reference:
 
-Add:
+43 KG
 
-TODO: confirm with business owner.
+Multiple sale line items are supported.
 
-## 5. Money
+Quality and size are independent.
 
-Purchases and sales are frequently credit-based.
+## Payments
 
-Payments can be:
+Payment methods:
 
-- zero
-- one
-- many
+- Cash
+- UPI
+- Bank transfer
 
-Never assume full payment at transaction creation.
+Payment date is mandatory.
 
-Purchase payments are stored separately from purchases.
+Transaction reference is optional.
 
-Sale payments are stored separately from sales.
+Payments are additive historical records.
 
-Every payment is an additive transaction.
+Default allocation:
 
-Never overwrite payment history.
+Oldest outstanding transaction first.
 
-Amount due must always be calculated from the transaction and its payment records.
+ADMIN can override allocation.
 
-## 6. Negative Balances
+## Credit
 
-Never allow:
+Purchases may be unpaid, partially paid or fully paid.
 
-- amount_due < 0
-- stock quantity < 0
+Sales may be unpaid, partially paid or fully paid.
 
-This must be enforced at the application/data layer.
+Customer and supplier balances must be calculated from transaction and payment history.
 
-UI validation alone is NOT sufficient.
+## Stock
 
-Financial and stock mutations must use database transactions.
+Track:
 
-## 7. Stock
+- Raw/processed status
+- Quantity KG
+- Equivalent bags
+- Storage location
+- Variety
+- Quality
+- Size
 
-Stock is physically organized by storage location.
+Stock movements must be recorded.
 
-The business does NOT currently use formal batch numbers.
+ADMIN stock adjustments require a reason and audit trail.
 
-Do not force batch-number terminology into the UI.
+## Returns
 
-Track stock using:
+ADMIN selects the destination for returned stock.
 
-- storage location
-- variety
-- quality
-- size/grade
-- RAW or PROCESSED status
+Never automatically choose the destination.
 
-Internal source references may exist for traceability.
+Returned stock value (equivalent bags × sold rate/bag) must be deducted from the Digital Patti, net billable sale total, and customer balance across all linked areas (receivables, reports, dashboard). Excess collected forms customer credit.
 
-Preserve:
+## Profit
 
-- source_purchase_id
-- source_processing_output_id
+Profit is required.
 
-where applicable.
+Processed-purchase profit is only shown after the relevant processing is complete.
 
-## 8. Processing
+Purchase-to-sale traceability is required.
 
-Processing starts from RAW stock.
+Unsold stock uses current market price for valuation.
 
-A processing run records:
+Market price ranges are ADMIN-entered and quality-specific.
 
-- source stock
-- input quantity
-- mill type
-- processing cost where applicable
-- outputs
-- status
+## External Mills
 
-Mill types:
+External mills must be represented as contacts.
 
-- OWN_MILL
-- MONTHLY_RENTED_MILL
-- EXTERNAL_MILL
+External mill processing costs are payables/expenses.
 
-External mills may charge per equivalent bag.
+Monthly mill rent is a fixed separate expense.
 
-A completed processing run must:
+Do not prorate monthly rent across bags.
 
-1. Record processing outputs.
-2. Add processed stock.
-3. Reduce the source raw stock.
-4. Preserve traceability.
-5. Reconcile input/output quantities according to the documented loss/wastage model.
+## Workers
 
-Do not invent a yield formula.
+Support:
 
-If loss treatment is unclear, mark it as a TODO for the owner.
+- Daily workers
+- Monthly workers
 
-## 9. Sales
+Daily work payments may vary by work.
 
-Sales are primarily B2B.
+Handpicking may use per-bag payment.
 
-A sale can contain multiple grades.
+Monthly salary may change.
 
-Example:
+Attendance is not currently required.
 
-Grade A
-Grade B
-Grade C
+## Expenses & Operating Payables
 
-Each line item has its own:
+Incurring an expense does NOT equal paying it.
 
-- quantity
-- grade
-- rate
-- amount
+Operating expenses (transport, mill rent, processing, fuel, food, labour, repairs, etc.) track:
+- Amount incurred
+- Amount paid
+- Amount due
+- Payment status (`UNPAID`, `PARTIAL`, `PAID`)
 
-Processed stock must be reduced when stock is sold.
+Payments against expenses are additive historical records in an `ExpensePayment` ledger (`paymentDate`, `amount`, `paymentMethod`, reference/notes).
 
-Never allow a sale to consume more stock than is available.
+The Money / To Pay dashboard and reports track operating expense payables alongside trade payables, allowing partial or full payment recordings.
 
-## 10. Receivables
+Accrual P&L tracks total expenses incurred, while Cashflow / Realized Profit tracks actual cash paid for operating expenses.
 
-A customer may pay in installments.
+## Absolute Rule
 
-The system must show:
+Never invent, reinterpret, simplify or replace a confirmed business workflow.
 
-- total sale amount
-- total received
-- outstanding amount
-- payment history
+If a requirement is unclear:
 
-When a sale has an outstanding balance, the system should create a payment follow-up task according to the documented requirements.
-
-## 11. Payables
-
-The business may owe money to:
-
-- farmers
-- brokers/traders where applicable
-- other processors/traders
-- external mills
-- workers
-- mill rental providers
-
-Do not limit Payables to farmers only.
-
-## 12. Workers
-
-Two worker types exist:
-
-- DAILY
-- MONTHLY
-
-Daily workers may be involved in:
-
-- village procurement trips
-- processing
-- handpicking/grading
-
-Monthly workers receive a monthly salary.
-
-Do not assume the exact daily-worker calculation until confirmed.
-
-## 13. Expenses
-
-Expenses may include:
-
-- MILL_RENT
-- TRANSPORT
-- FUEL
-- PROCESSING
-- LABOUR
-- OTHER
-
-Monthly mill rent may exist even when the mill is not actively used.
-
-Do not assume the exact rental calculation if it has not been confirmed.
-
-## 14. Tasks
-
-Tasks exist because important work is currently forgotten.
-
-Tasks may represent:
-
-- collecting customer payment
-- paying supplier
-- procurement trip
-- processing
-- delivery
-- other work
-
-Tasks need:
-
-- title
-- due date
-- priority
-- status
-
-Payment follow-ups should be represented as tasks rather than relying on memory.
-
-## 15. Do Not Invent
-
-When the documentation says something is an open question:
-
-DO NOT GUESS.
-
-Check the Open Questions section of docs/PRD.md.
-
-Use a documented default if one exists and leave a TODO asking for confirmation.
-
-The real business owner is the authority for unresolved business rules.
+- Do not guess.
+- Do not use generic ERP behavior.
+- Do not silently choose.
+- Report the unresolved decision.

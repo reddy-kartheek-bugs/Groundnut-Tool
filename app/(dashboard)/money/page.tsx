@@ -11,11 +11,13 @@ import {
   Building2,
   HardHat,
   ChevronRight,
+  Receipt,
 } from 'lucide-react'
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { cn } from '@/lib/utils'
 import { RecordMillPaymentModal } from './record-mill-payment-modal'
+import { RecordExpensePaymentModal } from './record-expense-payment-modal'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,7 +69,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Outstanding Payables */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
@@ -83,7 +85,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             ₹{payables.totalPayablesDue.toLocaleString('en-IN')}
           </p>
           <p className="text-xs text-[#65705F]">
-            Owed across {payables.suppliersCount} supplier{payables.suppliersCount === 1 ? '' : 's'} & {payables.millsCount} mill{payables.millsCount === 1 ? '' : 's'}
+            {payables.suppliersCount} suppliers · {payables.millsCount} mills · {payables.expensesCount} expenses
           </p>
         </div>
 
@@ -96,7 +98,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
           <p className="text-2xl sm:text-3xl font-black text-[#283128] tracking-tight">
             ₹{payables.totalSupplierDue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">From groundnut procurement purchases</p>
+          <p className="text-xs text-[#65705F]">Groundnut procurement purchases</p>
         </div>
 
         {/* External Mill Dues */}
@@ -109,6 +111,18 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             ₹{payables.totalMillDue.toLocaleString('en-IN')}
           </p>
           <p className="text-xs text-[#65705F]">Milling fees for processed pods</p>
+        </div>
+
+        {/* Operating Expenses Dues */}
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
+            <span>Operating Expenses Due</span>
+            <Receipt className="w-4 h-4 text-[#C8943D]" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-black text-[#C8943D] tracking-tight">
+            ₹{payables.totalExpensesDue.toLocaleString('en-IN')}
+          </p>
+          <p className="text-xs text-[#65705F]">Unpaid & partial rent, fuel, transport</p>
         </div>
       </div>
 
@@ -155,6 +169,16 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             }`}
           >
             External Mills ({payables.millsCount})
+          </Link>
+          <Link
+            href={`/money?${new URLSearchParams({ tab: 'EXPENSES', ...(search ? { search } : {}) }).toString()}`}
+            className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+              tab === 'EXPENSES'
+                ? 'bg-white text-[#C8943D] shadow-xs'
+                : 'text-[#65705F] hover:text-[#283128]'
+            }`}
+          >
+            Operating Expenses ({payables.expensesCount})
           </Link>
           <Link
             href={`/money?${new URLSearchParams({ tab: 'WORKERS', ...(search ? { search } : {}) }).toString()}`}
@@ -355,7 +379,111 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
         </div>
       )}
 
-      {/* SECTION 3: WORKERS */}
+      {/* SECTION 3: OPERATING EXPENSES */}
+      {(tab === 'ALL' || tab === 'EXPENSES') && (
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
+              <Receipt className="w-5 h-5 text-[#C8943D]" />
+              <span>Operating Expenses Payables</span>
+              <span className="text-xs font-semibold text-[#65705F]">
+                ({payables.expensesCount} pending obligation{payables.expensesCount === 1 ? '' : 's'})
+              </span>
+            </h2>
+            <Link
+              href="/expenses/new"
+              className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
+            >
+              + Record Expense
+            </Link>
+          </div>
+
+          {payables.expenses.length === 0 ? (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
+              No outstanding operating expense dues.
+            </div>
+          ) : (
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
+                  <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="py-3.5 px-4">Date</th>
+                      <th className="py-3.5 px-4">Category</th>
+                      <th className="py-3.5 px-4">Description</th>
+                      <th className="py-3.5 px-4 text-right">Incurred</th>
+                      <th className="py-3.5 px-4 text-right">Paid</th>
+                      <th className="py-3.5 px-4 text-right">Due</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]">
+                    {payables.expenses.map((exp) => (
+                      <tr key={exp.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3.5 px-4 whitespace-nowrap text-[#65705F] font-medium">
+                          {new Date(exp.expenseDate).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold border uppercase bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]">
+                            {exp.category.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-bold text-[#283128]">
+                          <div>{exp.description}</div>
+                          {exp.notes && (
+                            <div className="text-[11px] text-[#65705F] font-normal truncate max-w-xs">
+                              {exp.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#283128] whitespace-nowrap">
+                          ₹{exp.amount.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#3F6B3A] whitespace-nowrap">
+                          ₹{exp.amountPaid.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-[#B94A4A] whitespace-nowrap">
+                          ₹{exp.amountDue.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${
+                              exp.paymentStatus === 'UNPAID'
+                                ? 'bg-[#FDF2F2] text-[#B94A4A] border-[#F4C7C7]'
+                                : 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                            }`}
+                          >
+                            {exp.paymentStatus}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <RecordExpensePaymentModal
+                            expenseId={exp.id}
+                            description={exp.description}
+                            category={exp.category}
+                            totalAmount={exp.amount}
+                            amountPaid={exp.amountPaid}
+                            amountDue={exp.amountDue}
+                            triggerText="Pay"
+                            triggerClassName="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 4: WORKERS */}
       {(tab === 'ALL' || tab === 'WORKERS') && (
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">

@@ -13,6 +13,7 @@ enum ContactType {
   TRADER
   CUSTOMER
   BOTH
+  EXTERNAL_MILL
 }
 
 enum SourceType {
@@ -24,6 +25,12 @@ enum SourceType {
 enum StockState {
   RAW
   PROCESSED
+  HUSK
+}
+
+enum ProcessingOutputType {
+  KERNEL
+  HUSK
 }
 
 enum PaymentStatus {
@@ -92,11 +99,23 @@ enum ExpenseCategory {
   OTHER
 }
 
+enum Role {
+  ADMIN
+  DATA_ENTRY
+}
+
+enum AdjustmentType {
+  INCREASE
+  DECREASE
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String   @map("password_hash")
   name         String
+  role         Role     @default(ADMIN)
+  tokenVersion Int      @default(1) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -113,10 +132,12 @@ model Contact {
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
 
-  suppliedPurchases Purchase[] @relation("SupplierPurchases")
-  brokeredPurchases Purchase[] @relation("BrokerPurchases")
-  sales             Sale[]     @relation("CustomerSales")
-  tasks             Task[]
+  suppliedPurchases       Purchase[]    @relation("SupplierPurchases")
+  brokeredPurchases       Purchase[]    @relation("BrokerPurchases")
+  externalMillProcessings Processing[]  @relation("ExternalMillProcessings")
+  sales                   Sale[]        @relation("CustomerSales")
+  salesReturns            SalesReturn[]
+  tasks                   Task[]
 
   @@index([contactType])
   @@index([name])
@@ -130,10 +151,13 @@ model StorageLocation {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  purchases         Purchase[]
-  stocks            Stock[]
-  processingOutputs ProcessingOutput[]
-  saleItems         SaleItem[]
+  purchases            Purchase[]
+  stocks               Stock[]
+  processingOutputs    ProcessingOutput[]
+  saleItems            SaleItem[]
+  sourceMovements      StockMovement[]    @relation("SourceMovements")
+  destinationMovements StockMovement[]    @relation("DestinationMovements")
+  salesReturns         SalesReturn[]
 
   @@map("storage_locations")
 }
@@ -198,6 +222,8 @@ model Stock {
 
   processings Processing[]
   saleItems   SaleItem[]
+  movements   StockMovement[]
+  adjustments StockAdjustment[]
 
   @@index([storageLocationId])
   @@index([status])
@@ -207,21 +233,23 @@ model Stock {
 }
 
 model Processing {
-  id                   String           @id @default(cuid())
-  processingNumber     String           @unique @map("processing_number")
-  processingDate       DateTime         @default(now()) @map("processing_date")
-  sourceStockId        String           @map("source_stock_id")
-  sourceStock          Stock            @relation(fields: [sourceStockId], references: [id])
-  inputQuantityKg      Decimal          @map("input_quantity_kg") @db.Decimal(12, 3)
-  inputEquivalentBags  Decimal          @map("input_equivalent_bags") @db.Decimal(12, 4)
-  millType             MillType         @default(OWN_MILL) @map("mill_type")
-  externalMillName     String?          @map("external_mill_name")
-  processingRatePerBag Decimal?         @map("processing_rate_per_bag") @db.Decimal(10, 2)
-  processingCost       Decimal?         @map("processing_cost") @db.Decimal(12, 2)
-  status               ProcessingStatus @default(PLANNED)
-  notes                String?
-  createdAt            DateTime         @default(now()) @map("created_at")
-  updatedAt            DateTime         @updatedAt @map("updated_at")
+  id                    String           @id @default(cuid())
+  processingNumber      String           @unique @map("processing_number")
+  processingDate        DateTime         @default(now()) @map("processing_date")
+  sourceStockId         String           @map("source_stock_id")
+  sourceStock           Stock            @relation(fields: [sourceStockId], references: [id])
+  inputQuantityKg       Decimal          @map("input_quantity_kg") @db.Decimal(12, 3)
+  inputEquivalentBags   Decimal          @map("input_equivalent_bags") @db.Decimal(12, 4)
+  millType              MillType         @default(OWN_MILL) @map("mill_type")
+  externalMillName      String?          @map("external_mill_name")
+  externalMillContactId String?          @map("external_mill_contact_id")
+  externalMillContact   Contact?         @relation("ExternalMillProcessings", fields: [externalMillContactId], references: [id])
+  processingRatePerBag  Decimal?         @map("processing_rate_per_bag") @db.Decimal(10, 2)
+  processingCost        Decimal?         @map("processing_cost") @db.Decimal(12, 2)
+  status                ProcessingStatus @default(PLANNED)
+  notes                 String?
+  createdAt             DateTime         @default(now()) @map("created_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
 
   outputs ProcessingOutput[]
 
@@ -233,15 +261,16 @@ model Processing {
 }
 
 model ProcessingOutput {
-  id                String          @id @default(cuid())
-  processingId      String          @map("processing_id")
-  processing        Processing      @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  id                String               @id @default(cuid())
+  processingId      String               @map("processing_id")
+  processing        Processing           @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  outputType        ProcessingOutputType @default(KERNEL) @map("output_type")
   quality           String
-  sizeGrade         String          @map("size_grade")
-  quantityKg        Decimal         @map("quantity_kg") @db.Decimal(12, 3)
-  equivalentBags    Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
-  storageLocationId String          @map("storage_location_id")
-  storageLocation   StorageLocation @relation(fields: [storageLocationId], references: [id])
+  sizeGrade         String               @map("size_grade")
+  quantityKg        Decimal              @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags    Decimal              @map("equivalent_bags") @db.Decimal(12, 4)
+  storageLocationId String               @map("storage_location_id")
+  storageLocation   StorageLocation      @relation(fields: [storageLocationId], references: [id])
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
@@ -311,6 +340,7 @@ model Sale {
 
   items    SaleItem[]
   payments SalePayment[]
+  returns  SalesReturn[]
   tasks    Task[]
 
   @@index([customerId])
@@ -327,9 +357,10 @@ model SaleItem {
   storageLocation   StorageLocation @relation(fields: [storageLocationId], references: [id])
   stockId           String?         @map("stock_id")
   stock             Stock?          @relation(fields: [stockId], references: [id], onDelete: SetNull)
-  variety           String          @default("TMV-2")
+  variety           String
   quality           String
   sizeGrade         String          @map("size_grade")
+  stockState        StockState      @default(PROCESSED) @map("stock_state")
   quantityKg        Decimal         @map("quantity_kg") @db.Decimal(12, 3)
   equivalentBags    Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
   ratePerBag        Decimal         @map("rate_per_bag") @db.Decimal(12, 2)
@@ -399,13 +430,136 @@ model Expense {
   category      ExpenseCategory
   description   String
   amount        Decimal         @db.Decimal(12, 2)
+  amountPaid    Decimal         @default(0) @map("amount_paid") @db.Decimal(12, 2)
+  amountDue     Decimal         @default(0) @map("amount_due") @db.Decimal(12, 2)
+  paymentStatus PaymentStatus   @default(UNPAID) @map("payment_status")
   paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
   notes         String?
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
+  payments ExpensePayment[]
+
   @@index([expenseDate])
   @@index([category])
+  @@index([paymentStatus])
   @@map("expenses")
 }
+
+model ExpensePayment {
+  id            String        @id @default(cuid())
+  expenseId     String        @map("expense_id")
+  expense       Expense       @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  paymentDate   DateTime      @default(now()) @map("payment_date")
+  amount        Decimal       @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CASH) @map("payment_method")
+  reference     String?
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([expenseId])
+  @@index([paymentDate])
+  @@map("expense_payments")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model StockMovement {
+  id                    String          @id @default(cuid())
+  movementDate          DateTime        @default(now()) @map("movement_date")
+  sourceLocationId      String          @map("source_location_id")
+  sourceLocation        StorageLocation @relation("SourceMovements", fields: [sourceLocationId], references: [id])
+  destinationLocationId String          @map("destination_location_id")
+  destinationLocation   StorageLocation @relation("DestinationMovements", fields: [destinationLocationId], references: [id])
+  stockId               String?         @map("stock_id")
+  stock                 Stock?          @relation(fields: [stockId], references: [id], onDelete: SetNull)
+  variety               String
+  quality               String?
+  sizeGrade             String?         @map("size_grade")
+  status                StockState
+  quantityKg            Decimal         @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags        Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
+  reason                String?
+  userId                String?         @map("user_id")
+  userName              String?         @map("user_name")
+  createdAt             DateTime        @default(now()) @map("created_at")
+
+  @@index([sourceLocationId])
+  @@index([destinationLocationId])
+  @@index([movementDate])
+  @@map("stock_movements")
+}
+
+model StockAdjustment {
+  id             String         @id @default(cuid())
+  adjustmentDate DateTime       @default(now()) @map("adjustment_date")
+  stockId        String         @map("stock_id")
+  stock          Stock          @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  adjustmentType AdjustmentType @map("adjustment_type")
+  quantityKg     Decimal        @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags Decimal        @map("equivalent_bags") @db.Decimal(12, 4)
+  reason         String
+  userId         String         @map("user_id")
+  userName       String         @map("user_name")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@index([stockId])
+  @@index([adjustmentDate])
+  @@map("stock_adjustments")
+}
+
+model SalesReturn {
+  id                    String          @id @default(cuid())
+  returnNumber          String          @unique @map("return_number")
+  returnDate            DateTime        @default(now()) @map("return_date")
+  saleId                String          @map("sale_id")
+  sale                  Sale            @relation(fields: [saleId], references: [id])
+  customerId            String          @map("customer_id")
+  customer              Contact         @relation(fields: [customerId], references: [id])
+  destinationLocationId String          @map("destination_location_id")
+  destinationLocation   StorageLocation @relation(fields: [destinationLocationId], references: [id])
+  variety               String
+  quality               String
+  sizeGrade             String          @map("size_grade")
+  status                StockState      @default(PROCESSED)
+  quantityKg            Decimal         @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags        Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
+  ratePerBag            Decimal         @default(0) @map("rate_per_bag") @db.Decimal(12, 2)
+  deductedAmount        Decimal         @default(0) @map("deducted_amount") @db.Decimal(14, 2)
+  saleItemId            String?         @map("sale_item_id")
+  reason                String
+  userId                String          @map("user_id")
+  userName              String          @map("user_name")
+  createdAt             DateTime        @default(now()) @map("created_at")
+
+  @@index([saleId])
+  @@index([customerId])
+  @@index([returnDate])
+  @@map("sales_returns")
+}
+
+model MarketPrice {
+  id             String     @id @default(cuid())
+  variety        String
+  quality        String
+  stockState     StockState @default(PROCESSED) @map("stock_state")
+  minPricePerBag Decimal    @map("min_price_per_bag") @db.Decimal(10, 2)
+  maxPricePerBag Decimal    @map("max_price_per_bag") @db.Decimal(10, 2)
+  effectiveDate  DateTime   @default(now()) @map("effective_date")
+  notes          String?
+  userId         String?    @map("user_id")
+  userName       String?    @map("user_name")
+  createdAt      DateTime   @default(now()) @map("created_at")
+
+  @@index([variety, quality, stockState, effectiveDate])
+  @@index([effectiveDate])
+  @@map("market_prices")
+}
+
 

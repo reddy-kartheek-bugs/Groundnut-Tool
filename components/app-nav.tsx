@@ -39,9 +39,21 @@ const navItems = [
   { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
-export default function AppNav({ userName }: { userName: string }) {
+export default function AppNav({
+  userName,
+  userRole = 'ADMIN',
+}: {
+  userName: string
+  userRole?: 'ADMIN' | 'DATA_ENTRY'
+}) {
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const adminOnlyPaths = ['/', '/reports', '/settings']
+  const visibleNavItems =
+    userRole === 'DATA_ENTRY'
+      ? navItems.filter((item) => !adminOnlyPaths.includes(item.href))
+      : navItems
 
   return (
     <>
@@ -56,7 +68,7 @@ export default function AppNav({ userName }: { userName: string }) {
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
 
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href={userRole === 'DATA_ENTRY' ? '/purchases' : '/'} className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#3F6B3A] text-white flex items-center justify-center shadow-xs">
               <Store className="w-5 h-5" />
             </div>
@@ -71,7 +83,9 @@ export default function AppNav({ userName }: { userName: string }) {
         <div className="flex items-center gap-3">
           <div className="hidden sm:block text-right">
             <p className="text-xs font-bold text-[#283128]">{userName}</p>
-            <p className="text-[10px] text-[#65705F]">Owner Account</p>
+            <p className="text-[10px] text-[#65705F]">
+              {userRole === 'ADMIN' ? 'Owner / Admin' : 'Data Entry Operator'}
+            </p>
           </div>
           <form action={logoutAction}>
             <button
@@ -105,7 +119,7 @@ export default function AppNav({ userName }: { userName: string }) {
           <p className="px-3 py-2 text-[10px] font-bold text-[#65705F] uppercase tracking-wider">
             Domain Modules
           </p>
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))
             return (

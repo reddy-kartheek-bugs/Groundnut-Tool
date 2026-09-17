@@ -70,7 +70,10 @@ export function NewExpenseForm() {
   const [category, setCategory] = useState<ExpenseCategory>('MILL_RENT')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
+  const [paymentChoice, setPaymentChoice] = useState<'UNPAID' | 'FULL' | 'PARTIAL'>('UNPAID')
+  const [initialPayment, setInitialPayment] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
+  const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
 
   const [loading, setLoading] = useState(false)
@@ -93,6 +96,17 @@ export function NewExpenseForm() {
       return
     }
 
+    let paymentAmountToSend = 0
+    if (paymentChoice === 'FULL') {
+      paymentAmountToSend = numAmount
+    } else if (paymentChoice === 'PARTIAL') {
+      paymentAmountToSend = parseFloat(initialPayment) || 0
+      if (paymentAmountToSend <= 0 || paymentAmountToSend >= numAmount) {
+        setError('Partial payment must be greater than 0 and less than the total expense amount.')
+        return
+      }
+    }
+
     setLoading(true)
 
     const formData = new FormData()
@@ -100,7 +114,11 @@ export function NewExpenseForm() {
     formData.append('category', category)
     formData.append('description', description.trim())
     formData.append('amount', String(numAmount))
-    formData.append('paymentMethod', paymentMethod)
+    formData.append('initialPayment', String(paymentAmountToSend))
+    if (paymentAmountToSend > 0) {
+      formData.append('paymentMethod', paymentMethod)
+      if (reference.trim()) formData.append('reference', reference.trim())
+    }
     if (notes.trim()) formData.append('notes', notes.trim())
 
     const res = await createExpenseAction(null, formData)
@@ -172,7 +190,7 @@ export function NewExpenseForm() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-              Expense Amount (₹) *
+              Expense Incurred (₹) *
             </label>
             <div className="relative">
               <input
@@ -182,7 +200,7 @@ export function NewExpenseForm() {
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="e.g. 12000"
+                placeholder="e.g. 5000"
                 className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-base font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
               />
               <span className="absolute left-3 top-2.5 text-base font-bold text-[#65705F]">₹</span>
@@ -194,21 +212,120 @@ export function NewExpenseForm() {
 
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-              Payment Method *
+              Payment Status on Creation *
             </label>
-            <select
-              value={paymentMethod}
-              onChange={(e) =>
-                setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
-              }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-            >
-              <option value="CASH">Cash</option>
-              <option value="UPI">UPI / GPay / PhonePe</option>
-              <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
-            </select>
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setPaymentChoice('UNPAID')}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  paymentChoice === 'UNPAID'
+                    ? 'bg-white text-[#B94A4A] shadow-xs'
+                    : 'text-[#65705F] hover:text-[#283128]'
+                }`}
+              >
+                Unpaid / Due
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentChoice('PARTIAL')}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  paymentChoice === 'PARTIAL'
+                    ? 'bg-white text-[#C8943D] shadow-xs'
+                    : 'text-[#65705F] hover:text-[#283128]'
+                }`}
+              >
+                Partial Pay
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentChoice('FULL')}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  paymentChoice === 'FULL'
+                    ? 'bg-white text-[#3F6B3A] shadow-xs'
+                    : 'text-[#65705F] hover:text-[#283128]'
+                }`}
+              >
+                Paid in Full
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Dynamic Payment Fields */}
+        {paymentChoice === 'UNPAID' ? (
+          <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl text-xs text-[#8A5A32] flex items-center justify-between">
+            <span>
+              <strong>Unpaid Obligation:</strong> Full ₹{amount || '0'} will be recorded as outstanding payable under Money / To Pay.
+            </span>
+          </div>
+        ) : (
+          <div className="p-4 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl space-y-3">
+            <div className="flex items-center justify-between text-xs font-bold text-[#283128] border-b border-[#DDD8C9]/60 pb-2">
+              <span>{paymentChoice === 'FULL' ? 'Full Payment Details' : 'Partial Payment Details'}</span>
+              {paymentChoice === 'PARTIAL' && (
+                <span className="text-[#B94A4A]">
+                  Remaining Due: ₹
+                  {Math.max(
+                    0,
+                    (parseFloat(amount) || 0) - (parseFloat(initialPayment) || 0)
+                  ).toLocaleString('en-IN')}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {paymentChoice === 'PARTIAL' && (
+                <div>
+                  <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
+                    Amount Paid Now (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    max={parseFloat(amount) || undefined}
+                    required
+                    value={initialPayment}
+                    onChange={(e) => setInitialPayment(e.target.value)}
+                    placeholder="e.g. 3000"
+                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                  />
+                </div>
+              )}
+
+              <div className={paymentChoice === 'FULL' ? 'sm:col-span-1' : ''}>
+                <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  Payment Method *
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) =>
+                    setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="UPI">UPI / GPay / PhonePe</option>
+                  <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
+                </select>
+              </div>
+
+              <div className={paymentChoice === 'FULL' ? 'sm:col-span-2' : 'sm:col-span-1'}>
+                <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  Ref / Cheque # (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="e.g. UPI Ref #4928"
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

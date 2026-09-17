@@ -16,6 +16,7 @@ import {
   Loader2,
   MoreVertical,
   Trash2,
+  RotateCcw,
 } from 'lucide-react'
 import { TaskItem } from '@/modules/tasks/queries'
 import { updateTaskStatusAction, deleteTaskAction } from '@/modules/tasks/actions'
@@ -238,13 +239,19 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
               {task.relatedSale && (
                 <Link
                   href={`/sales/${task.relatedSale.id}`}
-                  className="inline-flex items-center gap-1 text-[#3F6B3A] hover:underline font-semibold"
+                  className="inline-flex items-center gap-1.5 text-[#3F6B3A] hover:underline font-semibold"
                 >
                   <Tag className="w-3.5 h-3.5" />
                   <span>{task.relatedSale.saleNumber}</span>
                   {task.relatedSale.amountDue > 0 && (
                     <span className="text-[#3F6B3A]">
                       (₹{task.relatedSale.amountDue.toLocaleString('en-IN')} to receive)
+                    </span>
+                  )}
+                  {task.relatedSale.hasReturns && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] inline-flex items-center gap-0.5">
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span>-₹{task.relatedSale.deductedAmount.toLocaleString('en-IN')} ret.</span>
                     </span>
                   )}
                 </Link>

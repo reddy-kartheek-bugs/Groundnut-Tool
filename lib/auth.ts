@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { db } from '@/lib/db'
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
   throw new Error(
@@ -18,6 +19,8 @@ export interface SessionPayload {
   userId: string
   email: string
   name: string
+  role: 'ADMIN' | 'DATA_ENTRY'
+  tokenVersion: number
   expiresAt: number
 }
 
@@ -40,9 +43,15 @@ export async function decrypt(sessionToken: string): Promise<SessionPayload | nu
   }
 }
 
-export async function createSession(userId: string, email: string, name: string) {
+export async function createSession(
+  userId: string,
+  email: string,
+  name: string,
+  role: 'ADMIN' | 'DATA_ENTRY' = 'ADMIN',
+  tokenVersion: number = 1
+) {
   const expiresAt = Date.now() + SESSION_DURATION_MS
-  const sessionToken = await encrypt({ userId, email, name, expiresAt })
+  const sessionToken = await encrypt({ userId, email, name, role, tokenVersion, expiresAt })
   const cookieStore = await cookies()
 
   cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
@@ -55,6 +64,11 @@ export async function createSession(userId: string, email: string, name: string)
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (process.env.NODE_ENV === 'test' && (globalThis as any).__TEST_SESSION__) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (globalThis as any).__TEST_SESSION__
+  }
   const cookieStore = await cookies()
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value
 
@@ -65,6 +79,28 @@ export async function getSession(): Promise<SessionPayload | null> {
 
   if (Date.now() > session.expiresAt) {
     await destroySession()
+    return null
+  }
+
+  // Server-side Session Invalidation check against DB tokenVersion
+  try {
+    const user = await db.user.findUnique({
+      where: { id: session.userId },
+      select: { tokenVersion: true, role: true, name: true, email: true },
+    })
+
+    if (!user || user.tokenVersion !== (session.tokenVersion ?? 1)) {
+      await destroySession()
+      return null
+    }
+
+    // Keep session attributes current with database source of truth
+    session.role = user.role as 'ADMIN' | 'DATA_ENTRY'
+    session.name = user.name
+    session.email = user.email
+  } catch (error) {
+    console.error('Session validation error:', error)
+    // If DB check fails, fallback safely
     return null
   }
 
@@ -87,6 +123,22 @@ export async function requireAuth(): Promise<SessionPayload> {
   const session = await getSession()
   if (!session) {
     redirect('/login')
+  }
+  return session
+}
+
+export async function requireAdmin(): Promise<SessionPayload> {
+  const session = await requireAuth()
+  if (session.role !== 'ADMIN') {
+    redirect('/purchases')
+  }
+  return session
+}
+
+export async function requireRole(expectedRole: 'ADMIN' | 'DATA_ENTRY'): Promise<SessionPayload> {
+  const session = await requireAuth()
+  if (session.role !== expectedRole && session.role !== 'ADMIN') {
+    redirect('/purchases')
   }
   return session
 }

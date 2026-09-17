@@ -340,3 +340,150 @@ export async function recordPurchasePaymentAction(
   revalidatePath('/')
   return { success: true }
 }
+
+export async function allocateSupplierPaymentAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const session = await requireAuth()
+
+  const supplierId = (formData.get('supplierId') as string) || ''
+  const paymentDateStr = (formData.get('paymentDate') as string) || ''
+  const amount = parseFloat((formData.get('amount') as string) || '0')
+  const paymentMethod = (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH'
+  const notes = (formData.get('notes') as string) || ''
+  const manualAllocationsJson = (formData.get('manualAllocationsJson') as string) || ''
+
+  if (!supplierId) return { error: 'Supplier is required.' }
+  if (isNaN(amount) || amount <= 0) return { error: 'Payment amount must be greater than zero.' }
+
+  const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+
+  // If manual override is requested, verify caller is ADMIN
+  let manualAllocations: Array<{ purchaseId: string; amount: number }> | null = null
+  if (manualAllocationsJson) {
+    if (session.role !== 'ADMIN') {
+      return { error: 'Only administrators can manually override payment allocations.' }
+    }
+    try {
+      manualAllocations = JSON.parse(manualAllocationsJson)
+    } catch {
+      return { error: 'Invalid manual allocation format.' }
+    }
+  }
+
+  try {
+    await db.$transaction(async (tx) => {
+      if (manualAllocations && manualAllocations.length > 0) {
+        // ADMIN manual override allocation
+        const totalManual = manualAllocations.reduce((sum, a) => sum + Number(a.amount || 0), 0)
+        if (Math.abs(totalManual - amount) > 0.01) {
+          throw new Error(
+            `Sum of manual allocations (₹${totalManual}) must equal total payment amount (₹${amount}).`
+          )
+        }
+
+        for (const alloc of manualAllocations) {
+          if (alloc.amount <= 0) continue
+          const purchase = await tx.purchase.findUnique({
+            where: { id: alloc.purchaseId },
+          })
+          if (!purchase) throw new Error(`Purchase not found for ID ${alloc.purchaseId}`)
+
+          const due = Number(purchase.amountDue)
+          if (alloc.amount > due) {
+            throw new Error(
+              `Allocated amount (₹${alloc.amount}) exceeds outstanding balance (₹${due}) for purchase ${purchase.purchaseNumber}.`
+            )
+          }
+
+          // Create additive payment
+          await tx.purchasePayment.create({
+            data: {
+              purchaseId: purchase.id,
+              paymentDate,
+              amount: alloc.amount,
+              paymentMethod,
+              notes: notes ? `[Admin Allocation] ${notes}` : '[Admin Allocation Override]',
+            },
+          })
+
+          const sumAgg = await tx.purchasePayment.aggregate({
+            where: { purchaseId: purchase.id },
+            _sum: { amount: true },
+          })
+          const newPaid = Number(sumAgg._sum.amount || 0)
+          const newDue = Math.max(0, Number(purchase.totalAmount) - newPaid)
+          const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
+
+          await tx.purchase.update({
+            where: { id: purchase.id },
+            data: {
+              amountPaid: newPaid,
+              amountDue: newDue,
+              paymentStatus: newStatus,
+            },
+          })
+        }
+      } else {
+        // Default Rule: Oldest outstanding purchase first
+        const outstandingPurchases = await tx.purchase.findMany({
+          where: {
+            supplierId,
+            amountDue: { gt: 0 },
+          },
+          orderBy: [{ purchaseDate: 'asc' }, { createdAt: 'asc' }],
+        })
+
+        if (outstandingPurchases.length === 0) {
+          throw new Error('This supplier has no outstanding balances to allocate payment against.')
+        }
+
+        let remainingToAllocate = amount
+        for (const purchase of outstandingPurchases) {
+          if (remainingToAllocate <= 0) break
+
+          const purchaseDue = Number(purchase.amountDue)
+          const allocAmount = Math.min(remainingToAllocate, purchaseDue)
+
+          await tx.purchasePayment.create({
+            data: {
+              purchaseId: purchase.id,
+              paymentDate,
+              amount: allocAmount,
+              paymentMethod,
+              notes: notes || '[Oldest-First Allocation]',
+            },
+          })
+
+          const sumAgg = await tx.purchasePayment.aggregate({
+            where: { purchaseId: purchase.id },
+            _sum: { amount: true },
+          })
+          const newPaid = Number(sumAgg._sum.amount || 0)
+          const newDue = Math.max(0, Number(purchase.totalAmount) - newPaid)
+          const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
+
+          await tx.purchase.update({
+            where: { id: purchase.id },
+            data: {
+              amountPaid: newPaid,
+              amountDue: newDue,
+              paymentStatus: newStatus,
+            },
+          })
+
+          remainingToAllocate = Math.round((remainingToAllocate - allocAmount) * 100) / 100
+        }
+      }
+    })
+
+    revalidatePath('/purchases')
+    revalidatePath('/money')
+    revalidatePath('/')
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to allocate supplier payment.'
+    return { error: message }
+  }
+}

@@ -2,184 +2,166 @@
 trigger: always_on
 ---
 
-# Groundnut SaaS Development Rules
+# Development Rules
 
-## 1. Read Before Coding
+## Primary Principle
 
-Before implementing a task:
+Build the real Groundnut Business SaaS.
 
-1. Read AGENTS.md.
-2. Read the relevant section of docs/PRD.md.
-3. Read the relevant section of docs/MVP-design-doc.md.
-4. Read the relevant section of docs/architecture-doc.md.
-5. Inspect the existing implementation.
-6. Then plan the change.
+Do not build a generic ERP.
 
-Do not blindly generate code.
+Do not add features merely because they are common in ERP software.
 
-## 2. Follow the Build Phases
+## Before Coding
 
-Build in this order:
+Before modifying business logic:
 
-Phase 1:
-Auth + App Shell + Contacts
+1. Read docs/confirmed-business-rules.md.
+2. Read relevant files under .agents/rules/.
+3. Inspect the existing implementation.
+4. Identify affected workflows.
+5. Preserve existing confirmed behavior.
+6. Check whether the requested change conflicts with any confirmed rule.
 
-Phase 2:
-Purchases + Purchase Payments + Supplier Balances
+## No Independent Business Decisions
 
-Phase 3:
-Storage + Stock + Processing + Processing Outputs
+The developer or AI agent must not independently decide:
 
-Phase 4:
-Customers + Sales + Sale Payments + Receivables
+- Pricing rules
+- Profit formulas
+- Yield formulas
+- Payment allocation rules
+- Stock return destinations
+- Credit periods
+- Wage calculations
+- Mill-rent allocation
+- Quality/size relationships
+- Accounting treatment
+- Other business behavior not explicitly confirmed
 
-Phase 5:
-Workers + Worker Payments + Expenses + Payables
+If the requirement is unclear, report it.
 
-Phase 6:
-Tasks + Calendar + Dashboard
+Do not invent an answer.
 
-Phase 7:
-Reports
+## Existing Business Behavior
 
-Do not jump to later phases unless explicitly requested.
+If existing code implements a confirmed business rule, preserve it.
 
-## 3. Vertical Slices
+If existing code conflicts with a confirmed business rule:
 
-Build features vertically:
+1. Identify the conflict.
+2. Explain the affected code.
+3. Correct it only when the confirmed rule is clear.
+4. Do not replace it with generic ERP behavior.
 
-Database
-→ Business Logic
-→ Server Action
-→ UI
-→ Validation
-→ Testing
+## Data Safety
 
-Do not build every database table first and leave the application unusable.
+The current cloud database may contain real business data.
 
-Every completed phase should produce something usable.
+Never:
 
-## 4. Before Changing Existing Code
+- Reset the database
+- Truncate tables
+- Delete all records
+- Drop production tables
+- Run destructive test scripts
+- Corrupt real business data
+- Create fake production data without explicit instruction
 
-Inspect:
+Testing must be non-destructive.
 
-- related module
-- database schema
-- existing server actions
-- related UI
-- validation
-- types
+## Testing
 
-Avoid unnecessary rewrites.
+Test realistic business workflows.
 
-Prefer small, understandable changes.
+Important scenarios include:
 
-## 5. Do Not Duplicate Business Logic
+- Farmer purchase
+- Broker purchase
+- Other-trader purchase
+- Procurement trip with multiple suppliers
+- Partial supplier payment
+- Full supplier payment
+- Already-processed purchase
+- Raw stock sale
+- Processed stock sale
+- Multi-quality sale
+- Multi-size sale
+- Customer credit
+- Customer installments
+- Oldest-first payment allocation
+- ADMIN payment allocation override
+- Processing with multiple outputs
+- External mill processing
+- Monthly rented mill
+- Daily worker payment
+- Monthly worker payment
+- Stock movement
+- Stock adjustment
+- Sales return
+- Market price valuation
+- Purchase-to-sale traceability
 
-Calculations and business rules should live in application/domain logic.
+## Testing with Live Database
 
-Do not duplicate important calculations independently across:
+Because a separate test database may not exist:
 
-- UI
-- server actions
-- reports
+Use non-destructive testing.
 
-For example:
+Do not reset or truncate the database.
 
-equivalent_bags calculation must have one authoritative implementation.
+For potentially destructive tests, inspect the code and explain the test rather than executing destructive operations against live data.
 
-## 6. Validation
+## Validation
 
-Validate input on the server.
+Before considering a feature complete:
 
-Client-side validation improves UX but is not sufficient.
+- Run TypeScript checks
+- Run linting
+- Run production build
+- Verify database schema
+- Verify authorization
+- Verify server-side validation
+- Verify stock cannot become negative
+- Verify payment totals
+- Verify receivables/payables
+- Verify traceability
+- Verify auditability
 
-Important validation includes:
+## UI Changes
 
-- positive weights
-- valid rates
-- valid payments
-- valid stock deductions
-- valid contact relationships
-- valid transaction states
+Do not change business logic while performing UI-only work.
 
-## 7. Database Migrations
+Do not redesign workflows without confirmation.
 
-Schema changes must use Prisma migrations.
+## Feature Scope
 
-Do not manually modify production database structure without a migration.
+Phases 1 through 7 are complete.
 
-Keep schema.prisma as the source of truth.
+Do not restart or rewrite completed phases without identifying a real defect.
 
-## 8. Testing
+Prioritize:
 
-For every meaningful feature:
+1. Security gaps
+2. Data integrity
+3. Confirmed business-rule gaps
+4. Real-world validation
+5. Usability improvements
 
-- type-check
-- build
-- test important business calculations
-- test failure cases
-- test negative-balance prevention
-- test negative-stock prevention
-- test payment calculations
-- test processing stock updates
+Only after these should unrelated feature expansion be considered.
 
-## 9. Browser Verification
+## Documentation
 
-After completing a UI feature:
+When a confirmed business rule changes:
 
-1. Start the development server.
-2. Open the relevant page in the browser.
-3. Test the actual user flow.
-4. Compare against the screen requirements.
-5. Fix obvious UX problems.
+Update:
 
-Do not declare a screen complete merely because TypeScript compiles.
+docs/confirmed-business-rules.md
 
-## 10. Definition of Done
+Then update relevant agent rules.
 
-A feature is complete only when:
+Do not silently allow code and documentation to disagree.
 
-- requirements are satisfied
-- database changes work
-- server actions work
-- UI works
-- validation works
-- important failure cases are handled
-- type-check passes
-- build passes
-- browser verification passes
+## Final Rule
 
-## 11. Open Questions
-
-If implementation depends on an unresolved business rule:
-
-STOP before silently deciding.
-
-Check:
-
-docs/PRD.md → Open Questions
-
-If still unresolved:
-
-- use documented defaults where explicitly provided
-- add a TODO
-- tell the user what needs confirmation
-
-## 12. Keep V1 Small
-
-The goal is a working product used by the real business.
-
-Prefer:
-
-simple
-reliable
-understandable
-
-over:
-
-clever
-abstract
-over-engineered
-
-Do not introduce unnecessary libraries or architecture.
+If implementation and business reality disagree, business reality wins.

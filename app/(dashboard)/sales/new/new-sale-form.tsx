@@ -17,17 +17,18 @@ import {
   Loader2,
   Info,
   UserPlus,
+  X,
 } from 'lucide-react'
 import { createSaleAction } from '@/modules/sales/actions'
 import { quickCreateContactAction } from '@/modules/contacts/actions'
 import {
   calculateEquivalentBags,
   calculateSaleItemAmount,
-  DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG,
 } from '@/modules/sales/rules'
 
 export interface StockOption {
   id: string
+  status?: 'RAW' | 'PROCESSED'
   storageLocationId: string
   storageLocationName: string
   variety: string
@@ -54,12 +55,15 @@ interface NewSaleFormProps {
   customers: CustomerOption[]
   availableStocks: StockOption[]
   storageLocations: StorageLocationOption[]
+  rawRefWeight?: number
+  processedRefWeight?: number
 }
 
 interface FormItem {
   id: string
   stockId: string
   storageLocationId: string
+  stockState: 'RAW' | 'PROCESSED'
   variety: string
   quality: string
   sizeGrade: string
@@ -71,6 +75,8 @@ export function NewSaleForm({
   customers,
   availableStocks,
   storageLocations,
+  rawRefWeight = 43,
+  processedRefWeight = 50,
 }: NewSaleFormProps) {
   const router = useRouter()
 
@@ -88,6 +94,7 @@ export function NewSaleForm({
       id: '1',
       stockId: availableStocks[0]?.id || '',
       storageLocationId: availableStocks[0]?.storageLocationId || storageLocations[0]?.id || '',
+      stockState: availableStocks[0]?.status || 'PROCESSED',
       variety: availableStocks[0]?.variety || 'TMV-2',
       quality: availableStocks[0]?.quality || 'Grade A Kernels',
       sizeGrade: availableStocks[0]?.sizeGrade || 'Grade A',
@@ -116,6 +123,7 @@ export function NewSaleForm({
         id: String(Date.now()),
         stockId: firstStock?.id || '',
         storageLocationId: firstStock?.storageLocationId || storageLocations[0]?.id || '',
+        stockState: firstStock?.status || 'PROCESSED',
         variety: firstStock?.variety || 'TMV-2',
         quality: firstStock?.quality || 'Grade A Kernels',
         sizeGrade: firstStock?.sizeGrade || 'Grade A',
@@ -135,11 +143,12 @@ export function NewSaleForm({
       const copy = [...prev]
       copy[index] = { ...copy[index], [field]: value }
 
-      // If user picked a stock option, auto-sync storage location, variety, quality, sizeGrade
+      // If user picked a stock option, auto-sync storage location, variety, quality, sizeGrade, stockState
       if (field === 'stockId') {
         const found = availableStocks.find((s) => s.id === value)
         if (found) {
           copy[index].storageLocationId = found.storageLocationId
+          copy[index].stockState = found.status || 'PROCESSED'
           copy[index].variety = found.variety
           copy[index].quality = found.quality
           copy[index].sizeGrade = found.sizeGrade
@@ -152,7 +161,8 @@ export function NewSaleForm({
   // Calculated totals
   const calculatedItems = items.map((item) => {
     const kg = parseFloat(item.quantityKg) || 0
-    const bags = calculateEquivalentBags(kg, DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG)
+    const refWeight = item.stockState === 'RAW' ? rawRefWeight : processedRefWeight
+    const bags = calculateEquivalentBags(kg, refWeight)
     const rate = parseFloat(item.ratePerBag) || 0
     const amount = calculateSaleItemAmount(bags, rate)
 
@@ -162,6 +172,7 @@ export function NewSaleForm({
 
     return {
       ...item,
+      refWeight,
       numericKg: kg,
       derivedBags: bags,
       numericRate: rate,
@@ -172,7 +183,7 @@ export function NewSaleForm({
   })
 
   const totalKg = calculatedItems.reduce((acc, it) => acc + it.numericKg, 0)
-  const totalBags = Math.round((totalKg / DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG) * 100) / 100
+  const totalBags = Math.round(calculatedItems.reduce((acc, it) => acc + it.derivedBags, 0) * 100) / 100
   const totalAmount = calculatedItems.reduce((acc, it) => acc + it.amount, 0)
   const numericInitialPayment = parseFloat(initialPayment) || 0
   const balanceDue = Math.max(0, Math.round((totalAmount - numericInitialPayment) * 100) / 100)
@@ -256,6 +267,7 @@ export function NewSaleForm({
     const serializedPayload = calculatedItems.map((it) => ({
       storageLocationId: it.storageLocationId,
       stockId: it.stockId || null,
+      stockState: it.stockState,
       variety: it.variety,
       quality: it.quality,
       sizeGrade: it.sizeGrade,
@@ -398,10 +410,10 @@ export function NewSaleForm({
             <div>
               <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
                 <Scale className="w-4 h-4 text-[#3F6B3A]" />
-                Sale Items (Graded Kernels)
+                Sale Items (Processed Kernels & Raw Pods)
               </h2>
               <p className="text-xs text-[#65705F] mt-0.5">
-                Standard 50 kg reference bag settlement unit is applied to all processed items
+                Reference weights: {processedRefWeight} kg for processed kernels, {rawRefWeight} kg for raw pods
               </p>
             </div>
             <button
@@ -426,6 +438,13 @@ export function NewSaleForm({
                       {index + 1}
                     </span>
                     Item #{index + 1}
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      item.stockState === 'RAW'
+                        ? 'bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]'
+                        : 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
+                    }`}>
+                      {item.stockState === 'RAW' ? 'Raw Pods' : 'Processed'}
+                    </span>
                   </span>
                   {calculatedItems.length > 1 && (
                     <button
@@ -456,8 +475,7 @@ export function NewSaleForm({
                       ) : (
                         availableStocks.map((stock) => (
                           <option key={stock.id} value={stock.id}>
-                            {stock.storageLocationName} — {stock.quality} ({stock.sizeGrade}) [
-                            {stock.quantityKg.toLocaleString('en-IN')} kg avail]
+                            [{stock.status === 'RAW' ? 'RAW PODS' : 'PROCESSED'}] {stock.storageLocationName} — {stock.variety} • {stock.quality} ({stock.sizeGrade}) [{stock.quantityKg.toLocaleString('en-IN')} kg avail]
                           </option>
                         ))
                       )}
@@ -465,7 +483,7 @@ export function NewSaleForm({
                     {item.availableKg > 0 && (
                       <div className="text-[10px] text-[#65705F] mt-1 flex items-center gap-1">
                         <Warehouse className="w-3 h-3 text-[#3F6B3A]" />
-                        Available: <span className="font-bold text-[#283128]">{item.availableKg.toLocaleString('en-IN')} kg</span> (≈ {calculateEquivalentBags(item.availableKg, DEFAULT_SALE_REFERENCE_BAG_WEIGHT_KG)} bags)
+                        Available: <span className="font-bold text-[#283128]">{item.availableKg.toLocaleString('en-IN')} kg</span> (≈ {calculateEquivalentBags(item.availableKg, item.refWeight)} bags @ {item.refWeight}kg)
                       </div>
                     )}
                   </div>
@@ -491,7 +509,7 @@ export function NewSaleForm({
                       }`}
                     />
                     <div className="text-[10px] text-[#3F6B3A] font-bold mt-1">
-                      ≈ {item.derivedBags} bags (50kg ref)
+                      ≈ {item.derivedBags} bags ({item.refWeight}kg ref)
                     </div>
                   </div>
 
@@ -510,7 +528,7 @@ export function NewSaleForm({
                       placeholder="e.g. 5200"
                       className="w-full px-3 py-2 rounded-lg border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                     />
-                    <div className="text-[10px] text-[#65705F] mt-1">Per 50kg bag</div>
+                    <div className="text-[10px] text-[#65705F] mt-1">Per {item.refWeight}kg bag</div>
                   </div>
 
                   {/* Item Subtotal Amount */}
@@ -680,9 +698,10 @@ export function NewSaleForm({
               <button
                 type="button"
                 onClick={() => setIsCustomerModalOpen(false)}
-                className="text-[#65705F] hover:text-[#283128] text-lg font-bold"
+                className="p-1 rounded-lg text-[#65705F] hover:text-[#283128] hover:bg-[#DDD8C9]/30 transition-colors"
+                aria-label="Close"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 

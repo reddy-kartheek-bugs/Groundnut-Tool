@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { db } from '@/lib/db'
 import { getContactById } from '@/modules/contacts/queries'
 import { getPurchases } from '@/modules/procurement/queries'
 import { getSales } from '@/modules/sales/queries'
 import DeleteContactButton from './delete-contact-button'
+import { EditContactModal } from './edit-contact-modal'
 import {
   ArrowLeft,
   Phone,
@@ -14,6 +16,7 @@ import {
   ShoppingBag,
   Tag,
   IndianRupee,
+  Factory,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +32,7 @@ const typeBadgeStyles: Record<string, string> = {
   TRADER: 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]',
   CUSTOMER: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]',
   BOTH: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]',
+  EXTERNAL_MILL: 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]',
 }
 
 export default async function ContactDetailPage({ params }: ContactDetailPageProps) {
@@ -39,9 +43,18 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
-  const [purchases, sales] = await Promise.all([
+  const [purchases, sales, processings] = await Promise.all([
     getPurchases({ supplierId: id }),
     getSales({ customerId: id }),
+    db.processing.findMany({
+      where: {
+        OR: [
+          { externalMillContactId: id },
+          { externalMillName: { equals: contact.name, mode: 'insensitive' } },
+        ],
+      },
+      orderBy: { processingDate: 'desc' },
+    }),
   ])
 
   const totalPurchaseAmount = purchases.reduce((acc, p) => acc + Number(p.totalAmount), 0)
@@ -49,6 +62,8 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
 
   const totalSalesAmount = sales.reduce((acc, s) => acc + Number(s.totalAmount), 0)
   const totalSalesDue = sales.reduce((acc, s) => acc + Number(s.amountDue), 0)
+
+  const totalProcessingCost = processings.reduce((acc, pr) => acc + Number(pr.processingCost || 0), 0)
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -79,8 +94,11 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           </div>
         </div>
 
-        {/* Delete Contact Button */}
-        <DeleteContactButton contactId={contact.id} contactName={contact.name} />
+        {/* Actions */}
+        <div className="flex items-center gap-2">
+          <EditContactModal contact={contact} />
+          <DeleteContactButton contactId={contact.id} contactName={contact.name} />
+        </div>
       </div>
 
       {/* Main Info Card */}
@@ -184,6 +202,26 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 </div>
               </div>
 
+              {/* Milling summary */}
+              {(contact.contactType === 'EXTERNAL_MILL' || processings.length > 0) && (
+                <div className="p-3 bg-[#FAF4E6] rounded-xl border border-[#E8D5AC] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Factory className="w-4 h-4 text-[#8A5A32]" />
+                    <span className="text-xs font-semibold text-[#283128]">Milling Jobs</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-[#283128]">
+                      {processings.length} {processings.length === 1 ? 'batch' : 'batches'}
+                    </span>
+                    {totalProcessingCost > 0 && (
+                      <p className="text-[10px] text-[#65705F]">
+                        ₹{totalProcessingCost.toLocaleString('en-IN')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Balance Summary */}
               {totalPurchaseDue > 0 && (
                 <div className="p-3 bg-[#FAF4E6] rounded-xl border border-[#E8D5AC] flex items-center justify-between">
@@ -244,9 +282,17 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 View all purchases for {contact.name} →
               </Link>
             )}
-            {sales.length === 0 && purchases.length === 0 && (
+            {processings.length > 0 && (
+              <Link
+                href={`/processing`}
+                className="text-xs font-bold text-[#8A5A32] hover:underline text-center"
+              >
+                View milling jobs for {contact.name} →
+              </Link>
+            )}
+            {sales.length === 0 && purchases.length === 0 && processings.length === 0 && (
               <p className="text-[11px] text-[#65705F] text-center italic">
-                No purchases or sales recorded yet for this contact.
+                No purchases, sales, or milling recorded yet for this contact.
               </p>
             )}
           </div>

@@ -9,6 +9,7 @@ import {
 import { getWorkerById, type WorkerPaymentItem } from '@/modules/workforce/queries'
 import { RecordWorkerPaymentModal } from './record-worker-payment-modal'
 import { WorkerStatusButton } from './worker-status-button'
+import { EditWorkerModal } from './edit-worker-modal'
 
 export const dynamic = 'force-dynamic'
 
@@ -70,7 +71,19 @@ export default async function WorkerDetailPage({ params }: WorkerDetailPageProps
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <EditWorkerModal
+            worker={{
+              id: worker.id,
+              name: worker.name,
+              phone: worker.phone,
+              workerType: worker.workerType as 'DAILY' | 'MONTHLY',
+              dailyWage: worker.dailyWage,
+              monthlySalary: worker.monthlySalary,
+              active: worker.active,
+              notes: worker.notes,
+            }}
+          />
           <WorkerStatusButton workerId={worker.id} currentActive={worker.active} />
           <RecordWorkerPaymentModal
             workerId={worker.id}
@@ -85,9 +98,24 @@ export default async function WorkerDetailPage({ params }: WorkerDetailPageProps
       {/* Compensation & Contact Details */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
-          <span className="text-[11px] font-bold text-[#65705F] uppercase tracking-wider block">
-            Rate / Compensation
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[#65705F] uppercase tracking-wider block">
+              Rate / Compensation
+            </span>
+            <EditWorkerModal
+              triggerVariant="link"
+              worker={{
+                id: worker.id,
+                name: worker.name,
+                phone: worker.phone,
+                workerType: worker.workerType as 'DAILY' | 'MONTHLY',
+                dailyWage: worker.dailyWage,
+                monthlySalary: worker.monthlySalary,
+                active: worker.active,
+                notes: worker.notes,
+              }}
+            />
+          </div>
           <p className="text-2xl font-black text-[#283128]">
             {worker.workerType === 'DAILY' ? (
               worker.dailyWage ? (

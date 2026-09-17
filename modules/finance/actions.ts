@@ -3,7 +3,15 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
-import { createExpenseSchema } from './rules'
+import { createExpenseSchema, recordExpensePaymentSchema } from './rules'
+
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path)
+  } catch {
+    // Safe fallback when executed outside of an active HTTP request context (e.g. tests)
+  }
+}
 
 export type ActionState = {
   error?: string
@@ -23,7 +31,9 @@ export async function createExpenseAction(
     category: formData.get('category'),
     description: (formData.get('description') as string) || '',
     amount: formData.get('amount'),
-    paymentMethod: formData.get('paymentMethod'),
+    initialPayment: formData.get('initialPayment') || 0,
+    paymentMethod: (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER' | null) || null,
+    reference: (formData.get('reference') as string) || null,
     notes: (formData.get('notes') as string) || null,
   }
 
@@ -36,28 +46,142 @@ export async function createExpenseAction(
   }
 
   const data = validated.data
+  const initialPayment = data.initialPayment || 0
+  const amountDue = Math.max(0, Math.round((data.amount - initialPayment) * 100) / 100)
+  const paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' =
+    amountDue === 0 ? 'PAID' : initialPayment > 0 ? 'PARTIAL' : 'UNPAID'
 
   try {
-    const expense = await db.expense.create({
-      data: {
-        expenseDate: new Date(data.expenseDate),
-        category: data.category,
-        description: data.description,
-        amount: data.amount,
-        paymentMethod: data.paymentMethod,
-        notes: data.notes || null,
-      },
+    let createdExpenseId = ''
+
+    await db.$transaction(async (tx) => {
+      const expense = await tx.expense.create({
+        data: {
+          expenseDate: new Date(data.expenseDate),
+          category: data.category,
+          description: data.description,
+          amount: data.amount,
+          amountPaid: initialPayment,
+          amountDue,
+          paymentStatus,
+          paymentMethod: data.paymentMethod || 'CASH',
+          notes: data.notes || null,
+        },
+      })
+      createdExpenseId = expense.id
+
+      if (initialPayment > 0) {
+        await tx.expensePayment.create({
+          data: {
+            expenseId: expense.id,
+            paymentDate: new Date(data.expenseDate),
+            amount: initialPayment,
+            paymentMethod: data.paymentMethod || 'CASH',
+            reference: data.reference || null,
+            notes: data.notes ? `Initial payment: ${data.notes}` : 'Initial payment on creation',
+          },
+        })
+      }
     })
 
-    revalidatePath('/expenses')
-    revalidatePath('/money')
-    revalidatePath('/')
+    safeRevalidatePath('/expenses')
+    safeRevalidatePath('/money')
+    safeRevalidatePath('/reports')
+    safeRevalidatePath('/')
 
-    return { success: true, expenseId: expense.id }
+    return { success: true, expenseId: createdExpenseId }
   } catch (err) {
     console.error('Failed to create expense:', err)
     return {
       error: 'Failed to record expense. Please try again.',
+    }
+  }
+}
+
+export async function recordExpensePaymentAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    expenseId: (formData.get('expenseId') as string) || '',
+    paymentDate: (formData.get('paymentDate') as string) || '',
+    amount: formData.get('amount'),
+    paymentMethod: formData.get('paymentMethod'),
+    reference: (formData.get('reference') as string) || null,
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = recordExpensePaymentSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+      error: 'Please provide valid payment details.',
+    }
+  }
+
+  const data = validated.data
+  const paymentAmount = data.amount
+  const paymentDate = new Date(data.paymentDate)
+
+  try {
+    await db.$transaction(async (tx) => {
+      const expense = await tx.expense.findUnique({
+        where: { id: data.expenseId },
+      })
+
+      if (!expense) {
+        throw new Error('Expense record not found.')
+      }
+
+      const currentDue = Number(expense.amountDue)
+      if (currentDue <= 0 || expense.paymentStatus === 'PAID') {
+        throw new Error('This expense is already fully paid.')
+      }
+
+      if (paymentAmount > currentDue) {
+        throw new Error(
+          `Payment amount (₹${paymentAmount.toLocaleString('en-IN')}) exceeds current balance due (₹${currentDue.toLocaleString('en-IN')}).`
+        )
+      }
+
+      // Additive historical payment record
+      await tx.expensePayment.create({
+        data: {
+          expenseId: expense.id,
+          paymentDate,
+          amount: paymentAmount,
+          paymentMethod: data.paymentMethod,
+          reference: data.reference || null,
+          notes: data.notes || null,
+        },
+      })
+
+      const newPaid = Math.round((Number(expense.amountPaid) + paymentAmount) * 100) / 100
+      const newDue = Math.max(0, Math.round((currentDue - paymentAmount) * 100) / 100)
+      const newStatus = newDue === 0 ? 'PAID' : 'PARTIAL'
+
+      await tx.expense.update({
+        where: { id: expense.id },
+        data: {
+          amountPaid: newPaid,
+          amountDue: newDue,
+          paymentStatus: newStatus,
+        },
+      })
+    })
+
+    safeRevalidatePath('/expenses')
+    safeRevalidatePath('/money')
+    safeRevalidatePath('/reports')
+    safeRevalidatePath('/')
+
+    return { success: true }
+  } catch (err) {
+    console.error('Failed to record expense payment:', err)
+    return {
+      error: err instanceof Error ? err.message : 'Failed to record payment. Please try again.',
     }
   }
 }
@@ -110,12 +234,26 @@ export async function recordMillPaymentAction(
       .join(' ')
 
     await db.$transaction(async (tx) => {
-      // 1. Create the Expense row with category PROCESSING
-      await tx.expense.create({
+      // 1. Create the Expense row with category PROCESSING and status PAID
+      const millExpense = await tx.expense.create({
         data: {
           expenseDate: paymentDate,
           category: 'PROCESSING',
           description,
+          amount,
+          amountPaid: amount,
+          amountDue: 0,
+          paymentStatus: 'PAID',
+          paymentMethod,
+          notes: notePayload,
+        },
+      })
+
+      // Record additive ExpensePayment entry
+      await tx.expensePayment.create({
+        data: {
+          expenseId: millExpense.id,
+          paymentDate,
           amount,
           paymentMethod,
           notes: notePayload,
@@ -184,11 +322,11 @@ export async function recordMillPaymentAction(
       }
     })
 
-    revalidatePath('/expenses')
-    revalidatePath('/money')
-    revalidatePath('/processing')
-    if (processingId) revalidatePath(`/processing/${processingId}`)
-    revalidatePath('/')
+    safeRevalidatePath('/expenses')
+    safeRevalidatePath('/money')
+    safeRevalidatePath('/processing')
+    if (processingId) safeRevalidatePath(`/processing/${processingId}`)
+    safeRevalidatePath('/')
 
     return { success: true }
   } catch (err) {

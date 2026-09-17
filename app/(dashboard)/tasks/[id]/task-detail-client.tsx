@@ -13,6 +13,7 @@ import {
   IndianRupee,
   Layers,
   Truck,
+  RotateCcw,
 } from 'lucide-react'
 import { TaskItem } from '@/modules/tasks/queries'
 import { updateTaskAction, updateTaskStatusAction, deleteTaskAction, TaskFormState } from '@/modules/tasks/actions'
@@ -480,12 +481,25 @@ export default function TaskDetailClient({
 
               {/* Sale */}
               {task.relatedSale && (
-                <div className="p-3 rounded-xl bg-[#EBF2E8] border border-[#C6DCC3] space-y-1">
-                  <span className="text-[10px] font-bold text-[#3F6B3A] uppercase">Sale</span>
+                <div className="p-3 rounded-xl bg-[#EBF2E8] border border-[#C6DCC3] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#3F6B3A] uppercase">Sale</span>
+                    {task.relatedSale.hasReturns && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] inline-flex items-center gap-1">
+                        <RotateCcw className="w-2.5 h-2.5" />
+                        <span>Returns Deducted</span>
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs font-bold text-[#283128]">{task.relatedSale.saleNumber}</p>
                   <p className="text-xs text-[#65705F]">
-                    Total: ₹{task.relatedSale.totalAmount.toLocaleString('en-IN')}
+                    Net Billable: ₹{task.relatedSale.totalAmount.toLocaleString('en-IN')}
                   </p>
+                  {task.relatedSale.hasReturns && (
+                    <p className="text-xs font-semibold text-[#B94A4A]">
+                      Returned Deduction: -₹{task.relatedSale.deductedAmount.toLocaleString('en-IN')}
+                    </p>
+                  )}
                   {task.relatedSale.amountDue > 0 && (
                     <p className="text-xs font-bold text-[#3F6B3A]">
                       Receivable: ₹{task.relatedSale.amountDue.toLocaleString('en-IN')}

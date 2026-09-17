@@ -256,10 +256,22 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       <div className="text-[11px] text-[#65705F]">
                         {sale.totalWeightKg.toLocaleString('en-IN')} kg ≈ {sale.totalBags} bags (50kg)
                       </div>
+                      {sale.hasReturns && (
+                        <div className="text-[10px] font-bold text-[#8A5A32] mt-0.5">
+                          Less {sale.returnedWeightKg.toLocaleString('en-IN')} kg returned ({sale.returnedBags} bags)
+                        </div>
+                      )}
                     </td>
 
-                    <td className="py-4 px-4 text-right font-black text-[#283128] whitespace-nowrap">
-                      ₹{sale.totalAmount.toLocaleString('en-IN')}
+                    <td className="py-4 px-4 text-right whitespace-nowrap">
+                      <div className="font-black text-[#283128]">
+                        ₹{sale.totalAmount.toLocaleString('en-IN')}
+                      </div>
+                      {sale.hasReturns && (
+                        <div className="text-[10px] font-semibold text-[#8A5A32]">
+                          Net (less ₹{sale.returnedAmount.toLocaleString('en-IN')} ret.)
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-4 px-4 text-right font-bold text-[#3F6B3A] whitespace-nowrap">

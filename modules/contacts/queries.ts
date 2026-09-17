@@ -15,7 +15,7 @@ export async function getContacts(options: GetContactsOptions = {}): Promise<Con
   const where: Prisma.ContactWhereInput = {}
 
   if (contactType && contactType !== 'ALL') {
-    where.contactType = contactType
+    where.contactType = contactType as unknown as Prisma.ContactWhereInput['contactType']
   }
 
   if (search && search.trim().length > 0) {
@@ -66,6 +66,7 @@ export async function getContactCounts() {
     TRADER: 0,
     CUSTOMER: 0,
     BOTH: 0,
+    EXTERNAL_MILL: 0,
   }
 
   let total = 0

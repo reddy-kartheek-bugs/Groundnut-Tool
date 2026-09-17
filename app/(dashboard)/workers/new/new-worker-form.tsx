@@ -38,11 +38,6 @@ export function NewWorkerForm() {
       return
     }
 
-    if (workerType === 'MONTHLY' && (!monthlySalary || parseFloat(monthlySalary) <= 0)) {
-      setError('Please enter a valid monthly salary for monthly workers.')
-      return
-    }
-
     setLoading(true)
 
     const formData = new FormData()
@@ -202,35 +197,34 @@ export function NewWorkerForm() {
                   min="0"
                   value={dailyWage}
                   onChange={(e) => setDailyWage(e.target.value)}
-                  placeholder="e.g. 500"
+                  placeholder="e.g. 500 (optional)"
                   className="w-full pl-8 pr-4 py-2 rounded-xl border border-[#DDD8C9] bg-white text-sm font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
                 <span className="absolute left-3 top-2 text-sm text-[#65705F] font-bold">₹</span>
               </div>
               <p className="text-[11px] text-[#65705F] mt-1">
-                Can also be logged dynamically with each individual wage payment or trip.
+                Optional: Can be left blank for trip/per-bag variable rates or set later.
               </p>
             </div>
           ) : (
             <div>
               <label className="block text-xs font-medium text-[#65705F] mb-1">
-                Fixed Monthly Salary (₹ / month) *
+                Fixed Monthly Salary (₹ / month) (Optional default)
               </label>
               <div className="relative max-w-xs">
                 <input
                   type="number"
                   step="100"
-                  min="1"
-                  required
+                  min="0"
                   value={monthlySalary}
                   onChange={(e) => setMonthlySalary(e.target.value)}
-                  placeholder="e.g. 15000"
+                  placeholder="e.g. 15000 (optional)"
                   className="w-full pl-8 pr-4 py-2 rounded-xl border border-[#DDD8C9] bg-white text-sm font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
                 <span className="absolute left-3 top-2 text-sm text-[#65705F] font-bold">₹</span>
               </div>
               <p className="text-[11px] text-[#65705F] mt-1">
-                Fixed salary payable at the end of each calendar month.
+                Optional: Can be left blank and set or updated anytime.
               </p>
             </div>
           )}

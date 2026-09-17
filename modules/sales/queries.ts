@@ -8,6 +8,7 @@ export interface SaleItemData {
   variety: string
   quality: string | null
   sizeGrade: string
+  stockState?: 'RAW' | 'PROCESSED'
   quantityKg: number
   equivalentBags: number
   ratePerBag: number
@@ -24,6 +25,27 @@ export interface SalePaymentData {
   paymentDate: Date
   paymentMethod: string
   notes?: string | null
+}
+
+export interface SaleReturnData {
+  id: string
+  returnNumber: string
+  returnDate: Date
+  variety: string
+  quality: string
+  sizeGrade: string
+  status: string
+  quantityKg: number
+  equivalentBags: number
+  ratePerBag: number
+  deductedAmount: number
+  saleItemId?: string | null
+  reason: string
+  userName: string
+  destinationLocation: {
+    id: string
+    name: string
+  }
 }
 
 export interface SaleListItem {
@@ -49,6 +71,13 @@ export interface SaleListItem {
   totalBags: number
   items: SaleItemData[]
   payments: SalePaymentData[]
+  hasReturns: boolean
+  returnedAmount: number
+  grossAmount: number
+  grossWeightKg: number
+  grossBags: number
+  returnedWeightKg: number
+  returnedBags: number
 }
 
 export async function getSales(filter?: {
@@ -101,6 +130,14 @@ export async function getSales(filter?: {
           paymentMethod: true,
         },
       },
+      returns: {
+        select: {
+          id: true,
+          quantityKg: true,
+          equivalentBags: true,
+          deductedAmount: true,
+        },
+      },
     },
     orderBy: [{ saleDate: 'desc' }, { createdAt: 'desc' }],
   })
@@ -119,6 +156,7 @@ export async function getSales(filter?: {
       variety: item.variety,
       quality: item.quality,
       sizeGrade: item.sizeGrade,
+      stockState: item.stockState || 'PROCESSED',
       quantityKg: Number(item.quantityKg),
       equivalentBags: Number(item.equivalentBags),
       ratePerBag: Number(item.ratePerBag),
@@ -137,8 +175,17 @@ export async function getSales(filter?: {
       paymentMethod: p.paymentMethod,
     }))
 
-    const totalWeightKg = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.quantityKg, 0)
-    const totalBags = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.equivalentBags, 0)
+    const grossWeightKg = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.quantityKg, 0)
+    const grossBags = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.equivalentBags, 0)
+    const grossAmount = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.amount, 0)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const returnedWeightKg = (sale.returns || []).reduce((acc: number, ret: any) => acc + Number(ret.quantityKg || 0), 0)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const returnedBags = (sale.returns || []).reduce((acc: number, ret: any) => acc + Number(ret.equivalentBags || 0), 0)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const returnedAmount = (sale.returns || []).reduce((acc: number, ret: any) => acc + Number(ret.deductedAmount || 0), 0)
+    const netWeightKg = Math.max(0, grossWeightKg - returnedWeightKg)
+    const netBags = Math.max(0, grossBags - returnedBags)
 
     return {
       id: sale.id,
@@ -153,8 +200,15 @@ export async function getSales(filter?: {
       createdAt: sale.createdAt,
       updatedAt: sale.updatedAt,
       customer: sale.customer,
-      totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
-      totalBags: Math.round(totalBags * 100) / 100,
+      totalWeightKg: Math.round(netWeightKg * 1000) / 1000,
+      totalBags: Math.round(netBags * 100) / 100,
+      grossWeightKg: Math.round(grossWeightKg * 1000) / 1000,
+      grossBags: Math.round(grossBags * 100) / 100,
+      grossAmount: Math.round(grossAmount * 100) / 100,
+      returnedWeightKg: Math.round(returnedWeightKg * 1000) / 1000,
+      returnedBags: Math.round(returnedBags * 100) / 100,
+      returnedAmount: Math.round(returnedAmount * 100) / 100,
+      hasReturns: (sale.returns || []).length > 0,
       items: serializedItems,
       payments: serializedPayments,
     }
@@ -200,6 +254,17 @@ export async function getSaleById(id: string) {
       tasks: {
         orderBy: { createdAt: 'desc' },
       },
+      returns: {
+        include: {
+          destinationLocation: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: { returnDate: 'desc' },
+      },
     },
   })
 
@@ -213,6 +278,7 @@ export async function getSaleById(id: string) {
     variety: item.variety,
     quality: item.quality,
     sizeGrade: item.sizeGrade,
+    stockState: item.stockState || 'PROCESSED',
     quantityKg: Number(item.quantityKg),
     equivalentBags: Number(item.equivalentBags),
     ratePerBag: Number(item.ratePerBag),
@@ -235,18 +301,50 @@ export async function getSaleById(id: string) {
   }))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const totalWeightKg = serializedItems.reduce((acc: number, it: any) => acc + it.quantityKg, 0)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const totalBags = serializedItems.reduce((acc: number, it: any) => acc + it.equivalentBags, 0)
+  const serializedReturns = (sale.returns || []).map((ret: any) => ({
+    id: ret.id,
+    returnNumber: ret.returnNumber,
+    returnDate: ret.returnDate,
+    variety: ret.variety,
+    quality: ret.quality,
+    sizeGrade: ret.sizeGrade,
+    status: ret.status,
+    quantityKg: Number(ret.quantityKg),
+    equivalentBags: Number(ret.equivalentBags),
+    ratePerBag: Number(ret.ratePerBag || 0),
+    deductedAmount: Number(ret.deductedAmount || 0),
+    saleItemId: ret.saleItemId,
+    reason: ret.reason,
+    userName: ret.userName,
+    destinationLocation: {
+      id: ret.destinationLocation?.id || '',
+      name: ret.destinationLocation?.name || '',
+    },
+  }))
+
+  const grossWeightKg = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.quantityKg, 0)
+  const grossBags = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.equivalentBags, 0)
+  const grossAmount = serializedItems.reduce((acc: number, it: SaleItemData) => acc + it.amount, 0)
+
+  const returnedWeightKg = serializedReturns.reduce((acc: number, it: SaleReturnData) => acc + it.quantityKg, 0)
+  const returnedBags = serializedReturns.reduce((acc: number, it: SaleReturnData) => acc + it.equivalentBags, 0)
+  const totalReturnedAmount = serializedReturns.reduce((acc: number, it: SaleReturnData) => acc + it.deductedAmount, 0)
+
+  const netWeightKg = Math.max(0, grossWeightKg - returnedWeightKg)
+  const netBags = Math.max(0, grossBags - returnedBags)
+  const totalAmount = Number(sale.totalAmount)
+  const amountPaid = Number(sale.amountPaid)
+  const amountDue = Number(sale.amountDue)
+  const customerCredit = Math.max(0, Math.round((amountPaid - totalAmount) * 100) / 100)
 
   return {
     id: sale.id,
     saleNumber: sale.saleNumber,
     saleDate: sale.saleDate,
     customerId: sale.customerId,
-    totalAmount: Number(sale.totalAmount),
-    amountPaid: Number(sale.amountPaid),
-    amountDue: Number(sale.amountDue),
+    totalAmount,
+    amountPaid,
+    amountDue,
     paymentStatus: sale.paymentStatus,
     notes: sale.notes,
     createdAt: sale.createdAt,
@@ -254,9 +352,17 @@ export async function getSaleById(id: string) {
     customer: sale.customer,
     items: serializedItems,
     payments: serializedPayments,
+    returns: serializedReturns,
     tasks: sale.tasks,
-    totalWeightKg: Math.round(totalWeightKg * 1000) / 1000,
-    totalBags: Math.round(totalBags * 100) / 100,
+    totalWeightKg: Math.round(netWeightKg * 1000) / 1000,
+    totalBags: Math.round(netBags * 100) / 100,
+    grossWeightKg: Math.round(grossWeightKg * 1000) / 1000,
+    grossBags: Math.round(grossBags * 100) / 100,
+    grossAmount: Math.round(grossAmount * 100) / 100,
+    returnedWeightKg: Math.round(returnedWeightKg * 1000) / 1000,
+    returnedBags: Math.round(returnedBags * 100) / 100,
+    totalReturnedAmount: Math.round(totalReturnedAmount * 100) / 100,
+    customerCredit,
   }
 }
 
@@ -420,16 +526,16 @@ export async function getCustomersWithSales() {
   })
 }
 
-export async function getAvailableProcessedStocks() {
+export async function getAvailableSaleStocks() {
   const stocks = await db.stock.findMany({
     where: {
-      status: 'PROCESSED',
       quantityKg: { gt: 0 },
     },
     include: {
       storageLocation: { select: { id: true, name: true } },
     },
     orderBy: [
+      { status: 'asc' },
       { storageLocation: { name: 'asc' } },
       { sizeGrade: 'asc' },
       { quality: 'asc' },
@@ -438,12 +544,17 @@ export async function getAvailableProcessedStocks() {
 
   return stocks.map((s) => ({
     id: s.id,
+    status: s.status as 'RAW' | 'PROCESSED',
     storageLocationId: s.storageLocationId,
     storageLocationName: s.storageLocation.name,
     variety: s.variety,
-    quality: s.quality || 'Standard',
-    sizeGrade: s.sizeGrade || 'Grade A',
+    quality: s.quality || (s.status === 'RAW' ? 'Raw Pods' : 'Standard'),
+    sizeGrade: s.sizeGrade || (s.status === 'RAW' ? 'Ungraded' : 'Grade A'),
     quantityKg: Number(s.quantityKg),
     equivalentBags: Number(s.equivalentBags),
   }))
+}
+
+export async function getAvailableProcessedStocks() {
+  return (await getAvailableSaleStocks()).filter((s) => s.status === 'PROCESSED')
 }

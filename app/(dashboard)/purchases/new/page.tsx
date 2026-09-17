@@ -1,14 +1,30 @@
 import { getContacts } from '@/modules/contacts/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
+import { getDistinctVarieties } from '@/modules/procurement/queries'
+import { getReferenceBagWeights } from '@/modules/settings/queries'
 import NewPurchaseForm from './new-purchase-form'
 import { ShoppingBag, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
-export default async function NewPurchasePage() {
-  const contacts = await getContacts({})
-  const storageLocations = await getStorageLocations()
+interface NewPurchasePageProps {
+  searchParams: Promise<{
+    type?: string
+  }>
+}
+
+export default async function NewPurchasePage({ searchParams }: NewPurchasePageProps) {
+  const params = await searchParams
+  const initialStockState = params.type?.toUpperCase() === 'PROCESSED' ? 'PROCESSED' : 'RAW'
+
+  const [contacts, storageLocations, distinctVarieties, refWeights] = await Promise.all([
+    getContacts({}),
+    getStorageLocations(),
+    getDistinctVarieties(),
+    getReferenceBagWeights(),
+  ])
+
   const locations = storageLocations.map((l) => ({ id: l.id, name: l.name }))
 
   return (
@@ -16,7 +32,7 @@ export default async function NewPurchasePage() {
       {/* Top Header */}
       <div className="flex items-center gap-3">
         <Link
-          href="/purchases"
+          href={`/purchases?type=${initialStockState}`}
           className="p-2 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#65705F] hover:text-[#283128] border border-[#DDD8C9] rounded-xl transition-colors shadow-xs"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -24,16 +40,29 @@ export default async function NewPurchasePage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#283128] tracking-tight flex items-center gap-2">
             <ShoppingBag className="w-6 h-6 text-[#3F6B3A]" />
-            <span>Record Groundnut Purchase</span>
+            <span>
+              {initialStockState === 'PROCESSED'
+                ? 'Record Processed Purchase (Kernels)'
+                : 'Record Raw Purchase (Pods)'}
+            </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#65705F]">
-            Enter weighment details. Bags and total amount are calculated automatically.
+            {initialStockState === 'PROCESSED'
+              ? 'Wholesale graded kernel purchase from traders. Settlement on 50 kg reference basis.'
+              : 'Procurement of raw groundnuts in shell from farmers/brokers. Settlement on 43 kg reference basis.'}
           </p>
         </div>
       </div>
 
       {/* Form Component */}
-      <NewPurchaseForm contacts={contacts} storageLocations={locations} />
+      <NewPurchaseForm
+        contacts={contacts}
+        storageLocations={locations}
+        existingVarieties={distinctVarieties}
+        defaultRawWeight={refWeights.rawBagWeightKg}
+        defaultProcessedWeight={refWeights.processedBagWeightKg}
+        initialStockState={initialStockState}
+      />
     </div>
   )
 }
