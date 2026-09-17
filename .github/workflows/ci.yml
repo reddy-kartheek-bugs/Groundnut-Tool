@@ -1,0 +1,47 @@
+name: CI - FarmSaaS Build & Code Quality
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    name: Lint, Typecheck & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: postgresql://ci_mock_user:ci_mock_password@localhost:5432/ci_mock_db?sslmode=disable
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript Typecheck
+        run: npm run typecheck
+
+      - name: Run Next.js Production Build
+        run: npm run build
+        env:
+          NODE_ENV: production
+          DATABASE_URL: postgresql://ci_mock_user:ci_mock_password@localhost:5432/ci_mock_db?sslmode=disable
+          JWT_SECRET: ci_mock_jwt_secret_groundnut_tool_testing_token
