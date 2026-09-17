@@ -94,10 +94,6 @@ export default function LoginPage() {
             )}
           </button>
         </form>
-
-        <div className="mt-8 text-center text-xs text-[#65705F]">
-          Single-tenant V1 · Groundnut Procurement Platform
-        </div>
       </div>
     </div>
   )
