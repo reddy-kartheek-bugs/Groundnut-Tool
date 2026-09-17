@@ -42,8 +42,8 @@ export default function LoginPage() {
                 type="email"
                 name="email"
                 required
-                defaultValue="admin@groundnut.com"
-                placeholder="owner@groundnut.com"
+                autoComplete="email"
+                placeholder="name@business.com"
                 className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
               />
             </div>
@@ -65,7 +65,7 @@ export default function LoginPage() {
                 type="password"
                 name="password"
                 required
-                defaultValue="admin123"
+                autoComplete="current-password"
                 placeholder="••••••••"
                 className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
               />
