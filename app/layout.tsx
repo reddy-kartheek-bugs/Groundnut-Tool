@@ -20,7 +20,11 @@ export const metadata: Metadata = {
   description: "Comprehensive agricultural business SaaS for groundnut procurement, inventory, decortication, sales, and financial management.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="en"
