@@ -13,9 +13,11 @@ export default async function DashboardLayout({
       <AppNav userName={session.name || 'Owner'} userRole={session.role} />
 
       {/* Main Content Area */}
-      <main className="md:pl-64 flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
-        {children}
-      </main>
+      <div className="md:pl-64 flex-1 flex flex-col">
+        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full">
+          {children}
+        </main>
+      </div>
     </div>
   )
 }
