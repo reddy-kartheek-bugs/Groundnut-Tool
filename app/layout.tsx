@@ -18,6 +18,14 @@ export const metadata: Metadata = {
     default: "FarmSaaS - Groundnut Trading & Processing",
   },
   description: "Comprehensive agricultural business SaaS for groundnut procurement, inventory, decortication, sales, and financial management.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "32x32" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
