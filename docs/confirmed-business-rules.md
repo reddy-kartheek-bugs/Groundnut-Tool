@@ -27,17 +27,38 @@ A trusted third user can create/edit operational records: purchases, purchase pa
 ## Contacts
 Use one unified Contacts model for FARMER, BROKER, TRADER, CUSTOMER and BOTH. External mills are also Contacts. Do not create separate entity tables when the unified model is sufficient.
 
-## Procurement
-Sources: DIRECT_FARMER, BROKER, OTHER_TRADER. Broker is captured separately. One procurement trip can contain multiple separate purchase records. Exact village/location should be captured.
+## Procurement & Sourcing Intelligence
+Sources: DIRECT_FARMER, BROKER, OTHER_TRADER. Broker is captured separately. One procurement trip can contain multiple separate purchase records. Sourcing village is captured per purchase with fallback to supplier location; purchases lacking village data are explicitly tracked under "Unknown / Not recorded".
 
-## Weight
-Actual KG is the source of truth.
-- Raw reference: 43 KG
-- Processed reference: 50 KG
-Equivalent bags are always derived: `quantity_kg / reference_bag_weight_kg`. Never manually enter them. Reference weights must be configurable.
+### Farmer Procurement Profile
+Unified Contact system provides a dedicated Farmer Procurement Intelligence Profile for farmers and suppliers, showing:
+- Total purchases count, total quantity (KG and equivalent bags), total spend, amount paid and amount due
+- Average purchase rate per reference bag
+- Average 100g pod sample kernel percentage (where sample data exists)
+- Quality distribution breakdown
+- Sourcing village history and last purchase date
+- Complete chronological purchase patti history
 
-## Raw sampling
-A 100 g raw sample is relevant for business data/future analysis. Preserve the 100 g basis when captured, without inventing additional formulas or turning it into a complex workflow.
+### Village Procurement Intelligence
+Aggregates sourcing history by village origin:
+- Total purchases, volume in KG and derived bags, total spend, average purchase rate
+- Count and list of active sourcing farmers in the village
+- Village-level quality grade breakdown
+- Average 100g pod sample kernel percentage (or "No sample recorded")
+
+### Procurement Trips & Sourcing Costs
+Field procurement runs coordinate sourcing across multiple farmers in a village/mandi:
+- Tracks vehicle, driver, trip date, and status (PLANNED, IN_PROGRESS, COMPLETED, CANCELLED)
+- Aggregates multiple individual farmer purchases into a unified trip view
+- Directly tracks trip operating expenses (transport freight, hamali/loading labour, fuel, driver bhatta)
+- Calculates all-in landed trip cost (`totalPurchaseAmount + totalOperatingExpenses`) and landed cost per bag
+
+## Raw sampling (100g Pod Sample Testing)
+Physical 100g raw pod cracking sample is captured at purchase weighment to measure kernel yield:
+- Stores measured pod sample weight in grams (typically 100g) and kernel weight extracted in grams
+- Derived kernel percentage: `(kernelWeightGrams / sampleWeightGrams) * 100`
+- Optional per purchase. If no sample was recorded, the system explicitly displays "No sample recorded" without guessing or inventing numbers.
+- Used for factual historical quality analysis by farmer, village, and procurement trip. No subjective rankings or AI recommendations are applied.
 
 ## Already-processed purchases
 Already-processed groundnuts enter PROCESSED stock directly, use the 50 KG reference unit, may record quality, size and moisture, and do not require a raw processing run.

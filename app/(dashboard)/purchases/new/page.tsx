@@ -1,6 +1,6 @@
 import { getContacts } from '@/modules/contacts/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
-import { getDistinctVarieties } from '@/modules/procurement/queries'
+import { getDistinctVarieties, getProcurementTrips } from '@/modules/procurement/queries'
 import { getReferenceBagWeights } from '@/modules/settings/queries'
 import NewPurchaseForm from './new-purchase-form'
 import { ShoppingBag, ArrowLeft } from 'lucide-react'
@@ -11,21 +11,32 @@ export const dynamic = 'force-dynamic'
 interface NewPurchasePageProps {
   searchParams: Promise<{
     type?: string
+    tripId?: string
+    village?: string
   }>
 }
 
 export default async function NewPurchasePage({ searchParams }: NewPurchasePageProps) {
   const params = await searchParams
   const initialStockState = params.type?.toUpperCase() === 'PROCESSED' ? 'PROCESSED' : 'RAW'
+  const initialTripId = params.tripId || undefined
+  const initialVillage = params.village || undefined
 
-  const [contacts, storageLocations, distinctVarieties, refWeights] = await Promise.all([
+  const [contacts, storageLocations, distinctVarieties, refWeights, trips] = await Promise.all([
     getContacts({}),
     getStorageLocations(),
     getDistinctVarieties(),
     getReferenceBagWeights(),
+    getProcurementTrips(),
   ])
 
   const locations = storageLocations.map((l) => ({ id: l.id, name: l.name }))
+  const tripsList = trips.map((t) => ({
+    id: t.id,
+    tripNumber: t.tripNumber,
+    village: t.village,
+    tripDate: t.tripDate,
+  }))
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -62,6 +73,9 @@ export default async function NewPurchasePage({ searchParams }: NewPurchasePageP
         defaultRawWeight={refWeights.rawBagWeightKg}
         defaultProcessedWeight={refWeights.processedBagWeightKg}
         initialStockState={initialStockState}
+        trips={tripsList}
+        initialTripId={initialTripId}
+        initialVillage={initialVillage}
       />
     </div>
   )

@@ -20,6 +20,8 @@ import {
   Wheat,
   Layers,
   Info,
+  MapPin,
+  Truck,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -32,6 +34,9 @@ interface NewPurchaseFormProps {
   defaultRawWeight?: number
   defaultProcessedWeight?: number
   initialStockState?: 'RAW' | 'PROCESSED'
+  trips?: Array<{ id: string; tripNumber: string; village: string; tripDate: Date }>
+  initialTripId?: string
+  initialVillage?: string
 }
 
 export default function NewPurchaseForm({
@@ -41,6 +46,9 @@ export default function NewPurchaseForm({
   defaultRawWeight = 43,
   defaultProcessedWeight = 50,
   initialStockState = 'RAW',
+  trips = [],
+  initialTripId,
+  initialVillage,
 }: NewPurchaseFormProps) {
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
@@ -54,6 +62,11 @@ export default function NewPurchaseForm({
   const [sizeGrade, setSizeGrade] = useState<string>('Bold (40/50)')
   const [supplierId, setSupplierId] = useState('')
   const [brokerId, setBrokerId] = useState('')
+  const [village, setVillage] = useState(initialVillage || '')
+  const [procurementTripId, setProcurementTripId] = useState(initialTripId || '')
+  const [sampleTested, setSampleTested] = useState(false)
+  const [sampleWeightGrams, setSampleWeightGrams] = useState('100')
+  const [kernelWeightGrams, setKernelWeightGrams] = useState('70')
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().split('T')[0]
   )
@@ -70,6 +83,14 @@ export default function NewPurchaseForm({
   const [ratePerBag, setRatePerBag] = useState<string>('')
   const [initialPayment, setInitialPayment] = useState<string>('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
+
+  const handleSupplierChange = (id: string) => {
+    setSupplierId(id)
+    const selected = contacts.find((c) => c.id === id)
+    if (selected?.location && !village) {
+      setVillage(selected.location)
+    }
+  }
 
   const handleStockStateChange = (state: 'RAW' | 'PROCESSED') => {
     setStockState(state)
@@ -98,6 +119,9 @@ export default function NewPurchaseForm({
   const refWeightNum = parseFloat(refBagWeightKg) || (stockState === 'PROCESSED' ? 50 : 43)
   const rateNum = parseFloat(ratePerBag) || 0
   const initPayNum = parseFloat(initialPayment) || 0
+
+  const sampleWt = parseFloat(sampleWeightGrams) || 0
+  const kernelWt = parseFloat(kernelWeightGrams) || 0
 
   const equivalentBags =
     weightNum > 0 && refWeightNum > 0
@@ -425,7 +449,7 @@ export default function NewPurchaseForm({
           <CustomSelect
             name="supplierId"
             value={supplierId}
-            onChange={setSupplierId}
+            onChange={handleSupplierChange}
             options={(suppliers.length > 0 ? suppliers : contacts).map((c) => ({
               id: c.id,
               label: c.name,
@@ -458,11 +482,11 @@ export default function NewPurchaseForm({
               options={brokers.map((b) => ({
                 id: b.id,
                 label: b.name,
-                subtitle: b.location || undefined,
-                badge: 'BROKER',
+                subtitle: b.phone || undefined,
+                badge: 'Broker',
                 badgeColor: 'gold',
               }))}
-              placeholder="Search & Select Broker Contact..."
+              placeholder="Select broker contact..."
               required={sourceType === 'BROKER'}
               searchable
               addNewUrl="/contacts/new"
@@ -473,6 +497,56 @@ export default function NewPurchaseForm({
             )}
           </div>
         )}
+
+        {/* Village / Procurement Location & Linked Trip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#C8943D]" />
+              <span>Village / Procurement Location</span>
+            </label>
+            <input
+              type="text"
+              name="village"
+              value={village}
+              onChange={(e) => setVillage(e.target.value)}
+              placeholder="e.g. Kadiri Rural, Tanakal (defaults to supplier location)"
+              className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium placeholder:text-[#65705F]/50"
+            />
+          </div>
+
+          {trips.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 text-[#3F6B3A]" />
+                <span>Linked Procurement Trip (Optional)</span>
+              </label>
+              <CustomSelect
+                name="procurementTripId"
+                value={procurementTripId}
+                onChange={(val) => {
+                  setProcurementTripId(val)
+                  const t = trips.find((x) => x.id === val)
+                  if (t?.village && !village) setVillage(t.village)
+                }}
+                options={[
+                  { id: '', label: 'None (Direct Godown Sourcing)' },
+                  ...trips.map((t) => ({
+                    id: t.id,
+                    label: `${t.tripNumber} — ${t.village}`,
+                    subtitle: new Date(t.tripDate).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                    }),
+                    badge: 'Trip',
+                    badgeColor: 'green' as const,
+                  })),
+                ]}
+                placeholder="Select linked trip..."
+              />
+            </div>
+          )}
+        </div>
 
         {/* Date, Variety & Storage Room */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
@@ -616,6 +690,107 @@ export default function NewPurchaseForm({
             <span className="text-xs font-bold text-[#C8943D]/80 ml-1.5">Bags</span>
           </div>
         </div>
+      </div>
+
+      {/* Section 2b: 100g Raw Sample Testing */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
+          <div className="flex items-center gap-2">
+            <Scale className="w-5 h-5 text-[#3F6B3A]" />
+            <div>
+              <h2 className="text-base font-bold text-[#283128]">
+                2b. 100g Raw Pod Sample Testing
+              </h2>
+              <p className="text-xs text-[#65705F]">
+                Quality control check: measure 100g pod sample to derive kernel percentage
+              </p>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer select-none bg-[#F7F4EA] px-3 py-1.5 rounded-xl border border-[#DDD8C9] hover:bg-[#FAF4E6] transition-colors">
+            <input
+              type="checkbox"
+              name="sampleTested"
+              value="true"
+              checked={sampleTested}
+              onChange={(e) => setSampleTested(e.target.checked)}
+              className="w-4 h-4 text-[#3F6B3A] rounded border-[#DDD8C9] focus:ring-[#3F6B3A] cursor-pointer"
+            />
+            <span className="text-xs font-bold text-[#283128]">
+              Sample Tested?
+            </span>
+          </label>
+        </div>
+
+        {sampleTested ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider block">
+                  Sample Weight (Grams) <span className="text-[#3F6B3A]">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="1"
+                    name="sampleWeightGrams"
+                    value={sampleWeightGrams}
+                    onChange={(e) => setSampleWeightGrams(e.target.value)}
+                    placeholder="100"
+                    className="w-full pl-3.5 pr-14 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] font-bold text-sm focus:outline-none focus:ring-2 focus:ring-[#3F6B3A]"
+                    required={sampleTested}
+                  />
+                  <span className="absolute right-3.5 top-2.5 text-xs text-[#65705F] font-bold">grams</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider block">
+                  Kernel Weight Extracted (Grams) <span className="text-[#3F6B3A]">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    name="kernelWeightGrams"
+                    value={kernelWeightGrams}
+                    onChange={(e) => setKernelWeightGrams(e.target.value)}
+                    placeholder="70"
+                    className="w-full pl-3.5 pr-14 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] font-bold text-sm focus:outline-none focus:ring-2 focus:ring-[#3F6B3A]"
+                    required={sampleTested}
+                  />
+                  <span className="absolute right-3.5 top-2.5 text-xs text-[#65705F] font-bold">grams</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Calculated Kernel Yield */}
+            <div className="p-3.5 bg-[#EBF2E8] border border-[#C6DCC3] rounded-xl flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider block">
+                  Derived Kernel Yield
+                </span>
+                <span className="text-[11px] text-[#65705F]">
+                  Formula: ({kernelWt}g ÷ {sampleWt || 100}g) × 100
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-2xl font-black text-[#3F6B3A]">
+                  {sampleWt > 0 && kernelWt > 0
+                    ? `${(Math.round((kernelWt / sampleWt) * 1000) / 10).toFixed(1)}%`
+                    : '0.0%'}
+                </span>
+                <span className="text-[10px] text-[#65705F] block font-semibold">Kernel Percentage</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[#65705F] italic">
+            No sample testing performed. Purchase record will be saved as &quot;No sample recorded&quot;.
+          </p>
+        )}
       </div>
 
       {/* Section 3: Pricing & Amount Calculations */}

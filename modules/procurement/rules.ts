@@ -40,11 +40,26 @@ export function calculateAmountDue(totalAmount: number, amountPaid: number): num
   return Math.round(due * 100) / 100
 }
 
+export function calculateKernelPercentage(
+  sampleWeightGrams: number,
+  kernelWeightGrams: number
+): number | null {
+  if (!sampleWeightGrams || sampleWeightGrams <= 0 || !kernelWeightGrams || kernelWeightGrams <= 0) {
+    return null
+  }
+  if (kernelWeightGrams > sampleWeightGrams) {
+    return null
+  }
+  const pct = (kernelWeightGrams / sampleWeightGrams) * 100
+  return Math.round(pct * 100) / 100
+}
+
 export const createPurchaseSchema = z
   .object({
     supplierId: z.string().min(1, 'Please select a supplier'),
     sourceType: z.enum(['DIRECT_FARMER', 'BROKER', 'OTHER_TRADER']),
     brokerId: z.string().optional().nullable(),
+    village: z.string().optional().nullable(),
     purchaseDate: z.string().min(1, 'Purchase date is required'),
     variety: z.string().min(1, 'Groundnut variety is required'),
     stockState: z.enum(['RAW', 'PROCESSED']).default('RAW'),
@@ -59,6 +74,10 @@ export const createPurchaseSchema = z
     ratePerBag: z.coerce.number().gt(0, 'Rate per bag must be greater than 0'),
     initialPayment: z.coerce.number().min(0, 'Initial payment cannot be negative').optional().default(0),
     initialPaymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']).optional().nullable(),
+    sampleTested: z.coerce.boolean().optional().default(false),
+    sampleWeightGrams: z.coerce.number().min(0, 'Sample weight cannot be negative').optional().nullable(),
+    kernelWeightGrams: z.coerce.number().min(0, 'Kernel weight cannot be negative').optional().nullable(),
+    procurementTripId: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
   })
   .superRefine((data, ctx) => {
@@ -76,6 +95,33 @@ export const createPurchaseSchema = z
         message: 'Payment method is required for initial payment',
       })
     }
+    if (data.sampleTested) {
+      if (!data.sampleWeightGrams || data.sampleWeightGrams <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sampleWeightGrams'],
+          message: 'Sample weight must be greater than 0 grams (e.g. 100g)',
+        })
+      }
+      if (!data.kernelWeightGrams || data.kernelWeightGrams <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['kernelWeightGrams'],
+          message: 'Kernel weight must be greater than 0 grams',
+        })
+      }
+      if (
+        data.sampleWeightGrams &&
+        data.kernelWeightGrams &&
+        data.kernelWeightGrams > data.sampleWeightGrams
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['kernelWeightGrams'],
+          message: 'Kernel weight cannot exceed sample weight',
+        })
+      }
+    }
   })
 
 export type CreatePurchaseInput = z.infer<typeof createPurchaseSchema>
@@ -89,3 +135,14 @@ export const recordPurchasePaymentSchema = z.object({
 })
 
 export type RecordPurchasePaymentInput = z.infer<typeof recordPurchasePaymentSchema>
+
+export const createProcurementTripSchema = z.object({
+  tripDate: z.string().min(1, 'Trip date is required'),
+  village: z.string().min(1, 'Village / Location is required'),
+  vehicle: z.string().optional().nullable(),
+  driver: z.string().optional().nullable(),
+  status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).default('COMPLETED'),
+  notes: z.string().optional().nullable(),
+})
+
+export type CreateProcurementTripInput = z.infer<typeof createProcurementTripSchema>

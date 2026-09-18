@@ -14,8 +14,10 @@ import {
   Wheat,
   Layers,
   Boxes,
+  MapPin,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import ProcurementSubnav from '@/components/procurement-subnav'
 
 export const dynamic = 'force-dynamic'
 
@@ -87,6 +89,9 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
 
   return (
     <div className="space-y-6">
+      {/* Subnavigation Bar */}
+      <ProcurementSubnav />
+
       {/* Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -109,21 +114,28 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
           </p>
         </div>
 
-        {/* Dual CTA: Raw vs Processed Purchase */}
+        {/* Dual CTA: Raw vs Processed Purchase + Procurement Trips */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/purchases/trips"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
+          >
+            <Truck className="w-4 h-4 text-[#3F6B3A]" />
+            <span>Trips</span>
+          </Link>
           <Link
             href="/purchases/new?type=RAW"
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record Raw Purchase (43kg)</span>
+            <span>Record Raw (43kg)</span>
           </Link>
           <Link
             href="/purchases/new?type=PROCESSED"
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#FAF4E6] hover:bg-[#F3E7C9] text-[#8A5A32] border border-[#E8D5AC] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4 text-[#8A5A32]" />
-            <span>Record Processed Purchase (50kg)</span>
+            <span>Record Processed (50kg)</span>
           </Link>
         </div>
       </div>
@@ -521,8 +533,18 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-[#283128]">{purchase.supplier.name}</div>
+                        <div className="text-[11px] text-[#65705F] flex items-center gap-1 mt-0.5">
+                          <MapPin className="w-3 h-3 text-[#C8943D] shrink-0" />
+                          <span className="truncate max-w-[140px]">{purchase.village || purchase.supplier.location || 'Unknown / Not recorded'}</span>
+                        </div>
                         {purchase.broker && (
-                          <div className="text-xs text-[#C8943D] font-medium">Broker: {purchase.broker.name}</div>
+                          <div className="text-xs text-[#C8943D] font-medium mt-0.5">Broker: {purchase.broker.name}</div>
+                        )}
+                        {purchase.procurementTrip && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] bg-[#3F6B3A]/10 text-[#3F6B3A] font-semibold mt-0.5">
+                            <Truck className="w-2.5 h-2.5" />
+                            <span>{purchase.procurementTrip.tripNumber}</span>
+                          </span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-[#283128]">
@@ -552,6 +574,15 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                         <div className="text-xs text-[#65705F]">
                           {weightKg.toLocaleString('en-IN')} kg = <span className="text-[#3F6B3A] font-bold">{bags} bags</span> ({Number(purchase.referenceBagWeightKg)}kg basis) @ ₹
                           {Number(purchase.ratePerBag)}
+                        </div>
+                        <div className="text-[11px] mt-0.5">
+                          {purchase.sampleTested && purchase.kernelPercentage !== null ? (
+                            <span className="text-[#3F6B3A] font-semibold">
+                              Sample: {Number(purchase.kernelPercentage)}% Kernel ({Number(purchase.kernelWeightGrams)}g/{Number(purchase.sampleWeightGrams)}g)
+                            </span>
+                          ) : (
+                            <span className="text-[#65705F]/70">No sample recorded</span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold text-[#283128]">

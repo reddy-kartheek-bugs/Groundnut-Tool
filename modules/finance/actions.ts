@@ -66,6 +66,7 @@ export async function createExpenseAction(
           paymentStatus,
           paymentMethod: data.paymentMethod || 'CASH',
           notes: data.notes || null,
+          procurementTripId: data.procurementTripId || null,
         },
       })
       createdExpenseId = expense.id

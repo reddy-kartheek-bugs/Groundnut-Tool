@@ -184,7 +184,13 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
               <span>{purchase.stockState === 'PROCESSED' ? 'Trader / Supplier Details' : 'Farmer / Supplier Details'}</span>
             </span>
             <div>
-              <p className="font-bold text-[#283128] text-base">{purchase.supplier.name}</p>
+              <Link
+                href={`/contacts/${purchase.supplier.id}`}
+                className="font-bold text-[#283128] text-base hover:text-[#3F6B3A] hover:underline inline-flex items-center gap-1.5"
+              >
+                <span>{purchase.supplier.name}</span>
+                <span className="text-xs font-semibold text-[#3F6B3A]">→</span>
+              </Link>
               {purchase.supplier.phone && (
                 <p className="text-xs text-[#65705F] flex items-center gap-1.5 mt-1">
                   <Phone className="w-3.5 h-3.5 text-[#3F6B3A] shrink-0" />
@@ -198,6 +204,28 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
                   <MapPin className="w-3.5 h-3.5 text-[#65705F] shrink-0" />
                   <span>{purchase.supplier.location}</span>
                 </p>
+              )}
+              <p className="text-xs text-[#65705F] flex items-center gap-1.5 mt-0.5">
+                <MapPin className="w-3.5 h-3.5 text-[#3F6B3A] shrink-0" />
+                <span>
+                  Sourcing Village:{' '}
+                  <strong className="text-[#283128]">
+                    {purchase.village || purchase.supplier.location || 'Unknown / Not recorded'}
+                  </strong>
+                </span>
+              </p>
+              {purchase.procurementTrip && (
+                <div className="mt-2 pt-2 border-t border-[#DDD8C9]/60">
+                  <Link
+                    href={`/purchases/trips/${purchase.procurementTrip.id}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#FFFDF7] hover:bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC] rounded-lg text-xs font-bold transition-colors"
+                  >
+                    <span>Procurement Trip: {purchase.procurementTrip.tripNumber}</span>
+                    {purchase.procurementTrip.village && (
+                      <span className="text-[#65705F] font-normal">({purchase.procurementTrip.village})</span>
+                    )}
+                  </Link>
+                </div>
               )}
             </div>
           </div>
@@ -224,6 +252,58 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
                 )}
               </div>
             </div>
+          )}
+        </div>
+
+        {/* 100g Raw Pod Sample Testing Intelligence */}
+        <div className="space-y-2.5 bg-[#FFFDF7] p-4 rounded-xl border border-[#DDD8C9]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
+              <Wheat className="w-4 h-4 text-[#3F6B3A]" />
+              <span>100g Pod Sample Testing & Kernel Yield</span>
+            </h3>
+            {purchase.sampleTested && purchase.kernelPercentage !== null ? (
+              <span className="px-2 py-0.5 rounded-full text-xs font-black bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
+                {Number(purchase.kernelPercentage).toFixed(1)}% Kernel Yield
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F7F4EA] text-[#65705F] border border-[#DDD8C9]">
+                No sample recorded
+              </span>
+            )}
+          </div>
+
+          {purchase.sampleTested && purchase.kernelPercentage !== null ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+              <div className="bg-[#F7F4EA] p-2.5 rounded-lg border border-[#DDD8C9]">
+                <span className="text-[11px] text-[#65705F] block">Sample Pod Weight</span>
+                <span className="font-bold text-[#283128] text-sm">
+                  {purchase.sampleWeightGrams ? Number(purchase.sampleWeightGrams) : 100} g
+                </span>
+              </div>
+              <div className="bg-[#F7F4EA] p-2.5 rounded-lg border border-[#DDD8C9]">
+                <span className="text-[11px] text-[#65705F] block">Kernel Weight Extracted</span>
+                <span className="font-bold text-[#3F6B3A] text-sm">
+                  {purchase.kernelWeightGrams ? Number(purchase.kernelWeightGrams) : 0} g
+                </span>
+              </div>
+              <div className="bg-[#F7F4EA] p-2.5 rounded-lg border border-[#DDD8C9]">
+                <span className="text-[11px] text-[#65705F] block">Kernel Outturn / Yield</span>
+                <span className="font-black text-[#3F6B3A] text-sm">
+                  {Number(purchase.kernelPercentage).toFixed(2)}%
+                </span>
+              </div>
+              <div className="bg-[#F7F4EA] p-2.5 rounded-lg border border-[#DDD8C9]">
+                <span className="text-[11px] text-[#65705F] block">Shell / Waste Ratio</span>
+                <span className="font-bold text-[#8A5A32] text-sm">
+                  {(100 - Number(purchase.kernelPercentage)).toFixed(2)}%
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[#65705F] italic">
+              No physical 100g raw pod cracking sample was logged for this batch at the time of procurement weighment.
+            </p>
           )}
         </div>
 

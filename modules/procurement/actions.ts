@@ -9,6 +9,7 @@ import {
   calculateTotalAmount,
   createPurchaseSchema,
   recordPurchasePaymentSchema,
+  createProcurementTripSchema,
 } from './rules'
 
 export type ActionState = {
@@ -16,6 +17,7 @@ export type ActionState = {
   fieldErrors?: Record<string, string[]>
   success?: boolean
   purchaseId?: string
+  tripId?: string
 }
 
 async function generatePurchaseNumber(): Promise<string> {
@@ -46,6 +48,7 @@ export async function createPurchaseAction(
     supplierId: (formData.get('supplierId') as string) || '',
     sourceType: (formData.get('sourceType') as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') || 'DIRECT_FARMER',
     brokerId: (formData.get('brokerId') as string) || null,
+    village: (formData.get('village') as string) || null,
     purchaseDate: (formData.get('purchaseDate') as string) || '',
     variety: (formData.get('variety') as string) || 'TMV-2',
     stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'RAW',
@@ -57,6 +60,10 @@ export async function createPurchaseAction(
     ratePerBag: formData.get('ratePerBag'),
     initialPayment: formData.get('initialPayment') || '0',
     initialPaymentMethod: (formData.get('initialPaymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER' | null) || null,
+    sampleTested: formData.get('sampleTested') === 'true' || formData.get('sampleTested') === 'on',
+    sampleWeightGrams: formData.get('sampleWeightGrams') || null,
+    kernelWeightGrams: formData.get('kernelWeightGrams') || null,
+    procurementTripId: (formData.get('procurementTripId') as string) || null,
     notes: (formData.get('notes') as string) || '',
   }
 
@@ -103,8 +110,14 @@ export async function createPurchaseAction(
       return { error: 'Selected supplier was not found.' }
     }
 
+    const resolvedVillage = data.village?.trim() || supplier.location?.trim() || null
     const resolvedQuality = data.quality || (data.stockState === 'PROCESSED' ? 'Standard' : null)
     const resolvedSizeGrade = data.sizeGrade || (data.stockState === 'PROCESSED' ? 'Grade A' : null)
+
+    const kernelPercentage =
+      data.sampleTested && data.sampleWeightGrams && data.kernelWeightGrams
+        ? Math.round(((data.kernelWeightGrams / data.sampleWeightGrams) * 100) * 100) / 100
+        : null
 
     await db.$transaction(async (tx) => {
       // 0. Ensure a storage location exists
@@ -128,6 +141,7 @@ export async function createPurchaseAction(
         supplierId: data.supplierId,
         sourceType: data.sourceType,
         brokerId: data.sourceType === 'BROKER' ? data.brokerId : null,
+        village: resolvedVillage,
         purchaseDate,
         variety: data.variety,
         quality: resolvedQuality,
@@ -142,6 +156,11 @@ export async function createPurchaseAction(
         amountPaid,
         amountDue,
         paymentStatus,
+        sampleTested: Boolean(data.sampleTested),
+        sampleWeightGrams: data.sampleTested && data.sampleWeightGrams ? data.sampleWeightGrams : null,
+        kernelWeightGrams: data.sampleTested && data.kernelWeightGrams ? data.kernelWeightGrams : null,
+        kernelPercentage,
+        procurementTripId: data.procurementTripId || null,
         notes: data.notes || null,
       }
 
@@ -487,3 +506,86 @@ export async function allocateSupplierPaymentAction(
     return { error: message }
   }
 }
+
+async function generateTripNumber(): Promise<string> {
+  const count = await db.procurementTrip.count()
+  const nextNum = count + 1
+  const padded = String(nextNum).padStart(4, '0')
+  const candidate = `TRIP-${padded}`
+  const existing = await db.procurementTrip.findUnique({
+    where: { tripNumber: candidate },
+  })
+  if (existing) {
+    return `TRIP-${Date.now().toString().slice(-6)}`
+  }
+  return candidate
+}
+
+export async function createProcurementTripAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    tripDate: (formData.get('tripDate') as string) || '',
+    village: (formData.get('village') as string) || '',
+    vehicle: (formData.get('vehicle') as string) || null,
+    driver: (formData.get('driver') as string) || null,
+    status: (formData.get('status') as 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED') || 'COMPLETED',
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = createProcurementTripSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  try {
+    const tripNumber = await generateTripNumber()
+    const tripDate = new Date(validated.data.tripDate)
+
+    const trip = await db.procurementTrip.create({
+      data: {
+        tripNumber,
+        tripDate,
+        village: validated.data.village.trim(),
+        vehicle: validated.data.vehicle?.trim() || null,
+        driver: validated.data.driver?.trim() || null,
+        status: validated.data.status,
+        notes: validated.data.notes?.trim() || null,
+      },
+    })
+
+    revalidatePath('/purchases')
+    revalidatePath('/purchases/trips')
+    revalidatePath('/purchases/villages')
+    return { success: true, tripId: trip.id }
+  } catch (err: unknown) {
+    console.error('Error creating procurement trip:', err)
+    return { error: err instanceof Error ? err.message : 'Failed to create procurement trip.' }
+  }
+}
+
+export async function updateProcurementTripStatusAction(
+  tripId: string,
+  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED'
+): Promise<ActionState> {
+  await requireAuth()
+
+  try {
+    await db.procurementTrip.update({
+      where: { id: tripId },
+      data: { status },
+    })
+
+    revalidatePath('/purchases/trips')
+    revalidatePath(`/purchases/trips/${tripId}`)
+    return { success: true }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to update trip status.' }
+  }
+}
+

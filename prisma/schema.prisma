@@ -163,6 +163,26 @@ model StorageLocation {
   @@map("storage_locations")
 }
 
+model ProcurementTrip {
+  id          String           @id @default(cuid())
+  tripNumber  String           @unique @map("trip_number")
+  tripDate    DateTime         @default(now()) @map("trip_date")
+  village     String
+  vehicle     String?
+  driver      String?
+  status      ProcessingStatus @default(COMPLETED)
+  notes       String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  purchases Purchase[]
+  expenses  Expense[]
+
+  @@index([tripDate])
+  @@index([village])
+  @@map("procurement_trips")
+}
+
 model Purchase {
   id                   String           @id @default(cuid())
   purchaseNumber       String           @unique @map("purchase_number")
@@ -172,6 +192,7 @@ model Purchase {
   sourceType           SourceType       @default(DIRECT_FARMER) @map("source_type")
   brokerId             String?          @map("broker_id")
   broker               Contact?         @relation("BrokerPurchases", fields: [brokerId], references: [id])
+  village              String?
   variety              String           @default("TMV-2")
   quality              String?
   sizeGrade            String?          @map("size_grade")
@@ -186,6 +207,12 @@ model Purchase {
   amountPaid           Decimal          @default(0) @map("amount_paid") @db.Decimal(14, 2)
   amountDue            Decimal          @map("amount_due") @db.Decimal(14, 2)
   paymentStatus        PaymentStatus    @default(UNPAID) @map("payment_status")
+  sampleTested         Boolean          @default(false) @map("sample_tested")
+  sampleWeightGrams    Decimal?         @map("sample_weight_grams") @db.Decimal(8, 2)
+  kernelWeightGrams    Decimal?         @map("kernel_weight_grams") @db.Decimal(8, 2)
+  kernelPercentage     Decimal?         @map("kernel_percentage") @db.Decimal(5, 2)
+  procurementTripId    String?          @map("procurement_trip_id")
+  procurementTrip      ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
   notes                String?
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
@@ -200,6 +227,8 @@ model Purchase {
   @@index([storageLocationId])
   @@index([sourceType])
   @@index([stockState])
+  @@index([village])
+  @@index([procurementTripId])
   @@map("purchases")
 }
 
@@ -435,15 +464,18 @@ model Expense {
   amountDue     Decimal         @default(0) @map("amount_due") @db.Decimal(12, 2)
   paymentStatus PaymentStatus   @default(UNPAID) @map("payment_status")
   paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
-  notes         String?
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
+  procurementTripId String?          @map("procurement_trip_id")
+  procurementTrip   ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
+  notes             String?
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
 
   payments ExpensePayment[]
 
   @@index([expenseDate])
   @@index([category])
   @@index([paymentStatus])
+  @@index([procurementTripId])
   @@map("expenses")
 }
 

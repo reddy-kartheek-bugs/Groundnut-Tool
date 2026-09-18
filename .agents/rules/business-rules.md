@@ -68,6 +68,13 @@ A procurement trip may contain multiple separate purchase records.
 
 Each supplier transaction remains separate.
 
+### Procurement Intelligence & 100g Sample Testing
+
+- Farmer Profile: Aggregates historical volume, average purchase rates, 100g sample cracking yield, quality breakdown, and village history per farmer contact.
+- Village Intelligence: Aggregates volume, rates, quality distribution, and 100g sample yield across sourcing origins. Missing village data is explicitly tracked under "Unknown / Not recorded".
+- 100g Raw Pod Sample: Pod cracking test recording sample pod weight (g), kernel weight extracted (g), and derived kernel percentage `(kernelWeightGrams / sampleWeightGrams) * 100`. Missing sample data is explicitly marked as "No sample recorded". No AI or subjective rankings ("best/worst") are permitted.
+- Procurement Trips: Coordinates multi-farmer sourcing runs and links related operating expenses (transport freight, loading hamali, fuel, driver bhatta) to calculate all-in landed trip costs and landed cost per bag.
+
 ## Processing
 
 Processing supports:

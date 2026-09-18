@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import { getContactById } from '@/modules/contacts/queries'
-import { getPurchases } from '@/modules/procurement/queries'
+import { getPurchases, getFarmerProcurementProfile } from '@/modules/procurement/queries'
 import { getSales } from '@/modules/sales/queries'
 import DeleteContactButton from './delete-contact-button'
 import { EditContactModal } from './edit-contact-modal'
+import { FarmerProcurementProfile } from './farmer-procurement-profile'
 import {
   ArrowLeft,
   Phone,
@@ -43,7 +44,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
-  const [purchases, sales, processings] = await Promise.all([
+  const [purchases, sales, processings, farmerProfile] = await Promise.all([
     getPurchases({ supplierId: id }),
     getSales({ customerId: id }),
     db.processing.findMany({
@@ -55,6 +56,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
       },
       orderBy: { processingDate: 'desc' },
     }),
+    getFarmerProcurementProfile(id),
   ])
 
   const totalPurchaseAmount = purchases.reduce((acc, p) => acc + Number(p.totalAmount), 0)
@@ -298,6 +300,11 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           </div>
         </div>
       </div>
+
+      {/* Dedicated Farmer Procurement Intelligence Profile */}
+      {farmerProfile && (farmerProfile.totalPurchases > 0 || contact.contactType === 'FARMER' || contact.contactType === 'BOTH') && (
+        <FarmerProcurementProfile profile={farmerProfile} />
+      )}
     </div>
   )
 }
