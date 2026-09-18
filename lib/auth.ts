@@ -52,15 +52,18 @@ export async function createSession(
 ) {
   const expiresAt = Date.now() + SESSION_DURATION_MS
   const sessionToken = await encrypt({ userId, email, name, role, tokenVersion, expiresAt })
-  const cookieStore = await cookies()
-
-  cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    expires: new Date(expiresAt),
-  })
+  try {
+    const cookieStore = await cookies()
+    cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      expires: new Date(expiresAt),
+    })
+  } catch {
+    // Gracefully handle execution outside Next.js request context (e.g. tests/scripts)
+  }
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
@@ -86,10 +89,10 @@ export async function getSession(): Promise<SessionPayload | null> {
   try {
     const user = await db.user.findUnique({
       where: { id: session.userId },
-      select: { tokenVersion: true, role: true, name: true, email: true },
+      select: { tokenVersion: true, role: true, name: true, email: true, isActive: true },
     })
 
-    if (!user || user.tokenVersion !== (session.tokenVersion ?? 1)) {
+    if (!user || !user.isActive || user.tokenVersion !== (session.tokenVersion ?? 1)) {
       await destroySession()
       return null
     }
@@ -108,15 +111,19 @@ export async function getSession(): Promise<SessionPayload | null> {
 }
 
 export async function destroySession() {
-  const cookieStore = await cookies()
-  cookieStore.delete(SESSION_COOKIE_NAME)
-  cookieStore.set(SESSION_COOKIE_NAME, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  })
+  try {
+    const cookieStore = await cookies()
+    cookieStore.delete(SESSION_COOKIE_NAME)
+    cookieStore.set(SESSION_COOKIE_NAME, '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    })
+  } catch {
+    // Gracefully handle execution outside Next.js request context (e.g. tests/scripts)
+  }
 }
 
 export async function requireAuth(): Promise<SessionPayload> {
@@ -131,6 +138,14 @@ export async function requireAdmin(): Promise<SessionPayload> {
   const session = await requireAuth()
   if (session.role !== 'ADMIN') {
     redirect('/purchases')
+  }
+  return session
+}
+
+export async function assertAdmin(): Promise<SessionPayload> {
+  const session = await getSession()
+  if (!session || session.role !== 'ADMIN') {
+    throw new Error('Unauthorized: Admin access required.')
   }
   return session
 }

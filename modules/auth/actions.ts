@@ -33,11 +33,16 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
   const { email, password } = validated.data
 
-  const headerStore = await headers()
-  const clientIp =
-    headerStore.get('x-forwarded-for')?.split(',')[0].trim() ||
-    headerStore.get('x-real-ip') ||
-    '127.0.0.1'
+  let clientIp = '127.0.0.1'
+  try {
+    const headerStore = await headers()
+    clientIp =
+      headerStore.get('x-forwarded-for')?.split(',')[0].trim() ||
+      headerStore.get('x-real-ip') ||
+      '127.0.0.1'
+  } catch {
+    clientIp = '127.0.0.1'
+  }
   const rateLimitKey = `${clientIp}:${email.toLowerCase()}`
 
   // 1. Enforce rate limiting against repeated brute force attempts
@@ -66,6 +71,12 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
       recordFailedAttempt(rateLimitKey)
       return {
         error: 'Invalid email address or password.',
+      }
+    }
+
+    if (!user.isActive) {
+      return {
+        error: 'Your account has been deactivated. Please contact an administrator.',
       }
     }
 
