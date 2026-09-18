@@ -87,7 +87,7 @@ export async function getSession(): Promise<SessionPayload | null> {
 
   // Server-side Session Invalidation check against DB tokenVersion
   try {
-    const user = (await db.user.findUnique({
+    const user = (await (db.user as any).findUnique({
       where: { id: session.userId },
       select: {
         tokenVersion: true,
@@ -95,7 +95,7 @@ export async function getSession(): Promise<SessionPayload | null> {
         name: true,
         email: true,
         isActive: true,
-      } as Record<string, boolean>,
+      },
     })) as {
       tokenVersion: number
       role: 'ADMIN' | 'DATA_ENTRY'
