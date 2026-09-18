@@ -936,23 +936,68 @@ export async function getFarmersProcurementDirectory(options?: {
   })
 }
 
-export async function getUnlinkedPurchases() {
-  return await db.purchase.findMany({
+export type UnlinkedPurchaseItem = {
+  id: string
+  purchaseNumber: string
+  purchaseDate: string
+  supplier: {
+    id: string
+    name: string
+  }
+  variety: string
+  equivalentBags: number
+  totalAmount: number
+}
+
+export async function getUnlinkedPurchases(): Promise<UnlinkedPurchaseItem[]> {
+  const purchases = await db.purchase.findMany({
     where: { procurementTripId: null },
     include: {
-      supplier: true,
+      supplier: {
+        select: { id: true, name: true },
+      },
     },
     orderBy: { purchaseDate: 'desc' },
   })
+
+  return purchases.map((p) => ({
+    id: p.id,
+    purchaseNumber: p.purchaseNumber,
+    purchaseDate: p.purchaseDate.toISOString(),
+    supplier: {
+      id: p.supplier.id,
+      name: p.supplier.name,
+    },
+    variety: p.variety,
+    equivalentBags: Number(p.equivalentBags),
+    totalAmount: Number(p.totalAmount),
+  }))
 }
 
-export async function getUnlinkedExpenses() {
+export type UnlinkedExpenseItem = {
+  id: string
+  expenseDate: string
+  category: string
+  description: string
+  amount: number
+}
+
+export async function getUnlinkedExpenses(): Promise<UnlinkedExpenseItem[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
-  return await expenseDelegate.findMany({
+  const expenses = await expenseDelegate.findMany({
     where: { procurementTripId: null },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
   })
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return expenses.map((e: any) => ({
+    id: e.id,
+    expenseDate: (e.expenseDate instanceof Date ? e.expenseDate : new Date(e.expenseDate)).toISOString(),
+    category: e.category,
+    description: e.description,
+    amount: Number(e.amount),
+  }))
 }
 
 

@@ -168,12 +168,22 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
       <PurchaseTripCard
         purchaseId={purchase.id}
         purchaseNumber={purchase.purchaseNumber}
-        currentTrip={purchase.procurementTrip}
+        currentTrip={
+          purchase.procurementTrip
+            ? {
+                id: purchase.procurementTrip.id,
+                tripNumber: purchase.procurementTrip.tripNumber,
+                village: purchase.procurementTrip.village,
+                vehicle: purchase.procurementTrip.vehicle,
+                driver: purchase.procurementTrip.driver,
+              }
+            : null
+        }
         availableTrips={allTrips.map((t) => ({
           id: t.id,
           tripNumber: t.tripNumber,
           village: t.village,
-          tripDate: t.tripDate,
+          tripDate: (t.tripDate instanceof Date ? t.tripDate : new Date(t.tripDate)).toISOString(),
         }))}
       />
 

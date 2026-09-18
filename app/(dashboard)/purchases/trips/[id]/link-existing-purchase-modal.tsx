@@ -4,23 +4,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Link as LinkIcon, X, Loader2, Wheat } from 'lucide-react'
 import { linkPurchaseToTripAction } from '@/modules/procurement/actions'
-
-interface UnlinkedPurchase {
-  id: string
-  purchaseNumber: string
-  purchaseDate: Date | string
-  supplier: {
-    name: string
-  }
-  variety: string
-  equivalentBags: unknown
-  totalAmount: unknown
-}
+import type { UnlinkedPurchaseItem } from '@/modules/procurement/queries'
 
 interface LinkExistingPurchaseModalProps {
   tripId: string
   tripNumber: string
-  unlinkedPurchases: UnlinkedPurchase[]
+  unlinkedPurchases: UnlinkedPurchaseItem[]
 }
 
 export function LinkExistingPurchaseModal({

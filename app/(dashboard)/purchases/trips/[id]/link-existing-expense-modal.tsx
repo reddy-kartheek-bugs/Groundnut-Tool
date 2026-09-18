@@ -4,19 +4,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Link as LinkIcon, X, Loader2, Receipt } from 'lucide-react'
 import { linkExpenseToTripAction } from '@/modules/procurement/actions'
-
-interface UnlinkedExpense {
-  id: string
-  expenseDate: Date | string
-  category: string
-  description: string
-  amount: unknown
-}
+import type { UnlinkedExpenseItem } from '@/modules/procurement/queries'
 
 interface LinkExistingExpenseModalProps {
   tripId: string
   tripNumber: string
-  unlinkedExpenses: UnlinkedExpense[]
+  unlinkedExpenses: UnlinkedExpenseItem[]
 }
 
 export function LinkExistingExpenseModal({
