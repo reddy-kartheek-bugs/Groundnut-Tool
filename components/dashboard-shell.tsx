@@ -366,7 +366,7 @@ export default function DashboardShell({
           isSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'
         )}
       >
-        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full">
+        <main className="flex-1 p-4 sm:p-6 md:p-8 w-full">
           {children}
         </main>
       </div>
