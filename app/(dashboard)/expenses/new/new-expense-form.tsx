@@ -63,7 +63,12 @@ const categoryOptions: {
   },
 ]
 
-export function NewExpenseForm() {
+interface NewExpenseFormProps {
+  trips?: Array<{ id: string; tripNumber: string; village: string }>
+  initialTripId?: string
+}
+
+export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProps = {}) {
   const router = useRouter()
 
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0])
@@ -75,6 +80,7 @@ export function NewExpenseForm() {
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
+  const [procurementTripId, setProcurementTripId] = useState(initialTripId || '')
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -120,6 +126,7 @@ export function NewExpenseForm() {
       if (reference.trim()) formData.append('reference', reference.trim())
     }
     if (notes.trim()) formData.append('notes', notes.trim())
+    if (procurementTripId.trim()) formData.append('procurementTripId', procurementTripId.trim())
 
     const res = await createExpenseAction(null, formData)
     setLoading(false)
@@ -128,7 +135,11 @@ export function NewExpenseForm() {
       setError(res.error)
       if (res.fieldErrors) setFieldErrors(res.fieldErrors)
     } else {
-      router.push('/expenses')
+      if (procurementTripId.trim()) {
+        router.push(`/purchases/trips/${procurementTripId.trim()}`)
+      } else {
+        router.push('/expenses')
+      }
       router.refresh()
     }
   }
@@ -360,6 +371,30 @@ export function NewExpenseForm() {
               <p className="text-xs text-[#B94A4A] mt-1">{fieldErrors.description[0]}</p>
             )}
           </div>
+
+          {trips.length > 0 && (
+            <div>
+              <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 text-[#3F6B3A]" />
+                <span>Link to Procurement Trip (Optional)</span>
+              </label>
+              <select
+                value={procurementTripId}
+                onChange={(e) => setProcurementTripId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] cursor-pointer"
+              >
+                <option value="">-- None (General Operating Expense) --</option>
+                {trips.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.tripNumber} ({t.village})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-[#65705F] mt-1">
+                Associates this transport, labour, or fuel expense directly with the field procurement trip.
+              </p>
+            </div>
+          )}
         </div>
 
         <div>

@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { getPurchaseById } from '@/modules/procurement/queries'
+import { getPurchaseById, getProcurementTrips } from '@/modules/procurement/queries'
 import RecordPaymentModal from './record-payment-modal'
+import { PurchaseTripCard } from './purchase-trip-card'
 import {
   ArrowLeft,
   ShoppingBag,
@@ -36,7 +37,10 @@ interface PurchaseDetailPageProps {
 
 export default async function PurchaseDetailPage({ params }: PurchaseDetailPageProps) {
   const { id } = await params
-  const purchase = await getPurchaseById(id)
+  const [purchase, allTrips] = await Promise.all([
+    getPurchaseById(id),
+    getProcurementTrips(),
+  ])
 
   if (!purchase) {
     notFound()
@@ -159,6 +163,19 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
           </p>
         </div>
       </div>
+
+      {/* Procurement Trip Logistics Link & Action Card */}
+      <PurchaseTripCard
+        purchaseId={purchase.id}
+        purchaseNumber={purchase.purchaseNumber}
+        currentTrip={purchase.procurementTrip}
+        availableTrips={allTrips.map((t) => ({
+          id: t.id,
+          tripNumber: t.tripNumber,
+          village: t.village,
+          tripDate: t.tripDate,
+        }))}
+      />
 
       {/* Digital Patti Transaction Details */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-6">

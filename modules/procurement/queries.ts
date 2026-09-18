@@ -936,4 +936,23 @@ export async function getFarmersProcurementDirectory(options?: {
   })
 }
 
+export async function getUnlinkedPurchases() {
+  return await db.purchase.findMany({
+    where: { procurementTripId: null },
+    include: {
+      supplier: true,
+    },
+    orderBy: { purchaseDate: 'desc' },
+  })
+}
+
+export async function getUnlinkedExpenses() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const expenseDelegate = (db as any).expense
+  return await expenseDelegate.findMany({
+    where: { procurementTripId: null },
+    orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
+  })
+}
+
 

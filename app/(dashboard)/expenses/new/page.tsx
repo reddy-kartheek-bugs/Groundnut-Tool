@@ -1,10 +1,25 @@
 import Link from 'next/link'
 import { ArrowLeft, Receipt } from 'lucide-react'
 import { NewExpenseForm } from './new-expense-form'
+import { getProcurementTrips } from '@/modules/procurement/queries'
 
 export const dynamic = 'force-dynamic'
 
-export default function NewExpensePage() {
+interface NewExpensePageProps {
+  searchParams: Promise<{
+    tripId?: string
+  }>
+}
+
+export default async function NewExpensePage({ searchParams }: NewExpensePageProps) {
+  const params = await searchParams
+  const trips = await getProcurementTrips()
+  const tripsList = trips.map((t) => ({
+    id: t.id,
+    tripNumber: t.tripNumber,
+    village: t.village,
+  }))
+
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
       {/* Top Header */}
@@ -26,7 +41,7 @@ export default function NewExpensePage() {
         </div>
       </div>
 
-      <NewExpenseForm />
+      <NewExpenseForm trips={tripsList} initialTripId={params.tripId} />
     </div>
   )
 }

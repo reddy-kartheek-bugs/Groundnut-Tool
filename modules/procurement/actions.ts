@@ -589,3 +589,69 @@ export async function updateProcurementTripStatusAction(
   }
 }
 
+export async function linkPurchaseToTripAction(
+  purchaseId: string,
+  tripId: string | null
+): Promise<ActionState> {
+  await requireAuth()
+
+  try {
+    const existing = await db.purchase.findUnique({
+      where: { id: purchaseId },
+      select: { procurementTripId: true },
+    })
+
+    await db.purchase.update({
+      where: { id: purchaseId },
+      data: { procurementTripId: tripId },
+    })
+
+    revalidatePath('/purchases')
+    revalidatePath(`/purchases/${purchaseId}`)
+    revalidatePath('/purchases/trips')
+    if (tripId) {
+      revalidatePath(`/purchases/trips/${tripId}`)
+    }
+    if (existing?.procurementTripId && existing.procurementTripId !== tripId) {
+      revalidatePath(`/purchases/trips/${existing.procurementTripId}`)
+    }
+    return { success: true }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to link purchase to trip.' }
+  }
+}
+
+export async function linkExpenseToTripAction(
+  expenseId: string,
+  tripId: string | null
+): Promise<ActionState> {
+  await requireAuth()
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const expenseDelegate = (db as any).expense
+    const existing = await expenseDelegate.findUnique({
+      where: { id: expenseId },
+      select: { procurementTripId: true },
+    })
+
+    await expenseDelegate.update({
+      where: { id: expenseId },
+      data: { procurementTripId: tripId },
+    })
+
+    revalidatePath('/expenses')
+    revalidatePath('/money')
+    revalidatePath('/purchases/trips')
+    if (tripId) {
+      revalidatePath(`/purchases/trips/${tripId}`)
+    }
+    if (existing?.procurementTripId && existing.procurementTripId !== tripId) {
+      revalidatePath(`/purchases/trips/${existing.procurementTripId}`)
+    }
+    return { success: true }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to link expense to trip.' }
+  }
+}
+

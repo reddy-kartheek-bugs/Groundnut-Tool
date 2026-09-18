@@ -438,9 +438,17 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#283128]">
-                        {purchase.supplier.name}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold text-[#283128]">
+                          {purchase.supplier.name}
+                        </span>
+                        {purchase.procurementTrip && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-[#EBF2E8] text-[#3F6B3A] font-bold border border-[#C6DCC3]">
+                            <Truck className="w-2.5 h-2.5" />
+                            <span>{purchase.procurementTrip.tripNumber}</span>
+                          </span>
+                        )}
+                      </div>
                       <span className="text-sm font-bold text-[#283128]">
                         ₹{total.toLocaleString('en-IN')}
                       </span>
@@ -541,10 +549,16 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                           <div className="text-xs text-[#C8943D] font-medium mt-0.5">Broker: {purchase.broker.name}</div>
                         )}
                         {purchase.procurementTrip && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] bg-[#3F6B3A]/10 text-[#3F6B3A] font-semibold mt-0.5">
-                            <Truck className="w-2.5 h-2.5" />
-                            <span>{purchase.procurementTrip.tripNumber}</span>
-                          </span>
+                          <div className="mt-1">
+                            <Link
+                              href={`/purchases/trips/${purchase.procurementTrip.id}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-[#EBF2E8] hover:bg-[#3F6B3A] text-[#3F6B3A] hover:text-white font-bold border border-[#C6DCC3] transition-colors"
+                              title={`View procurement trip ${purchase.procurementTrip.tripNumber}`}
+                            >
+                              <Truck className="w-2.5 h-2.5" />
+                              <span>{purchase.procurementTrip.tripNumber}</span>
+                            </Link>
+                          </div>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-[#283128]">

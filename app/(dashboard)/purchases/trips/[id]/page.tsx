@@ -12,9 +12,16 @@ import {
   Wheat,
   ChevronRight,
 } from 'lucide-react'
-import { getProcurementTripById } from '@/modules/procurement/queries'
+import {
+  getProcurementTripById,
+  getUnlinkedPurchases,
+  getUnlinkedExpenses,
+} from '@/modules/procurement/queries'
 import { TripStatusUpdater } from './trip-status-updater'
 import { AddTripExpenseModal } from './add-trip-expense-modal'
+import { LinkExistingPurchaseModal } from './link-existing-purchase-modal'
+import { LinkExistingExpenseModal } from './link-existing-expense-modal'
+import { UnlinkItemButton } from './unlink-item-button'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +34,11 @@ interface TripDetailPageProps {
 
 export default async function ProcurementTripDetailPage({ params }: TripDetailPageProps) {
   const { id } = await params
-  const trip = await getProcurementTripById(id)
+  const [trip, unlinkedPurchases, unlinkedExpenses] = await Promise.all([
+    getProcurementTripById(id),
+    getUnlinkedPurchases(),
+    getUnlinkedExpenses(),
+  ])
 
   if (!trip) {
     notFound()
@@ -96,7 +107,12 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LinkExistingExpenseModal
+            tripId={trip.id}
+            tripNumber={trip.tripNumber}
+            unlinkedExpenses={unlinkedExpenses}
+          />
           <AddTripExpenseModal tripId={trip.id} tripNumber={trip.tripNumber} />
           <Link
             href={`/purchases/new?tripId=${trip.id}&village=${encodeURIComponent(village)}`}
@@ -193,7 +209,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
 
       {/* Linked Farmer Purchases Table */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DDD8C9] pb-3">
           <div className="flex items-center gap-2">
             <Wheat className="w-5 h-5 text-[#3F6B3A]" />
             <div>
@@ -205,22 +221,43 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
               </p>
             </div>
           </div>
-          <Link
-            href={`/purchases/new?tripId=${trip.id}&village=${encodeURIComponent(village)}`}
-            className="px-3 py-1.5 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#3F6B3A] border border-[#DDD8C9] hover:border-[#C6DCC3] rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Purchase</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <LinkExistingPurchaseModal
+              tripId={trip.id}
+              tripNumber={trip.tripNumber}
+              unlinkedPurchases={unlinkedPurchases}
+            />
+            <Link
+              href={`/purchases/new?tripId=${trip.id}&village=${encodeURIComponent(village)}`}
+              className="px-3 py-1.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1 shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Purchase</span>
+            </Link>
+          </div>
         </div>
 
         {purchases.length === 0 ? (
-          <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-2">
+          <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-3">
             <Wheat className="w-8 h-8 text-[#65705F] mx-auto" />
             <p className="text-sm font-bold text-[#283128]">No purchases linked to this trip yet</p>
-            <p className="text-xs text-[#65705F]">
-              Click &quot;Add Purchase to Trip&quot; above to log individual farmer weighments.
+            <p className="text-xs text-[#65705F] max-w-md mx-auto">
+              Link an existing purchase bill or record a new farmer purchase for this trip.
             </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <LinkExistingPurchaseModal
+                tripId={trip.id}
+                tripNumber={trip.tripNumber}
+                unlinkedPurchases={unlinkedPurchases}
+              />
+              <Link
+                href={`/purchases/new?tripId=${trip.id}&village=${encodeURIComponent(village)}`}
+                className="px-3.5 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add New Purchase</span>
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#DDD8C9]">
@@ -235,7 +272,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                   <th className="py-2.5 px-3 text-right">100g Sample</th>
                   <th className="py-2.5 px-3 text-right">Total Amount</th>
                   <th className="py-2.5 px-3 text-center">Payment</th>
-                  <th className="py-2.5 px-2 text-center"></th>
+                  <th className="py-2.5 px-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -318,14 +355,21 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                         </span>
                       </td>
 
-                      <td className="py-2.5 px-2 text-center">
-                        <Link
-                          href={`/purchases/${p.id}`}
-                          className="p-1 inline-flex text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded"
-                          title="View Purchase Patti"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </Link>
+                      <td className="py-2.5 px-3 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <UnlinkItemButton
+                            itemId={p.id}
+                            itemType="PURCHASE"
+                            itemLabel={p.purchaseNumber}
+                          />
+                          <Link
+                            href={`/purchases/${p.id}`}
+                            className="p-1 inline-flex text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded"
+                            title="View Purchase Patti"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -338,7 +382,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
 
       {/* Trip Operating Expenses Table */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DDD8C9] pb-3">
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#8A5A32]" />
             <div>
@@ -350,16 +394,31 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
               </p>
             </div>
           </div>
-          <AddTripExpenseModal tripId={trip.id} tripNumber={trip.tripNumber} />
+          <div className="flex items-center gap-2">
+            <LinkExistingExpenseModal
+              tripId={trip.id}
+              tripNumber={trip.tripNumber}
+              unlinkedExpenses={unlinkedExpenses}
+            />
+            <AddTripExpenseModal tripId={trip.id} tripNumber={trip.tripNumber} />
+          </div>
         </div>
 
         {expenses.length === 0 ? (
-          <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-2">
+          <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-3">
             <Receipt className="w-8 h-8 text-[#65705F] mx-auto" />
             <p className="text-sm font-bold text-[#283128]">No operating expenses recorded for this trip</p>
-            <p className="text-xs text-[#65705F]">
-              Click &quot;Add Trip Expense&quot; above to log transport freight or loading labour.
+            <p className="text-xs text-[#65705F] max-w-md mx-auto">
+              Link an unassigned freight or labour expense or record a new one for this trip.
             </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <LinkExistingExpenseModal
+                tripId={trip.id}
+                tripNumber={trip.tripNumber}
+                unlinkedExpenses={unlinkedExpenses}
+              />
+              <AddTripExpenseModal tripId={trip.id} tripNumber={trip.tripNumber} />
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#DDD8C9]">
@@ -373,6 +432,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                   <th className="py-2.5 px-3 text-right">Paid</th>
                   <th className="py-2.5 px-3 text-right">Due</th>
                   <th className="py-2.5 px-3 text-center">Status</th>
+                  <th className="py-2.5 px-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -424,6 +484,14 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                         >
                           {exp.paymentStatus}
                         </span>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-center">
+                        <UnlinkItemButton
+                          itemId={exp.id}
+                          itemType="EXPENSE"
+                          itemLabel={exp.description}
+                        />
                       </td>
                     </tr>
                   )

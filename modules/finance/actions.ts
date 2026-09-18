@@ -35,6 +35,7 @@ export async function createExpenseAction(
     paymentMethod: (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER' | null) || null,
     reference: (formData.get('reference') as string) || null,
     notes: (formData.get('notes') as string) || null,
+    procurementTripId: (formData.get('procurementTripId') as string) || null,
   }
 
   const validated = createExpenseSchema.safeParse(rawData)
@@ -89,6 +90,10 @@ export async function createExpenseAction(
     safeRevalidatePath('/money')
     safeRevalidatePath('/reports')
     safeRevalidatePath('/')
+    safeRevalidatePath('/purchases/trips')
+    if (data.procurementTripId) {
+      safeRevalidatePath(`/purchases/trips/${data.procurementTripId}`)
+    }
 
     return { success: true, expenseId: createdExpenseId }
   } catch (err) {
