@@ -50,7 +50,8 @@ export const db = (() => {
     !('sale' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
     !('worker' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
     !('expense' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
-    !('expensePayment' in (globalForPrisma.prisma as unknown as Record<string, unknown>))
+    !('expensePayment' in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
+    !('procurementTrip' in (globalForPrisma.prisma as unknown as Record<string, unknown>))
   ) {
     globalForPrisma.prisma = createPrismaClient()
   }
