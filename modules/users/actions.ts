@@ -94,8 +94,8 @@ export async function createUserAction(
         email,
         passwordHash,
         role,
-        isActive,
         tokenVersion: 1,
+        isActive,
       },
     })
 

@@ -14,8 +14,8 @@ export async function getAllUsers(): Promise<SafeUser[]> {
   const users = await db.user.findMany({
     select: {
       id: true,
-      email: true,
       name: true,
+      email: true,
       role: true,
       isActive: true,
       createdAt: true,

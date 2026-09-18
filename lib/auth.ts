@@ -89,7 +89,13 @@ export async function getSession(): Promise<SessionPayload | null> {
   try {
     const user = await db.user.findUnique({
       where: { id: session.userId },
-      select: { tokenVersion: true, role: true, name: true, email: true, isActive: true },
+      select: {
+        tokenVersion: true,
+        role: true,
+        name: true,
+        email: true,
+        isActive: true,
+      },
     })
 
     if (!user || !user.isActive || user.tokenVersion !== (session.tokenVersion ?? 1)) {
