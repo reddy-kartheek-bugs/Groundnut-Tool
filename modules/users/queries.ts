@@ -20,11 +20,11 @@ export async function getAllUsers(): Promise<SafeUser[]> {
       isActive: true,
       createdAt: true,
       updatedAt: true,
-    },
+    } as Record<string, boolean>,
     orderBy: { createdAt: 'desc' },
   })
 
-  return users as SafeUser[]
+  return users as unknown as SafeUser[]
 }
 
 export async function getUserById(id: string): Promise<SafeUser | null> {
@@ -38,10 +38,10 @@ export async function getUserById(id: string): Promise<SafeUser | null> {
       isActive: true,
       createdAt: true,
       updatedAt: true,
-    },
+    } as Record<string, boolean>,
   })
 
-  return user as SafeUser | null
+  return user as unknown as SafeUser | null
 }
 
 export async function getActiveAdminCount(): Promise<number> {
@@ -49,6 +49,6 @@ export async function getActiveAdminCount(): Promise<number> {
     where: {
       role: 'ADMIN',
       isActive: true,
-    },
+    } as Record<string, unknown>,
   })
 }

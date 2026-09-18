@@ -44,6 +44,18 @@ async function requireAdminSession() {
   return session
 }
 
+interface DbUserRecord {
+  id: string
+  email: string
+  name: string
+  role: 'ADMIN' | 'DATA_ENTRY'
+  isActive: boolean
+  tokenVersion: number
+  passwordHash: string
+  createdAt: Date
+  updatedAt: Date
+}
+
 /**
  * Create a new user (Admin-only).
  */
@@ -88,7 +100,11 @@ export async function createUserAction(
     // Hash password with bcrypt
     const passwordHash = await bcrypt.hash(password, 10)
 
-    const newUser = await db.user.create({
+    const userCreator = db.user.create as unknown as (args: {
+      data: Record<string, unknown>
+    }) => Promise<DbUserRecord>
+
+    const newUser = await userCreator({
       data: {
         name,
         email,
@@ -150,9 +166,9 @@ export async function updateUserAction(
   const { id, name, role, isActive } = validated.data
 
   try {
-    const targetUser = await db.user.findUnique({
+    const targetUser = (await db.user.findUnique({
       where: { id },
-    })
+    })) as DbUserRecord | null
 
     if (!targetUser) {
       return { error: 'User not found.' }
@@ -176,7 +192,12 @@ export async function updateUserAction(
     const shouldRevokeSessions =
       targetUser.role !== role || (targetUser.isActive && !isActive)
 
-    const updatedUser = await db.user.update({
+    const userUpdater = db.user.update as unknown as (args: {
+      where: { id: string }
+      data: Record<string, unknown>
+    }) => Promise<DbUserRecord>
+
+    const updatedUser = await userUpdater({
       where: { id },
       data: {
         name,
@@ -226,9 +247,9 @@ export async function toggleUserStatusAction(userId: string): Promise<{
   }
 
   try {
-    const targetUser = await db.user.findUnique({
+    const targetUser = (await db.user.findUnique({
       where: { id: userId },
-    })
+    })) as DbUserRecord | null
 
     if (!targetUser) {
       return { success: false, error: 'User not found.' }
@@ -249,7 +270,12 @@ export async function toggleUserStatusAction(userId: string): Promise<{
     }
 
     // Increment tokenVersion when disabling so existing sessions are revoked immediately
-    const updatedUser = await db.user.update({
+    const userUpdater = db.user.update as unknown as (args: {
+      where: { id: string }
+      data: Record<string, unknown>
+    }) => Promise<DbUserRecord>
+
+    const updatedUser = await userUpdater({
       where: { id: userId },
       data: {
         isActive: nextStatus,
