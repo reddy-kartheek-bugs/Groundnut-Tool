@@ -25,6 +25,7 @@ import {
   calculateEquivalentBags,
   calculateSaleItemAmount,
 } from '@/modules/sales/rules'
+import CustomSelect from '@/components/ui/custom-select'
 
 export interface StockOption {
   id: string
@@ -80,6 +81,7 @@ export function NewSaleForm({
 }: NewSaleFormProps) {
   const router = useRouter()
 
+  const [customerList, setCustomerList] = useState<CustomerOption[]>(customers)
   const [customerId, setCustomerId] = useState(customers[0]?.id || '')
   const [saleDate, setSaleDate] = useState(new Date().toISOString().split('T')[0])
   const [initialPayment, setInitialPayment] = useState('')
@@ -207,13 +209,14 @@ export function NewSaleForm({
     if (!res.success) {
       setCustomerModalError(res.error || 'Failed to create customer')
     } else if (res.contact) {
-      customers.push({
+      const newCust: CustomerOption = {
         id: res.contact.id,
         name: res.contact.name,
         phone: res.contact.phone,
         location: res.contact.location,
         contactType: res.contact.contactType,
-      })
+      }
+      setCustomerList((prev) => [...prev, newCust])
       setCustomerId(res.contact.id)
       setIsCustomerModalOpen(false)
       setNewCustomerName('')
@@ -368,22 +371,21 @@ export function NewSaleForm({
               <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
                 B2B Customer *
               </label>
-              <select
+              <CustomSelect
+                name="customerId"
                 value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
+                onChange={setCustomerId}
+                options={customerList.map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                  subtitle: [c.location, c.phone].filter(Boolean).join(' • ') || undefined,
+                  badge: c.contactType === 'BOTH' ? 'Farmer & Trader' : c.contactType,
+                  badgeColor: c.contactType === 'CUSTOMER' ? 'blue' : 'green',
+                }))}
+                placeholder={customerList.length === 0 ? 'No customers found — click Quick Add' : 'Search & Select Customer...'}
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-              >
-                {customers.length === 0 ? (
-                  <option value="">No customers found — click Quick Add</option>
-                ) : (
-                  customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.phone ? `(${c.phone})` : ''} {c.location ? `— ${c.location}` : ''}
-                    </option>
-                  ))
-                )}
-              </select>
+                searchable
+              />
             </div>
 
             <div>

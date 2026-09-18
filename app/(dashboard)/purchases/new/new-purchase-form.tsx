@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface NewPurchaseFormProps {
   contacts: Contact[]
@@ -421,22 +422,23 @@ export default function NewPurchaseForm({
             </Link>
           </div>
 
-          <select
+          <CustomSelect
             name="supplierId"
             value={supplierId}
-            onChange={(e) => setSupplierId(e.target.value)}
-            className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
+            onChange={setSupplierId}
+            options={(suppliers.length > 0 ? suppliers : contacts).map((c) => ({
+              id: c.id,
+              label: c.name,
+              subtitle: c.location || undefined,
+              badge: c.contactType === 'BOTH' ? 'Farmer & Trader' : c.contactType,
+              badgeColor: c.contactType === 'FARMER' ? 'green' : c.contactType === 'BROKER' ? 'gold' : 'blue',
+            }))}
+            placeholder={stockState === 'RAW' ? 'Select Farmer / Supplier Contact...' : 'Select Trader Contact...'}
             required
-          >
-            <option value="">
-              {stockState === 'RAW' ? '-- Choose Farmer Contact --' : '-- Choose Trader Contact --'}
-            </option>
-            {(suppliers.length > 0 ? suppliers : contacts).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} {c.location ? `(${c.location})` : ''} — [{c.contactType}]
-              </option>
-            ))}
-          </select>
+            searchable
+            addNewUrl="/contacts/new"
+            addNewLabel="Add New Contact"
+          />
           {formState?.fieldErrors?.supplierId && (
             <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.supplierId[0]}</p>
           )}
@@ -449,20 +451,23 @@ export default function NewPurchaseForm({
               <UserCheck className="w-4 h-4" />
               <span>Select Broker</span> <span className="text-[#3F6B3A]">*</span>
             </label>
-            <select
+            <CustomSelect
               name="brokerId"
               value={brokerId}
-              onChange={(e) => setBrokerId(e.target.value)}
-              className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#E8D5AC] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#C8943D] text-sm font-medium"
+              onChange={setBrokerId}
+              options={brokers.map((b) => ({
+                id: b.id,
+                label: b.name,
+                subtitle: b.location || undefined,
+                badge: 'BROKER',
+                badgeColor: 'gold',
+              }))}
+              placeholder="Search & Select Broker Contact..."
               required={sourceType === 'BROKER'}
-            >
-              <option value="">-- Choose Broker Contact --</option>
-              {brokers.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} {b.location ? `(${b.location})` : ''}
-                </option>
-              ))}
-            </select>
+              searchable
+              addNewUrl="/contacts/new"
+              addNewLabel="Add New Broker"
+            />
             {formState?.fieldErrors?.brokerId && (
               <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.brokerId[0]}</p>
             )}

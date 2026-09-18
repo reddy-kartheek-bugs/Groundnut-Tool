@@ -247,7 +247,7 @@ export function NewRunForm({
                       }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                     >
-                      <option value="">-- Choose from Contacts or enter mill name below --</option>
+                      <option value="">Select registered contact (or enter custom mill below)...</option>
                       {contacts.filter((c) => c.contactType === 'EXTERNAL_MILL').length > 0 && (
                         <optgroup label="Registered External Mills">
                           {contacts
