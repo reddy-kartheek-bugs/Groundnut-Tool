@@ -58,6 +58,8 @@ export interface SaleListItem {
   amountDue: number
   paymentStatus: PaymentStatus
   notes: string | null
+  promisedPaymentDate?: Date | null
+  nextFollowUpDate?: Date | null
   createdAt: Date
   updatedAt: Date
   customer: {
@@ -197,6 +199,8 @@ export async function getSales(filter?: {
       amountDue,
       paymentStatus: sale.paymentStatus as PaymentStatus,
       notes: sale.notes,
+      promisedPaymentDate: sale.promisedPaymentDate ?? null,
+      nextFollowUpDate: sale.nextFollowUpDate ?? null,
       createdAt: sale.createdAt,
       updatedAt: sale.updatedAt,
       customer: sale.customer,

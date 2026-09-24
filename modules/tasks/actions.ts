@@ -70,6 +70,7 @@ export async function createTaskAction(
     relatedContactId: formData.get('relatedContactId') || null,
     relatedPurchaseId: formData.get('relatedPurchaseId') || null,
     relatedSaleId: formData.get('relatedSaleId') || null,
+    relatedExpenseId: formData.get('relatedExpenseId') || null,
   }
 
   const parsed = createTaskSchema.safeParse(rawData)
@@ -90,10 +91,12 @@ export async function createTaskAction(
     relatedContactId,
     relatedPurchaseId,
     relatedSaleId,
+    relatedExpenseId,
   } = parsed.data
 
   try {
-    await db.task.create({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (db as any).task.create({
       data: {
         title,
         dueDate: new Date(dueDate),
@@ -105,6 +108,7 @@ export async function createTaskAction(
         relatedContactId: relatedContactId && relatedContactId.trim() !== '' ? relatedContactId : null,
         relatedPurchaseId: relatedPurchaseId && relatedPurchaseId.trim() !== '' ? relatedPurchaseId : null,
         relatedSaleId: relatedSaleId && relatedSaleId.trim() !== '' ? relatedSaleId : null,
+        relatedExpenseId: relatedExpenseId && relatedExpenseId.trim() !== '' ? relatedExpenseId : null,
       },
     })
   } catch (err) {

@@ -16,10 +16,13 @@ import {
   ChevronRight,
   Activity,
   BarChart3,
+  CalendarClock,
+  Receipt,
 } from 'lucide-react'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getStockSummary } from '@/modules/inventory/queries'
+import { getPaymentFollowUpSummary } from '@/modules/finance/follow-up-queries'
 import {
   getTaskCounts,
   getTasks,
@@ -28,11 +31,13 @@ import {
 } from '@/modules/tasks/queries'
 import { completeTaskAction } from '@/modules/tasks/actions'
 import { requireAdmin } from '@/lib/auth'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
   await requireAdmin()
+  const { t, locale } = await getTranslations()
 
   const [
     receivables,
@@ -43,6 +48,7 @@ export default async function DashboardPage() {
     todayTasks,
     operations,
     recentActivity,
+    followUpSummary,
   ] = await Promise.all([
     getCustomerReceivablesSummary(),
     getPayablesSummary(),
@@ -52,6 +58,7 @@ export default async function DashboardPage() {
     getTasks({ view: 'TODAY', limit: 5 }),
     getDashboardOperations(),
     getRecentActivity(6),
+    getPaymentFollowUpSummary(),
   ])
 
   // Count items needing attention for Today's Priorities banner
@@ -69,13 +76,13 @@ export default async function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D] bg-[#FAF4E6] px-2.5 py-1 rounded-md border border-[#E8D5AC]">
-            Daily Business Control Center
+            {t('dashboard.title')}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#283128] tracking-tight mt-2">
-            Operations & Cashflow
+            {t('navigation.activeOperations')}
           </h1>
           <p className="text-xs sm:text-sm text-[#65705F] mt-0.5">
-            {new Date().toLocaleDateString('en-IN', {
+            {new Date().toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
@@ -91,7 +98,7 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record Sale</span>
+            <span>{t('dashboard.newSale')}</span>
           </Link>
 
           <Link
@@ -99,7 +106,7 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record Purchase</span>
+            <span>{t('dashboard.newPurchase')}</span>
           </Link>
 
           <Link
@@ -107,7 +114,7 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FFFDF7] text-[#283128] hover:bg-[#F7F4EA] border border-[#DDD8C9] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Task</span>
+            <span>{t('tasks.newTask')}</span>
           </Link>
 
           <Link
@@ -115,7 +122,7 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FAF4E6] text-[#3F6B3A] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <BarChart3 className="w-4 h-4 text-[#3F6B3A]" />
-            <span>View Reports</span>
+            <span>{t('reports.title')}</span>
           </Link>
         </div>
       </div>
@@ -125,11 +132,11 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#283128]">
-              Today&apos;s Priorities
+              {t('dashboard.todaysPriorities')}
             </span>
           </div>
           <span className="text-[11px] text-[#65705F]">
-            {taskCounts.totalActive} active task{taskCounts.totalActive === 1 ? '' : 's'}
+            {t('dashboard.activeTasks', { count: taskCounts.totalActive })}
           </span>
         </div>
 
@@ -141,12 +148,16 @@ export default async function DashboardPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF2F2] border border-[#F4C7C7] text-xs font-bold text-[#B94A4A] hover:bg-[#FCEAE8] transition-colors"
             >
               <AlertCircle className="w-4 h-4" />
-              <span>{taskCounts.overdue} Overdue Follow-up{taskCounts.overdue === 1 ? '' : 's'}</span>
+              <span>
+                {taskCounts.overdue === 1
+                  ? t('dashboard.overdueFollowUpPill', { count: 1 })
+                  : t('dashboard.overdueFollowUpPillPlural', { count: taskCounts.overdue })}
+              </span>
             </Link>
           ) : (
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EBF2E8] border border-[#C6DCC3] text-xs font-bold text-[#3F6B3A]">
               <CheckCircle2 className="w-4 h-4" />
-              <span>0 Overdue</span>
+              <span>{t('dashboard.zeroOverdue')}</span>
             </div>
           )}
 
@@ -156,7 +167,11 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] text-xs font-bold text-[#C8943D] hover:bg-[#F3E7C9] transition-colors"
           >
             <Clock className="w-4 h-4" />
-            <span>{taskCounts.today} Task{taskCounts.today === 1 ? '' : 's'} Due Today</span>
+            <span>
+              {taskCounts.today === 1
+                ? t('dashboard.tasksDueTodayPill', { count: 1 })
+                : t('dashboard.tasksDueTodayPillPlural', { count: taskCounts.today })}
+            </span>
           </Link>
 
           {/* Payments to Collect Pill */}
@@ -165,7 +180,11 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EBF2E8] border border-[#C6DCC3] text-xs font-bold text-[#3F6B3A] hover:bg-[#DDECD9] transition-colors"
           >
             <ArrowDownLeft className="w-4 h-4" />
-            <span>{totalCollectionsPending} Customer{totalCollectionsPending === 1 ? '' : 's'} to Collect From</span>
+            <span>
+              {totalCollectionsPending === 1
+                ? t('dashboard.customersToCollectPill', { count: 1 })
+                : t('dashboard.customersToCollectPillPlural', { count: totalCollectionsPending })}
+            </span>
           </Link>
 
           {/* Payments to Pay Pill */}
@@ -174,7 +193,11 @@ export default async function DashboardPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#DDD8C9] text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
           >
             <ArrowUpRight className="w-4 h-4" />
-            <span>{totalPayablesPending} Obligation{totalPayablesPending === 1 ? '' : 's'} to Pay</span>
+            <span>
+              {totalPayablesPending === 1
+                ? t('dashboard.obligationsToPayPill', { count: 1 })
+                : t('dashboard.obligationsToPayPillPlural', { count: totalPayablesPending })}
+            </span>
           </Link>
         </div>
       </div>
@@ -191,16 +214,18 @@ export default async function DashboardPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider block">
-                    To Receive
+                    {t('dashboard.toReceive')}
                   </span>
-                  <span className="text-[11px] text-[#65705F]">Customer credit receivables</span>
+                  <span className="text-[11px] text-[#65705F]">
+                    {t('dashboard.customerCreditReceivables')}
+                  </span>
                 </div>
               </div>
               <Link
                 href="/sales/receivables"
                 className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
               >
-                <span>Full Ledger</span>
+                <span>{t('dashboard.fullLedger')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -210,19 +235,21 @@ export default async function DashboardPage() {
                 ₹{receivables.totalReceivable.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-[#65705F] mt-1.5">
-                Outstanding across {receivables.activeDebtorsCount} customer{receivables.activeDebtorsCount === 1 ? '' : 's'}
+                {receivables.activeDebtorsCount === 1
+                  ? t('dashboard.outstandingAcrossSingle')
+                  : t('dashboard.outstandingAcross', { count: receivables.activeDebtorsCount })}
               </p>
             </div>
 
             {/* Top Debtors Mini List */}
             {receivables.debtors.length === 0 ? (
               <div className="mt-4 p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] text-xs text-[#65705F] text-center">
-                Nothing to collect right now. All customer accounts are clear.
+                {t('dashboard.nothingToCollect')}
               </div>
             ) : (
               <div className="mt-4 space-y-2">
                 <span className="text-[10px] font-bold uppercase text-[#65705F] tracking-wider block">
-                  Top Outstanding Dues
+                  {t('dashboard.topOutstandingDues')}
                 </span>
                 {receivables.debtors.slice(0, 3).map((d) => (
                   <div
@@ -232,7 +259,9 @@ export default async function DashboardPage() {
                     <div>
                       <span className="font-bold text-[#283128] block">{d.customer.name}</span>
                       <span className="text-[10px] text-[#65705F]">
-                        {d.salesCount} sale{d.salesCount === 1 ? '' : 's'}
+                        {d.salesCount === 1
+                          ? t('dashboard.salesCountLabelSingle')
+                          : t('dashboard.salesCountLabel', { count: d.salesCount })}
                         {d.customer.phone ? ` • ${d.customer.phone}` : ''}
                       </span>
                     </div>
@@ -244,7 +273,7 @@ export default async function DashboardPage() {
                         href={`/tasks/new?type=COLLECT_PAYMENT&contactId=${d.customer.id}`}
                         className="text-[10px] text-[#C8943D] hover:underline font-bold"
                       >
-                        + Follow-up
+                        {t('dashboard.followUpAdd')}
                       </Link>
                     </div>
                   </div>
@@ -256,13 +285,13 @@ export default async function DashboardPage() {
           <div className="mt-5 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
             <span className="text-[#65705F] flex items-center gap-1 text-[11px]">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#3F6B3A]" />
-              Live Ledger Balance
+              {t('dashboard.liveLedgerBalance')}
             </span>
             <Link
               href="/sales/new"
               className="text-xs font-bold text-[#3F6B3A] hover:underline"
             >
-              + Issue New Sale Patti
+              {t('dashboard.issueNewSalePatti')}
             </Link>
           </div>
         </div>
@@ -277,16 +306,18 @@ export default async function DashboardPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-[#B94A4A] uppercase tracking-wider block">
-                    To Pay
+                    {t('dashboard.toPay')}
                   </span>
-                  <span className="text-[11px] text-[#65705F]">Suppliers, mills & workforce</span>
+                  <span className="text-[11px] text-[#65705F]">
+                    {t('dashboard.suppliersMillsWorkforce')}
+                  </span>
                 </div>
               </div>
               <Link
                 href="/money"
                 className="text-xs font-bold text-[#B94A4A] hover:underline flex items-center gap-1"
               >
-                <span>Full Payables</span>
+                <span>{t('dashboard.fullPayables')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -296,34 +327,48 @@ export default async function DashboardPage() {
                 ₹{payables.totalPayablesDue.toLocaleString('en-IN')}
               </p>
               <p className="text-xs text-[#65705F] mt-1.5">
-                Total outstanding business payables
+                {t('dashboard.totalOutstandingPayables')}
               </p>
             </div>
 
             {/* Payables Breakdown Pills */}
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="p-2.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
-                <span className="text-[10px] font-bold text-[#65705F] uppercase block">Suppliers</span>
+                <span className="text-[10px] font-bold text-[#65705F] uppercase block">
+                  {t('dashboard.suppliers')}
+                </span>
                 <span className="text-sm font-extrabold text-[#283128] block mt-0.5">
                   ₹{payables.totalSupplierDue.toLocaleString('en-IN')}
                 </span>
-                <span className="text-[10px] text-[#65705F]">{payables.suppliersCount} part{payables.suppliersCount === 1 ? 'y' : 'ies'}</span>
+                <span className="text-[10px] text-[#65705F]">
+                  {payables.suppliersCount === 1
+                    ? t('dashboard.partiesCountSingle')
+                    : t('dashboard.partiesCount', { count: payables.suppliersCount })}
+                </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
-                <span className="text-[10px] font-bold text-[#65705F] uppercase block">Mill Dues</span>
+                <span className="text-[10px] font-bold text-[#65705F] uppercase block">
+                  {t('dashboard.millDues')}
+                </span>
                 <span className="text-sm font-extrabold text-[#283128] block mt-0.5">
                   ₹{payables.totalMillDue.toLocaleString('en-IN')}
                 </span>
-                <span className="text-[10px] text-[#65705F]">{payables.millsCount} mill{payables.millsCount === 1 ? '' : 's'}</span>
+                <span className="text-[10px] text-[#65705F]">
+                  {payables.millsCount === 1
+                    ? t('dashboard.millsCountSingle')
+                    : t('dashboard.millsCount', { count: payables.millsCount })}
+                </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
-                <span className="text-[10px] font-bold text-[#65705F] uppercase block">Workers</span>
-                <span className="text-sm font-extrabold text-[#283128] block mt-0.5">
-                  {payables.workersCount} Staff
+                <span className="text-[10px] font-bold text-[#65705F] uppercase block">
+                  {t('dashboard.workersStaff')}
                 </span>
-                <span className="text-[10px] text-[#65705F]">active team</span>
+                <span className="text-sm font-extrabold text-[#283128] block mt-0.5">
+                  {t('dashboard.staffCount', { count: payables.workersCount })}
+                </span>
+                <span className="text-[10px] text-[#65705F]">{t('dashboard.activeTeam')}</span>
               </div>
             </div>
           </div>
@@ -331,15 +376,174 @@ export default async function DashboardPage() {
           <div className="mt-5 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
             <span className="text-[#65705F] flex items-center gap-1 text-[11px]">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#3F6B3A]" />
-              Live Ledger Balance
+              {t('dashboard.liveLedgerBalance')}
             </span>
             <Link
               href="/purchases/new"
               className="text-xs font-bold text-[#C8943D] hover:underline"
             >
-              + Record Purchase Patti
+              {t('dashboard.recordPurchasePatti')}
             </Link>
           </div>
+        </div>
+      </div>
+
+      {/* 2.5 PAYMENT FOLLOW-UPS & DUE DATES SUMMARY */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] flex items-center justify-center text-[#C8943D]">
+              <CalendarClock className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold text-[#283128] uppercase tracking-wider block">
+                {t('dashboard.paymentFollowUpsDueDates')}
+              </span>
+              <span className="text-[11px] text-[#65705F]">
+                {t('dashboard.followUpsHeaderDesc')}
+              </span>
+            </div>
+          </div>
+          <Link
+            href="/money/follow-ups"
+            className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
+          >
+            <span>{t('dashboard.openFollowUpsWorkspace')}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {/* TO RECEIVE */}
+          <Link
+            href="/money/follow-ups?tab=RECEIVE"
+            className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#EBF2E8] transition-colors block space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#3F6B3A]">
+              <span>{t('dashboard.toReceiveUpper')}</span>
+              <ArrowDownLeft className="w-3.5 h-3.5" />
+            </div>
+            <p className="text-lg font-black text-[#283128]">
+              ₹{followUpSummary.toReceive.totalOutstanding.toLocaleString('en-IN')}
+            </p>
+            <div className="space-y-0.5 text-[11px]">
+              {followUpSummary.toReceive.overdueCount > 0 && (
+                <p className="text-[#B94A4A] font-bold">
+                  {followUpSummary.toReceive.overdueCount === 1
+                    ? t('dashboard.customersOverdueCountSingle')
+                    : t('dashboard.customersOverdueCount', { count: followUpSummary.toReceive.overdueCount })}
+                </p>
+              )}
+              {followUpSummary.toReceive.dueTodayCount > 0 && (
+                <p className="text-[#C8943D] font-bold">
+                  {t('dashboard.dueTodayCount', { count: followUpSummary.toReceive.dueTodayCount })}
+                </p>
+              )}
+              {followUpSummary.toReceive.dueSoonCount > 0 && (
+                <p className="text-[#8A5A32] font-semibold">
+                  {t('dashboard.dueSoonCount', { count: followUpSummary.toReceive.dueSoonCount })}
+                </p>
+              )}
+              {followUpSummary.toReceive.overdueCount === 0 &&
+                followUpSummary.toReceive.dueTodayCount === 0 &&
+                followUpSummary.toReceive.dueSoonCount === 0 && (
+                  <p className="text-[#65705F]">{t('dashboard.allPaymentsOnSchedule')}</p>
+                )}
+            </div>
+          </Link>
+
+          {/* TO PAY */}
+          <Link
+            href="/money/follow-ups?tab=PAY"
+            className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FDF2F2]/40 transition-colors block space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#B94A4A]">
+              <span>{t('dashboard.toPaySuppliersUpper')}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </div>
+            <p className="text-lg font-black text-[#283128]">
+              ₹{followUpSummary.toPay.totalSupplierOutstanding.toLocaleString('en-IN')}
+            </p>
+            <div className="space-y-0.5 text-[11px]">
+              {followUpSummary.toPay.overdueCount > 0 && (
+                <p className="text-[#B94A4A] font-bold">
+                  {followUpSummary.toPay.overdueCount === 1
+                    ? t('dashboard.suppliersOverdueCountSingle')
+                    : t('dashboard.suppliersOverdueCount', { count: followUpSummary.toPay.overdueCount })}
+                </p>
+              )}
+              {followUpSummary.toPay.dueTodayCount > 0 && (
+                <p className="text-[#C8943D] font-bold">
+                  {t('dashboard.dueTodayCount', { count: followUpSummary.toPay.dueTodayCount })}
+                </p>
+              )}
+              {followUpSummary.toPay.dueSoonCount > 0 && (
+                <p className="text-[#8A5A32] font-semibold">
+                  {t('dashboard.dueSoonCount', { count: followUpSummary.toPay.dueSoonCount })}
+                </p>
+              )}
+              {followUpSummary.toPay.overdueCount === 0 &&
+                followUpSummary.toPay.dueTodayCount === 0 &&
+                followUpSummary.toPay.dueSoonCount === 0 && (
+                  <p className="text-[#65705F]">{t('dashboard.noUrgentSupplierDues')}</p>
+                )}
+            </div>
+          </Link>
+
+          {/* EXPENSES */}
+          <Link
+            href="/money/follow-ups?tab=EXPENSES"
+            className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#FAF0E6] transition-colors block space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#8A5A32]">
+              <span>{t('dashboard.operatingExpensesUpper')}</span>
+              <Receipt className="w-3.5 h-3.5" />
+            </div>
+            <p className="text-lg font-black text-[#283128]">
+              ₹{followUpSummary.expenses.totalOutstanding.toLocaleString('en-IN')}
+            </p>
+            <div className="space-y-0.5 text-[11px]">
+              <p className="text-[#65705F]">
+                {followUpSummary.expenses.count === 1
+                  ? t('dashboard.unpaidPartialBillsSingle')
+                  : t('dashboard.unpaidPartialBills', { count: followUpSummary.expenses.count })}
+              </p>
+              {followUpSummary.expenses.overdueCount > 0 && (
+                <p className="text-[#B94A4A] font-bold">
+                  {t('dashboard.overdueCount', { count: followUpSummary.expenses.overdueCount })}
+                </p>
+              )}
+            </div>
+          </Link>
+
+          {/* FOLLOW-UP TASKS */}
+          <Link
+            href="/tasks"
+            className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] hover:bg-[#EBF2E8] transition-colors block space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#283128]">
+              <span>{t('dashboard.callTaskRemindersUpper')}</span>
+              <CalendarCheck className="w-3.5 h-3.5 text-[#3F6B3A]" />
+            </div>
+            <p className="text-lg font-black text-[#283128]">
+              {t('dashboard.pendingCount', { count: followUpSummary.followUpTasks.totalPending })}
+            </p>
+            <div className="space-y-0.5 text-[11px]">
+              {followUpSummary.followUpTasks.overdueCount > 0 && (
+                <p className="text-[#B94A4A] font-bold">
+                  {t('dashboard.overdueCalls', { count: followUpSummary.followUpTasks.overdueCount })}
+                </p>
+              )}
+              {followUpSummary.followUpTasks.todayCount > 0 && (
+                <p className="text-[#3F6B3A] font-bold">
+                  {t('dashboard.scheduledToday', { count: followUpSummary.followUpTasks.todayCount })}
+                </p>
+              )}
+              <p className="text-[#65705F]">
+                {t('dashboard.upcomingReminders', { count: followUpSummary.followUpTasks.upcomingCount })}
+              </p>
+            </div>
+          </Link>
         </div>
       </div>
 
@@ -355,16 +559,18 @@ export default async function DashboardPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-[#C8943D] uppercase tracking-wider block">
-                    Raw Groundnut Stock
+                    {t('dashboard.rawGroundnutStock')}
                   </span>
-                  <span className="text-[11px] text-[#65705F]">Unprocessed pods in storage</span>
+                  <span className="text-[11px] text-[#65705F]">
+                    {t('dashboard.unprocessedPodsStorage')}
+                  </span>
                 </div>
               </div>
               <Link
                 href="/stock?status=RAW"
                 className="text-xs font-bold text-[#C8943D] hover:underline flex items-center gap-1"
               >
-                <span>Stock Room</span>
+                <span>{t('dashboard.stockRoom')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -375,7 +581,12 @@ export default async function DashboardPage() {
                   {stock.totalRawKg.toLocaleString('en-IN')} kg
                 </p>
                 <p className="text-xs text-[#65705F] mt-1">
-                  Settlement unit: <span className="font-bold text-[#283128]">{stock.totalRawBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags</span> (43kg ref)
+                  {t('dashboard.settlementUnit')}{' '}
+                  <span className="font-bold text-[#283128]">
+                    {t('dashboard.equivBags43kg', {
+                      count: stock.totalRawBags.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
+                    })}
+                  </span>
                 </p>
               </div>
             </div>
@@ -383,13 +594,13 @@ export default async function DashboardPage() {
 
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
             <span className="text-[11px] text-[#65705F]">
-              Organized across storage rooms
+              {t('dashboard.organizedAcrossRooms')}
             </span>
             <Link
               href="/processing/new"
               className="text-xs font-bold text-[#3F6B3A] hover:underline"
             >
-              Start Milling Run →
+              {t('dashboard.startMillingRun')}
             </Link>
           </div>
         </div>
@@ -404,16 +615,18 @@ export default async function DashboardPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-[#3F6B3A] uppercase tracking-wider block">
-                    Processed Graded Stock
+                    {t('dashboard.processedGradedStock')}
                   </span>
-                  <span className="text-[11px] text-[#65705F]">Milled kernels ready for B2B dispatch</span>
+                  <span className="text-[11px] text-[#65705F]">
+                    {t('dashboard.milledKernelsDispatch')}
+                  </span>
                 </div>
               </div>
               <Link
                 href="/stock?status=PROCESSED"
                 className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
               >
-                <span>Graded Stock</span>
+                <span>{t('dashboard.gradedStock')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -424,7 +637,12 @@ export default async function DashboardPage() {
                   {stock.totalProcessedKg.toLocaleString('en-IN')} kg
                 </p>
                 <p className="text-xs text-[#65705F] mt-1">
-                  Trading unit: <span className="font-bold text-[#283128]">{stock.totalProcessedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} equiv. bags</span> (50kg ref)
+                  {t('dashboard.tradingUnit')}{' '}
+                  <span className="font-bold text-[#283128]">
+                    {t('dashboard.equivBags50kg', {
+                      count: stock.totalProcessedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
+                    })}
+                  </span>
                 </p>
               </div>
             </div>
@@ -432,13 +650,13 @@ export default async function DashboardPage() {
 
           <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
             <span className="text-[11px] text-[#65705F]">
-              Ready for customer dispatch
+              {t('dashboard.readyForDispatch')}
             </span>
             <Link
               href="/sales/new"
               className="text-xs font-bold text-[#3F6B3A] hover:underline"
             >
-              Sell Stock →
+              {t('dashboard.sellStock')}
             </Link>
           </div>
         </div>
@@ -453,19 +671,19 @@ export default async function DashboardPage() {
             <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-[#3F6B3A]" />
-                <h2 className="text-base font-bold text-[#283128]">Today&apos;s Operations</h2>
+                <h2 className="text-base font-bold text-[#283128]">{t('dashboard.todaysOperations')}</h2>
               </div>
               <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC]">
-                {todayOperationsCount} Active Today
+                {t('dashboard.activeToday', { count: todayOperationsCount })}
               </span>
             </div>
 
             {todayOperationsCount === 0 && operations.operationalTasks.length === 0 ? (
               <div className="py-6 text-center text-[#65705F] space-y-1">
                 <CheckCircle2 className="w-7 h-7 mx-auto text-[#3F6B3A] opacity-60" />
-                <p className="text-sm font-bold text-[#283128]">No processing or trips planned for today</p>
+                <p className="text-sm font-bold text-[#283128]">{t('dashboard.noOperationsToday')}</p>
                 <p className="text-xs text-[#65705F]">
-                  Transactions recorded today will automatically show up here.
+                  {t('dashboard.transactionsRecordedHere')}
                 </p>
               </div>
             ) : (
@@ -482,10 +700,10 @@ export default async function DashboardPage() {
                       </div>
                       <div>
                         <span className="font-bold text-[#283128] block">
-                          Run {r.processingNumber} ({r.millType.replace(/_/g, ' ')})
+                          {t('dashboard.runLabel')} {r.processingNumber} ({r.millType.replace(/_/g, ' ')})
                         </span>
                         <span className="text-[11px] text-[#65705F]">
-                          Input: {r.inputQuantityKg} kg • Status: {r.status}
+                          {t('dashboard.inputLabel')} {r.inputQuantityKg} kg • {t('dashboard.statusLabel')} {r.status}
                         </span>
                       </div>
                     </div>
@@ -493,7 +711,7 @@ export default async function DashboardPage() {
                       href="/processing"
                       className="text-xs font-bold text-[#3F6B3A] hover:underline"
                     >
-                      View Milling →
+                      {t('dashboard.viewMilling')}
                     </Link>
                   </div>
                 ))}
@@ -510,7 +728,7 @@ export default async function DashboardPage() {
                       </div>
                       <div>
                         <span className="font-bold text-[#283128] block">
-                          Purchase {p.purchaseNumber} from {p.supplierName}
+                          {t('dashboard.purchaseFrom', { num: p.purchaseNumber, name: p.supplierName })}
                         </span>
                         <span className="text-[11px] text-[#65705F]">
                           {p.totalWeightKg} kg {p.variety} • ₹{p.totalAmount.toLocaleString('en-IN')}
@@ -521,7 +739,7 @@ export default async function DashboardPage() {
                       href={`/purchases/${p.id}`}
                       className="text-xs font-bold text-[#C8943D] hover:underline"
                     >
-                      View Patti →
+                      {t('dashboard.viewPatti')}
                     </Link>
                   </div>
                 ))}
@@ -538,7 +756,7 @@ export default async function DashboardPage() {
                       </div>
                       <div>
                         <span className="font-bold text-[#283128] block">
-                          Sale {s.saleNumber} to {s.customerName}
+                          {t('dashboard.saleTo', { num: s.saleNumber, name: s.customerName })}
                         </span>
                         <span className="text-[11px] text-[#65705F]">
                           ₹{s.totalAmount.toLocaleString('en-IN')}
@@ -549,15 +767,15 @@ export default async function DashboardPage() {
                       href={`/sales/${s.id}`}
                       className="text-xs font-bold text-[#3F6B3A] hover:underline"
                     >
-                      View Sale →
+                      {t('dashboard.viewSale')}
                     </Link>
                   </div>
                 ))}
 
                 {/* Operational tasks (trips, milling, deliveries) */}
-                {operations.operationalTasks.map((t) => (
+                {operations.operationalTasks.map((tItem) => (
                   <div
-                    key={t.id}
+                    key={tItem.id}
                     className="p-3 rounded-xl bg-[#FFFDF7] border border-[#DDD8C9] flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
@@ -565,17 +783,17 @@ export default async function DashboardPage() {
                         <Truck className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="font-bold text-[#283128] block">{t.title}</span>
+                        <span className="font-bold text-[#283128] block">{tItem.title}</span>
                         <span className="text-[11px] text-[#65705F]">
-                          {t.taskType.replace(/_/g, ' ')} • {t.priority} Priority
+                          {tItem.taskType.replace(/_/g, ' ')} • {tItem.priority} {t('dashboard.priorityLabel')}
                         </span>
                       </div>
                     </div>
                     <Link
-                      href={`/tasks/${t.id}`}
+                      href={`/tasks/${tItem.id}`}
                       className="text-xs font-bold text-[#3F6B3A] hover:underline"
                     >
-                      Details →
+                      {t('dashboard.details')}
                     </Link>
                   </div>
                 ))}
@@ -588,100 +806,106 @@ export default async function DashboardPage() {
             <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
               <div className="flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5 text-[#C8943D]" />
-                <h2 className="text-base font-bold text-[#283128]">Daily Follow-ups</h2>
+                <h2 className="text-base font-bold text-[#283128]">{t('dashboard.dailyFollowUps')}</h2>
               </div>
               <Link href="/tasks" className="text-xs font-bold text-[#3F6B3A] hover:underline">
-                View All Tasks ({taskCounts.total}) →
+                {t('dashboard.viewAllTasks', { count: taskCounts.total })}
               </Link>
             </div>
 
             {overdueTasks.length === 0 && todayTasks.length === 0 ? (
               <div className="py-6 text-center text-[#65705F] space-y-2">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-[#3F6B3A]" />
-                <p className="text-sm font-bold text-[#283128]">No urgent follow-ups today</p>
+                <p className="text-sm font-bold text-[#283128]">{t('dashboard.noUrgentFollowUps')}</p>
                 <p className="text-xs text-[#65705F] max-w-xs mx-auto">
-                  Payment collections and supplier payables tasks are auto-generated when transactions with balances are saved.
+                  {t('dashboard.tasksAutoGeneratedNote')}
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {/* Overdue tasks first */}
-                {overdueTasks.map((t) => (
+                {overdueTasks.map((tItem) => (
                   <div
-                    key={t.id}
+                    key={tItem.id}
                     className="p-3 rounded-xl bg-[#FFFDFB] border border-[#F4C7C7] flex items-start justify-between gap-3"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-[#B94A4A] bg-[#FDF2F2] px-1.5 py-0.5 rounded border border-[#F4C7C7]">
-                          Overdue
+                          {t('dashboard.overdueBadge')}
                         </span>
                         <Link
-                          href={`/tasks/${t.id}`}
+                          href={`/tasks/${tItem.id}`}
                           className="text-xs font-bold text-[#283128] hover:underline truncate"
                         >
-                          {t.title}
+                          {tItem.title}
                         </Link>
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-[#65705F]">
-                        <span>Due: {new Date(t.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                        {t.relatedContact && <span>• {t.relatedContact.name}</span>}
+                        <span>
+                          {t('dashboard.dueLabel')}{' '}
+                          {new Date(tItem.dueDate).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                          })}
+                        </span>
+                        {tItem.relatedContact && <span>• {tItem.relatedContact.name}</span>}
                       </div>
                     </div>
 
                     <form
                       action={async () => {
                         'use server'
-                        await completeTaskAction(t.id)
+                        await completeTaskAction(tItem.id)
                       }}
                     >
                       <button
                         type="submit"
                         className="px-2.5 py-1 text-xs font-bold rounded-lg border border-[#DDD8C9] hover:border-[#3F6B3A] hover:bg-[#EBF2E8] hover:text-[#3F6B3A] text-[#283128] transition-colors cursor-pointer"
-                        title="Mark Done"
+                        title={t('dashboard.markDone')}
                       >
-                        Done
+                        {t('dashboard.markDone')}
                       </button>
                     </form>
                   </div>
                 ))}
 
                 {/* Today tasks */}
-                {todayTasks.map((t) => (
+                {todayTasks.map((tItem) => (
                   <div
-                    key={t.id}
+                    key={tItem.id}
                     className="p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] flex items-start justify-between gap-3"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-[#C8943D] bg-[#FAF4E6] px-1.5 py-0.5 rounded border border-[#E8D5AC]">
-                          Today
+                          {t('dashboard.todayBadge')}
                         </span>
                         <Link
-                          href={`/tasks/${t.id}`}
+                          href={`/tasks/${tItem.id}`}
                           className="text-xs font-bold text-[#283128] hover:underline truncate"
                         >
-                          {t.title}
+                          {tItem.title}
                         </Link>
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-[#65705F]">
-                        <span>{t.taskType.replace(/_/g, ' ')}</span>
-                        {t.relatedContact && <span>• {t.relatedContact.name}</span>}
+                        <span>{tItem.taskType.replace(/_/g, ' ')}</span>
+                        {tItem.relatedContact && <span>• {tItem.relatedContact.name}</span>}
                       </div>
                     </div>
 
                     <form
                       action={async () => {
                         'use server'
-                        await completeTaskAction(t.id)
+                        await completeTaskAction(tItem.id)
                       }}
                     >
                       <button
                         type="submit"
                         className="px-2.5 py-1 text-xs font-bold rounded-lg border border-[#DDD8C9] hover:border-[#3F6B3A] hover:bg-[#EBF2E8] hover:text-[#3F6B3A] text-[#283128] transition-colors cursor-pointer"
-                        title="Mark Done"
+                        title={t('dashboard.markDone')}
                       >
-                        Done
+                        {t('dashboard.markDone')}
                       </button>
                     </form>
                   </div>
@@ -697,13 +921,13 @@ export default async function DashboardPage() {
             <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-[#65705F]" />
-                <h2 className="text-base font-bold text-[#283128]">Recent Activity</h2>
+                <h2 className="text-base font-bold text-[#283128]">{t('dashboard.recentActivity')}</h2>
               </div>
             </div>
 
             {recentActivity.length === 0 ? (
               <div className="py-8 text-center text-[#65705F] text-xs">
-                No recent activity recorded yet.
+                {t('dashboard.noRecentActivity')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -725,7 +949,7 @@ export default async function DashboardPage() {
                     </div>
                     <p className="text-[11px] text-[#65705F] mt-0.5">{act.subtitle}</p>
                     <span className="text-[10px] text-[#65705F]/80 mt-1 block">
-                      {new Date(act.timestamp).toLocaleDateString('en-IN', {
+                      {new Date(act.timestamp).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
                         day: 'numeric',
                         month: 'short',
                         hour: '2-digit',
@@ -739,7 +963,7 @@ export default async function DashboardPage() {
 
             <div className="pt-2 border-t border-[#DDD8C9] text-center">
               <Link href="/tasks" className="text-xs text-[#3F6B3A] hover:underline font-bold">
-                View Calendar & Agenda →
+                {t('dashboard.viewCalendarAgenda')}
               </Link>
             </div>
           </div>

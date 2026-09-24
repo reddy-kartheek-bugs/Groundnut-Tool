@@ -11,6 +11,7 @@ import {
   Filter,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +32,7 @@ interface ContactsPageProps {
 }
 
 export default async function ContactsPage({ searchParams }: ContactsPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''
   const selectedType = (params.type as ContactType | 'ALL') || 'ALL'
@@ -41,13 +43,13 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
   ])
 
   const tabs: { label: string; value: ContactType | 'ALL'; count: number }[] = [
-    { label: 'All Parties', value: 'ALL', count: counts.ALL },
-    { label: 'Farmers', value: 'FARMER', count: counts.FARMER },
-    { label: 'Brokers', value: 'BROKER', count: counts.BROKER },
-    { label: 'Traders', value: 'TRADER', count: counts.TRADER },
-    { label: 'Customers', value: 'CUSTOMER', count: counts.CUSTOMER },
-    { label: 'Both (Buy & Sell)', value: 'BOTH', count: counts.BOTH },
-    { label: 'External Mills', value: 'EXTERNAL_MILL', count: counts.EXTERNAL_MILL },
+    { label: t('contacts.allContacts'), value: 'ALL', count: counts.ALL },
+    { label: t('contacts.farmers'), value: 'FARMER', count: counts.FARMER },
+    { label: t('contacts.brokers'), value: 'BROKER', count: counts.BROKER },
+    { label: t('contacts.traders'), value: 'TRADER', count: counts.TRADER },
+    { label: t('contacts.customers'), value: 'CUSTOMER', count: counts.CUSTOMER },
+    { label: t('contacts.both'), value: 'BOTH', count: counts.BOTH },
+    { label: t('contacts.externalMills'), value: 'EXTERNAL_MILL', count: counts.EXTERNAL_MILL },
   ]
 
   return (
@@ -57,10 +59,10 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Users className="w-7 h-7 text-[#3F6B3A]" />
-            <span>Contacts Directory</span>
+            <span>{t('contacts.title')}</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Manage farmers, brokers, traders, and B2B customers in one place
+            {t('contacts.subtitle')}
           </p>
         </div>
         <Link
@@ -68,7 +70,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 shrink-0 cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
-          <span>Add New Contact</span>
+          <span>{t('contacts.addNewContact')}</span>
         </Link>
       </div>
 
@@ -83,7 +85,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
             type="text"
             name="search"
             defaultValue={search}
-            placeholder="Search by contact name, phone number, or village/town..."
+            placeholder={t('contacts.searchPlaceholder')}
             className="w-full pl-11 pr-24 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
           />
           {selectedType !== 'ALL' && <input type="hidden" name="type" value={selectedType} />}
@@ -91,7 +93,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
             type="submit"
             className="absolute right-2 top-2 bottom-2 px-3 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] font-bold rounded-lg text-xs transition-colors border border-[#DDD8C9] cursor-pointer"
           >
-            Search
+            {t('common.search')}
           </button>
         </form>
 
@@ -133,7 +135,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
       {contacts.length === 0 ? (
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center space-y-3">
           <Users className="w-12 h-12 text-[#65705F]/60 mx-auto" />
-          <h3 className="text-lg font-bold text-[#283128]">No contacts found</h3>
+          <h3 className="text-lg font-bold text-[#283128]">{t('contacts.emptyContacts')}</h3>
           <p className="text-sm text-[#65705F] max-w-sm mx-auto">
             {search || selectedType !== 'ALL'
               ? 'Try adjusting your search criteria or category filter.'
@@ -145,7 +147,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Add Contact</span>
+              <span>{t('contacts.addNewContact')}</span>
             </Link>
           </div>
         </div>
@@ -197,12 +199,12 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
               <table className="w-full text-left text-sm text-[#283128] min-w-[720px]">
               <thead className="bg-[#F7F4EA] text-xs font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3.5 px-4">Contact Name</th>
-                  <th className="py-3.5 px-4">Type</th>
-                  <th className="py-3.5 px-4">Phone</th>
-                  <th className="py-3.5 px-4">Location / Village</th>
-                  <th className="py-3.5 px-4">Notes</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-4">{t('contacts.contactName')}</th>
+                  <th className="py-3.5 px-4">{t('contacts.contactType')}</th>
+                  <th className="py-3.5 px-4">{t('contacts.contactPhone')}</th>
+                  <th className="py-3.5 px-4">{t('contacts.contactLocation')}</th>
+                  <th className="py-3.5 px-4">{t('contacts.notes')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -251,7 +253,7 @@ export default async function ContactsPage({ searchParams }: ContactsPageProps) 
                         href={`/contacts/${contact.id}`}
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#3F6B3A] hover:text-[#2F562C]"
                       >
-                        <span>View</span>
+                        <span>{t('common.view')}</span>
                         <ChevronRight className="w-4 h-4" />
                       </Link>
                     </td>

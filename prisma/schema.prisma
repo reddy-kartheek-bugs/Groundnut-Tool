@@ -124,14 +124,16 @@ model User {
 }
 
 model Contact {
-  id          String      @id @default(cuid())
-  name        String
-  phone       String?
-  location    String?
-  contactType ContactType @default(FARMER) @map("contact_type")
-  notes       String?
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  id                  String      @id @default(cuid())
+  name                String
+  phone               String?
+  location            String?
+  contactType         ContactType @default(FARMER) @map("contact_type")
+  notes               String?
+  promisedPaymentDate DateTime?   @map("promised_payment_date")
+  nextFollowUpDate    DateTime?   @map("next_follow_up_date")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
 
   suppliedPurchases       Purchase[]    @relation("SupplierPurchases")
   brokeredPurchases       Purchase[]    @relation("BrokerPurchases")
@@ -142,6 +144,8 @@ model Contact {
 
   @@index([contactType])
   @@index([name])
+  @@index([promisedPaymentDate])
+  @@index([nextFollowUpDate])
   @@map("contacts")
 }
 
@@ -213,6 +217,8 @@ model Purchase {
   kernelPercentage     Decimal?         @map("kernel_percentage") @db.Decimal(5, 2)
   procurementTripId    String?          @map("procurement_trip_id")
   procurementTrip      ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
+  promisedPaymentDate  DateTime?        @map("promised_payment_date")
+  nextFollowUpDate     DateTime?        @map("next_follow_up_date")
   notes                String?
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
@@ -229,6 +235,8 @@ model Purchase {
   @@index([stockState])
   @@index([village])
   @@index([procurementTripId])
+  @@index([promisedPaymentDate])
+  @@index([nextFollowUpDate])
   @@map("purchases")
 }
 
@@ -341,6 +349,8 @@ model Task {
   relatedPurchase   Purchase?  @relation(fields: [relatedPurchaseId], references: [id])
   relatedSaleId     String?    @map("related_sale_id")
   relatedSale       Sale?      @relation(fields: [relatedSaleId], references: [id])
+  relatedExpenseId  String?    @map("related_expense_id")
+  relatedExpense    Expense?   @relation(fields: [relatedExpenseId], references: [id], onDelete: SetNull)
   notes             String?
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
@@ -351,6 +361,7 @@ model Task {
   @@index([relatedContactId])
   @@index([relatedPurchaseId])
   @@index([relatedSaleId])
+  @@index([relatedExpenseId])
   @@map("tasks")
 }
 
@@ -363,10 +374,12 @@ model Sale {
   totalAmount   Decimal       @map("total_amount") @db.Decimal(14, 2)
   amountPaid    Decimal       @default(0) @map("amount_paid") @db.Decimal(14, 2)
   amountDue     Decimal       @map("amount_due") @db.Decimal(14, 2)
-  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
-  notes         String?
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  paymentStatus       PaymentStatus @default(UNPAID) @map("payment_status")
+  promisedPaymentDate DateTime?     @map("promised_payment_date")
+  nextFollowUpDate    DateTime?     @map("next_follow_up_date")
+  notes               String?
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
   items    SaleItem[]
   payments SalePayment[]
@@ -376,6 +389,8 @@ model Sale {
   @@index([customerId])
   @@index([saleDate])
   @@index([paymentStatus])
+  @@index([promisedPaymentDate])
+  @@index([nextFollowUpDate])
   @@map("sales")
 }
 
@@ -466,16 +481,21 @@ model Expense {
   paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
   procurementTripId String?          @map("procurement_trip_id")
   procurementTrip   ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
+  dueDate           DateTime?        @map("due_date")
+  nextFollowUpDate  DateTime?        @map("next_follow_up_date")
   notes             String?
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
   payments ExpensePayment[]
+  tasks    Task[]
 
   @@index([expenseDate])
   @@index([category])
   @@index([paymentStatus])
   @@index([procurementTripId])
+  @@index([dueDate])
+  @@index([nextFollowUpDate])
   @@map("expenses")
 }
 

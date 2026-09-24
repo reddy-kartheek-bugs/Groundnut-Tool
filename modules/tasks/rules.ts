@@ -31,6 +31,7 @@ export const createTaskSchema = z.object({
   relatedContactId: z.string().trim().optional().nullable(),
   relatedPurchaseId: z.string().trim().optional().nullable(),
   relatedSaleId: z.string().trim().optional().nullable(),
+  relatedExpenseId: z.string().trim().optional().nullable(),
 })
 
 export const updateTaskSchema = createTaskSchema.extend({

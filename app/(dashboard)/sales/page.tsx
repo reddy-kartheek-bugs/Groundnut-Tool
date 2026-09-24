@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { getSales, getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { PaymentStatus } from '@prisma/client'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,6 +31,7 @@ const statusBadgeStyles: Record<string, string> = {
 }
 
 export default async function SalesPage({ searchParams }: SalesPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const statusParam = params.status as PaymentStatus | undefined
   const search = params.search || ''
@@ -51,10 +53,10 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Tag className="w-7 h-7 text-[#3F6B3A]" />
-            <span>B2B Sales & Orders</span>
+            <span>{t('sales.b2bSalesOrders')}</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Commercial groundnut kernel sales, credit accounts, customer digital pattis, and installment receipts
+            {t('sales.b2bSalesSubtitle')}
           </p>
         </div>
 
@@ -64,14 +66,14 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold text-xs transition-colors shadow-xs"
           >
             <ArrowDownLeft className="w-4 h-4" />
-            <span>To Receive (₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')})</span>
+            <span>{t('sales.toReceiveBtn')} (₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')})</span>
           </Link>
           <Link
             href="/sales/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-bold text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record New Sale</span>
+            <span>{t('sales.recordNewSale')}</span>
           </Link>
         </div>
       </div>
@@ -80,29 +82,29 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Total Sales Value</span>
+            <span>{t('sales.totalSalesValue')}</span>
             <Tag className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl sm:text-3xl font-black text-[#283128] tracking-tight">
             ₹{receivablesSummary.totalSalesValue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Across all B2B orders</p>
+          <p className="text-xs text-[#65705F]">{t('sales.acrossAllOrders')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Total Collected</span>
+            <span>{t('sales.totalCollected')}</span>
             <CheckCircle2 className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl sm:text-3xl font-black text-[#3F6B3A] tracking-tight">
             ₹{receivablesSummary.totalReceivedValue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Received in Cash, UPI, and Bank</p>
+          <p className="text-xs text-[#65705F]">{t('sales.receivedPaymentModes')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Outstanding Due (To Receive)</span>
+            <span>{t('sales.outstandingDueToReceive')}</span>
             <AlertCircle className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p
@@ -113,7 +115,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             ₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')}
           </p>
           <p className="text-xs text-[#65705F]">
-            Pending from {receivablesSummary.activeDebtorsCount} customer{receivablesSummary.activeDebtorsCount === 1 ? '' : 's'}
+            {t('sales.pendingFromCustomers', { count: receivablesSummary.activeDebtorsCount })}
           </p>
         </div>
       </div>
@@ -122,15 +124,15 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
       {customerId && (
         <div className="flex items-center justify-between p-3.5 bg-[#EBF2E8] border border-[#C6DCC3] rounded-xl text-xs">
           <span className="text-[#3F6B3A] font-bold flex items-center gap-1.5">
-            <span>Filtered by customer:</span>
+            <span>{t('sales.filteredByCustomer')}</span>
             <span className="font-extrabold">{sales.length > 0 ? sales[0].customer.name : 'Selected customer'}</span>
-            <span className="text-[#65705F] font-normal">({sales.length} order{sales.length === 1 ? '' : 's'})</span>
+            <span className="text-[#65705F] font-normal">({sales.length} {t('sales.orders')})</span>
           </span>
           <Link
             href="/sales"
             className="px-2.5 py-1 bg-white border border-[#C6DCC3] rounded-lg text-xs font-bold text-[#3F6B3A] hover:bg-[#F7F4EA]"
           >
-            Clear Filter
+            {t('sales.clearFilter')}
           </Link>
         </div>
       )}
@@ -143,7 +145,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               !statusParam ? 'bg-white text-[#283128] shadow-xs font-bold' : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            All Sales
+            {t('sales.allSales')}
           </Link>
           <Link
             href="/sales?status=UNPAID"
@@ -151,7 +153,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               statusParam === 'UNPAID' ? 'bg-white text-[#B94A4A] shadow-xs font-bold' : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Unpaid Credit
+            {t('sales.unpaidCredit')}
           </Link>
           <Link
             href="/sales?status=PARTIAL"
@@ -159,7 +161,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               statusParam === 'PARTIAL' ? 'bg-white text-[#C8943D] shadow-xs font-bold' : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Partially Paid
+            {t('sales.partiallyPaid')}
           </Link>
           <Link
             href="/sales?status=PAID"
@@ -167,7 +169,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
               statusParam === 'PAID' ? 'bg-white text-[#3F6B3A] shadow-xs font-bold' : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Settled (Paid)
+            {t('sales.settledPaid')}
           </Link>
         </div>
 
@@ -177,7 +179,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             type="text"
             name="search"
             defaultValue={search}
-            placeholder="Search by sale #, customer, phone..."
+            placeholder={t('sales.searchSalesPlaceholder')}
             className="w-full pl-9 pr-3.5 py-2 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-xs text-[#283128] placeholder-[#65705F]/60 focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] shadow-xs"
           />
           <Search className="w-3.5 h-3.5 text-[#65705F] absolute left-3 top-3" />
@@ -191,11 +193,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             <div className="w-12 h-12 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] text-[#65705F] flex items-center justify-center mx-auto">
               <FileText className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-[#283128]">No Sales Found</h3>
+            <h3 className="text-base font-bold text-[#283128]">{t('sales.noSalesFound')}</h3>
             <p className="text-xs text-[#65705F] max-w-sm mx-auto">
               {search || statusParam
-                ? 'No commercial sale matched your current search filters.'
-                : 'No sales recorded yet. Click below to record your first B2B groundnut sale.'}
+                ? t('sales.noSalesFilterMatch')
+                : t('sales.noSalesYet')}
             </p>
             <div className="pt-2">
               <Link
@@ -203,7 +205,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold hover:bg-[#345830] transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                Record First Sale
+                {t('sales.recordFirstSale')}
               </Link>
             </div>
           </div>
@@ -212,14 +214,14 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
             <table className="w-full text-left text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3.5 px-4">Sale # & Date</th>
-                  <th className="py-3.5 px-4">Customer</th>
-                  <th className="py-3.5 px-4">Sold Items</th>
-                  <th className="py-3.5 px-4 text-right">Total Amount</th>
-                  <th className="py-3.5 px-4 text-right">Paid</th>
-                  <th className="py-3.5 px-4 text-right">Due</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
+                  <th className="py-3.5 px-4">{t('sales.saleNumberAndDateTh')}</th>
+                  <th className="py-3.5 px-4">{t('sales.customerTh')}</th>
+                  <th className="py-3.5 px-4">{t('sales.soldItemsTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('sales.totalAmountTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('sales.paidTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('sales.dueTh')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('sales.statusTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('sales.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60">
@@ -254,11 +256,11 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         {sale.items.map((it) => `${it.sizeGrade}`).join(', ')}
                       </div>
                       <div className="text-[11px] text-[#65705F]">
-                        {sale.totalWeightKg.toLocaleString('en-IN')} kg ≈ {sale.totalBags} bags (50kg)
+                        {sale.totalWeightKg.toLocaleString('en-IN')} kg ≈ {sale.totalBags} {t('common.bags')} (50kg)
                       </div>
                       {sale.hasReturns && (
                         <div className="text-[10px] font-bold text-[#8A5A32] mt-0.5">
-                          Less {sale.returnedWeightKg.toLocaleString('en-IN')} kg returned ({sale.returnedBags} bags)
+                          {t('sales.lessReturned', { weight: sale.returnedWeightKg.toLocaleString('en-IN'), bags: sale.returnedBags })}
                         </div>
                       )}
                     </td>
@@ -269,7 +271,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                       </div>
                       {sale.hasReturns && (
                         <div className="text-[10px] font-semibold text-[#8A5A32]">
-                          Net (less ₹{sale.returnedAmount.toLocaleString('en-IN')} ret.)
+                          {t('sales.netLessReturned', { amount: sale.returnedAmount.toLocaleString('en-IN') })}
                         </div>
                       )}
                     </td>
@@ -299,7 +301,7 @@ export default async function SalesPage({ searchParams }: SalesPageProps) {
                         href={`/sales/${sale.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] hover:text-[#3F6B3A] border border-[#DDD8C9] hover:border-[#C6DCC3] font-bold text-xs transition-colors"
                       >
-                        <span>Patti</span>
+                        <span>{t('sales.pattiBtn')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                     </td>

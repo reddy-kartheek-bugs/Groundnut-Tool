@@ -12,6 +12,8 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
+import { MoneySubnav } from '@/components/money-subnav'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +24,7 @@ interface ReceivablesPageProps {
 }
 
 export default async function ReceivablesPage({ searchParams }: ReceivablesPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''
 
@@ -29,6 +32,9 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      <MoneySubnav
+        toReceiveDue={summary.totalReceivable}
+      />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -41,10 +47,10 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
               <ArrowDownLeft className="w-7 h-7 text-[#3F6B3A]" />
-              <span>Customer Receivables (To Receive)</span>
+              <span>{t('sales.receivablesTitle')}</span>
             </h1>
             <p className="text-sm text-[#65705F] mt-0.5">
-              Track who owes you money across B2B credit sales and collect outstanding balances
+              {t('sales.receivablesSubtitle')}
             </p>
           </div>
         </div>
@@ -54,13 +60,13 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
             href="/money"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#65705F] transition-colors"
           >
-            <span>To Pay (Suppliers) →</span>
+            <span>{t('money.toPayTab')} →</span>
           </Link>
           <Link
             href="/sales/new"
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold shadow-xs hover:bg-[#345830] transition-colors"
           >
-            + New Sale
+            + {t('sales.newSale')}
           </Link>
         </div>
       </div>

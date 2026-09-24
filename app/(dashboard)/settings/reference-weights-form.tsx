@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { updateReferenceBagWeightsAction, SettingsActionState } from '@/modules/settings/actions'
 import { CheckCircle2, AlertCircle, Save } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n/context'
 
 export function ReferenceWeightsForm({
   initialRawWeight,
@@ -11,6 +12,7 @@ export function ReferenceWeightsForm({
   initialRawWeight: number
   initialProcessedWeight: number
 }) {
+  const { t } = useTranslation()
   const [state, formAction, isPending] = useActionState<SettingsActionState | null, FormData>(
     updateReferenceBagWeightsAction,
     null
@@ -38,14 +40,14 @@ export function ReferenceWeightsForm({
           <div>
             <div className="flex items-center gap-2">
               <label htmlFor="rawBagWeightKg" className="text-sm font-bold text-[#283128] block">
-                Raw Pod Settlement Reference Bag
+                {t('settings.rawPodBagWeight')}
               </label>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]">
                 RAW / PROCUREMENT
               </span>
             </div>
             <p className="text-xs text-[#65705F] mt-0.5 max-w-md">
-              Settlement unit for purchases from farmers & raw pod inventory (<code className="text-[#3F6B3A] font-bold">weight ÷ reference kg</code>).
+              {t('settings.rawPodBagWeightDesc')}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -68,14 +70,14 @@ export function ReferenceWeightsForm({
           <div>
             <div className="flex items-center gap-2">
               <label htmlFor="processedBagWeightKg" className="text-sm font-bold text-[#283128] block">
-                Processed Groundnut Reference Bag
+                {t('settings.processedKernelBagWeight')}
               </label>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
                 PROCESSED / TRADING
               </span>
             </div>
             <p className="text-xs text-[#65705F] mt-0.5 max-w-md">
-              Standard unit for milling output grades, kernels in storage & customer sales (<code className="text-[#3F6B3A] font-bold">weight ÷ reference kg</code>).
+              {t('settings.processedKernelBagWeightDesc')}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -98,10 +100,10 @@ export function ReferenceWeightsForm({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white font-bold text-sm hover:bg-[#2F562C] transition-colors shadow-xs disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white font-bold text-sm hover:bg-[#2F562C] transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          <span>{isPending ? 'Saving...' : 'Save Bag Weight Settings'}</span>
+          <span>{isPending ? t('common.saving') : t('settings.saveWeights')}</span>
         </button>
       </div>
     </form>

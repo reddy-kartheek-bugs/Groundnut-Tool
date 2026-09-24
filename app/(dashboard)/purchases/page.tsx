@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import ProcurementSubnav from '@/components/procurement-subnav'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +37,7 @@ interface PurchasesPageProps {
 }
 
 export default async function PurchasesPage({ searchParams }: PurchasesPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''
   const selectedStatus = params.status || 'ALL'
@@ -57,34 +59,34 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
   // Classification Type Tabs with Lucide Icons
   const typeTabs = [
     {
-      label: 'All Purchases',
+      label: t('purchases.allPurchasesTab'),
       value: 'ALL',
       count: summary.totalPurchasesCount,
       icon: Boxes,
-      description: 'Raw pods and processed kernels',
+      description: t('purchases.allPurchasesTabDesc'),
     },
     {
-      label: 'Raw Pods (43 kg)',
+      label: t('purchases.rawPodsTab'),
       value: 'RAW',
       count: summary.rawCount,
       icon: Wheat,
-      description: 'From farmers & brokers for processing or raw sale',
+      description: t('purchases.rawPodsTabDesc'),
     },
     {
-      label: 'Processed Kernels (50 kg)',
+      label: t('purchases.processedKernelsTab'),
       value: 'PROCESSED',
       count: summary.processedCount,
       icon: Layers,
-      description: 'Direct wholesale kernel purchases from traders',
+      description: t('purchases.processedKernelsTabDesc'),
     },
   ]
 
   // Status Filter Tabs
   const statusTabs = [
-    { label: 'All Statuses', value: 'ALL', count: summary.totalPurchasesCount },
-    { label: 'Unpaid', value: 'UNPAID', count: summary.unpaidCount },
-    { label: 'Partially Paid', value: 'PARTIAL', count: summary.partialCount },
-    { label: 'Fully Paid', value: 'PAID', count: summary.paidCount },
+    { label: t('purchases.allStatuses'), value: 'ALL', count: summary.totalPurchasesCount },
+    { label: t('purchases.unpaidStatus'), value: 'UNPAID', count: summary.unpaidCount },
+    { label: t('purchases.partialStatus'), value: 'PARTIAL', count: summary.partialCount },
+    { label: t('purchases.paidStatus'), value: 'PAID', count: summary.paidCount },
   ]
 
   return (
@@ -99,18 +101,18 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             <ShoppingBag className="w-7 h-7 text-[#3F6B3A]" />
             <span>
               {selectedType === 'RAW'
-                ? 'Raw Groundnut Purchases (Pods)'
+                ? t('purchases.rawGroundnutPurchasesTitle')
                 : selectedType === 'PROCESSED'
-                ? 'Processed Groundnut Purchases (Kernels)'
-                : 'Groundnut Purchases'}
+                ? t('purchases.processedGroundnutPurchasesTitle')
+                : t('purchases.allPurchasesTitle')}
             </span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
             {selectedType === 'RAW'
-              ? 'Raw stock in shell from direct farmers and brokers. Settlement based on 43 kg/bag reference.'
+              ? t('purchases.rawPurchasesSubtitle')
               : selectedType === 'PROCESSED'
-              ? 'Already de-shelled & graded kernels from other traders. Settlement based on 50 kg/bag reference.'
-              : 'Differentiated management for raw pods (43 kg/bag) and processed kernels (50 kg/bag).'}
+              ? t('purchases.processedPurchasesSubtitle')
+              : t('purchases.allPurchasesSubtitle')}
           </p>
         </div>
 
@@ -121,21 +123,21 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Truck className="w-4 h-4 text-[#3F6B3A]" />
-            <span>Trips</span>
+            <span>{t('purchases.trips')}</span>
           </Link>
           <Link
             href="/purchases/new?type=RAW"
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record Raw (43kg)</span>
+            <span>{t('purchases.recordRaw43')}</span>
           </Link>
           <Link
             href="/purchases/new?type=PROCESSED"
             className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#FAF4E6] hover:bg-[#F3E7C9] text-[#8A5A32] border border-[#E8D5AC] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4 text-[#8A5A32]" />
-            <span>Record Processed (50kg)</span>
+            <span>{t('purchases.recordProcessed50')}</span>
           </Link>
         </div>
       </div>
@@ -195,10 +197,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold">
             <span>
               {selectedType === 'RAW'
-                ? 'Raw Pods Stock'
+                ? t('purchases.rawPodsStock')
                 : selectedType === 'PROCESSED'
-                ? 'Processed Kernels'
-                : 'Stock Purchased'}
+                ? t('purchases.processedKernelsStock')
+                : t('purchases.stockPurchased')}
             </span>
             <Truck className="w-4 h-4 text-[#3F6B3A]" />
           </div>
@@ -207,10 +209,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             <>
               <p className="text-xl sm:text-2xl font-black text-[#283128] tracking-tight">
                 {summary.rawEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })}{' '}
-                <span className="text-xs font-bold text-[#3F6B3A]">Bags (43kg)</span>
+                <span className="text-xs font-bold text-[#3F6B3A]">{t('common.bags')} (43kg)</span>
               </p>
               <p className="text-xs text-[#65705F]">
-                {summary.rawWeightKg.toLocaleString('en-IN')} kg raw pods
+                {summary.rawWeightKg.toLocaleString('en-IN')} kg {t('purchases.rawPodsLabel')}
               </p>
             </>
           )}
@@ -219,10 +221,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             <>
               <p className="text-xl sm:text-2xl font-black text-[#283128] tracking-tight">
                 {summary.processedEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })}{' '}
-                <span className="text-xs font-bold text-[#8A5A32]">Bags (50kg)</span>
+                <span className="text-xs font-bold text-[#8A5A32]">{t('common.bags')} (50kg)</span>
               </p>
               <p className="text-xs text-[#65705F]">
-                {summary.processedWeightKg.toLocaleString('en-IN')} kg cleaned kernels
+                {summary.processedWeightKg.toLocaleString('en-IN')} kg {t('purchases.cleanedKernelsLabel')}
               </p>
             </>
           )}
@@ -232,19 +234,19 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
               <div className="space-y-1 py-0.5">
                 <div className="text-xs font-bold text-[#283128] flex items-center justify-between">
                   <span className="flex items-center gap-1 text-[#65705F]">
-                    <Wheat className="w-3.5 h-3.5 text-[#3F6B3A]" /> Raw Pods:
+                    <Wheat className="w-3.5 h-3.5 text-[#3F6B3A]" /> {t('purchases.rawPodsTab')}:
                   </span>
-                  <span className="text-[#3F6B3A] font-extrabold">{summary.rawEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} bags (43kg)</span>
+                  <span className="text-[#3F6B3A] font-extrabold">{summary.rawEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} {t('common.bags')} (43kg)</span>
                 </div>
                 <div className="text-xs font-bold text-[#283128] flex items-center justify-between">
                   <span className="flex items-center gap-1 text-[#65705F]">
-                    <Layers className="w-3.5 h-3.5 text-[#8A5A32]" /> Kernels:
+                    <Layers className="w-3.5 h-3.5 text-[#8A5A32]" /> {t('purchases.processedKernelsTab')}:
                   </span>
-                  <span className="text-[#8A5A32] font-extrabold">{summary.processedEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} bags (50kg)</span>
+                  <span className="text-[#8A5A32] font-extrabold">{summary.processedEquivalentBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} {t('common.bags')} (50kg)</span>
                 </div>
               </div>
               <p className="text-[11px] text-[#65705F] pt-0.5">
-                {summary.totalWeightKg.toLocaleString('en-IN')} kg total weight
+                {summary.totalWeightKg.toLocaleString('en-IN')} kg {t('purchases.totalWeightLabel')}
               </p>
             </>
           )}
@@ -255,35 +257,35 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold">
             <span>
               {selectedType === 'RAW'
-                ? 'Raw Purchase Value'
+                ? t('purchases.rawPurchaseValue')
                 : selectedType === 'PROCESSED'
-                ? 'Processed Value'
-                : 'Total Value'}
+                ? t('purchases.processedValue')
+                : t('purchases.totalValue')}
             </span>
             <Wallet className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-xl sm:text-2xl font-black text-[#283128] tracking-tight">
             ₹{summary.totalAmount.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">{summary.totalPurchasesCount} transactions</p>
+          <p className="text-xs text-[#65705F]">{summary.totalPurchasesCount} {t('purchases.transactions')}</p>
         </div>
 
         {/* Total Amount Paid */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold">
-            <span>Total Paid</span>
+            <span>{t('purchases.totalPaid')}</span>
             <CheckCircle2 className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-xl sm:text-2xl font-black text-[#3F6B3A] tracking-tight">
             ₹{summary.totalPaid.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Cleared settlement</p>
+          <p className="text-xs text-[#65705F]">{t('purchases.clearedSettlement')}</p>
         </div>
 
         {/* Total Outstanding Payables */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold">
-            <span>Amount Due (Payables)</span>
+            <span>{t('purchases.amountDuePayables')}</span>
             <AlertCircle className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p
@@ -296,10 +298,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
           </p>
           <p className="text-xs text-[#65705F]">
             {selectedType === 'RAW'
-              ? 'Owed to farmers / brokers'
+              ? t('purchases.owedToFarmersBrokers')
               : selectedType === 'PROCESSED'
-              ? 'Owed to traders'
-              : 'Owed to suppliers'}
+              ? t('purchases.owedToTraders')
+              : t('purchases.owedToSuppliers')}
           </p>
         </div>
       </div>
@@ -316,10 +318,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             defaultValue={search}
             placeholder={
               selectedType === 'RAW'
-                ? 'Search raw purchases by number, farmer, broker, variety...'
+                ? t('purchases.searchRawPlaceholder')
                 : selectedType === 'PROCESSED'
-                ? 'Search processed purchases by number, trader, quality, variety...'
-                : 'Search all purchases by number, supplier, broker, variety...'
+                ? t('purchases.searchProcessedPlaceholder')
+                : t('purchases.searchAllPlaceholder')
             }
             className="w-full pl-11 pr-24 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
           />
@@ -329,7 +331,7 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
             type="submit"
             className="absolute right-2 top-2 bottom-2 px-3 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] font-bold rounded-lg text-xs transition-colors border border-[#DDD8C9] cursor-pointer"
           >
-            Search
+            {t('purchases.searchButton')}
           </button>
         </form>
 
@@ -372,15 +374,15 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
       {purchases.length === 0 ? (
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center space-y-3">
           <ShoppingBag className="w-12 h-12 text-[#65705F]/60 mx-auto" />
-          <h3 className="text-lg font-bold text-[#283128]">No purchases found</h3>
+          <h3 className="text-lg font-bold text-[#283128]">{t('purchases.noPurchasesTitle')}</h3>
           <p className="text-sm text-[#65705F] max-w-sm mx-auto">
             {search || selectedStatus !== 'ALL'
-              ? 'No purchase records match your search or filter options.'
+              ? t('purchases.noPurchasesFilterMatch')
               : selectedType === 'RAW'
-              ? 'No raw groundnut purchases recorded yet. Record farmer/broker raw stock.'
+              ? t('purchases.noRawPurchasesYet')
               : selectedType === 'PROCESSED'
-              ? 'No processed groundnut purchases recorded yet. Record trader cleaned kernels.'
-              : 'Start by recording your first groundnut purchase.'}
+              ? t('purchases.noProcessedPurchasesYet')
+              : t('purchases.startFirstPurchase')}
           </p>
           <div className="pt-2 flex items-center justify-center gap-2">
             <Link
@@ -390,8 +392,8 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
               <Plus className="w-4 h-4" />
               <span>
                 {selectedType === 'PROCESSED'
-                  ? 'Record Processed Purchase (50kg)'
-                  : 'Record Raw Purchase (43kg)'}
+                  ? t('purchases.recordProcessed50')
+                  : t('purchases.recordRaw43')}
               </span>
             </Link>
           </div>
@@ -509,15 +511,15 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
               <table className="w-full text-left text-sm text-[#283128] min-w-[860px]">
               <thead className="bg-[#F7F4EA] text-xs font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3.5 px-4">Purchase #</th>
-                  <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Supplier / Broker</th>
-                  <th className="py-3.5 px-4">Variety & Quantity</th>
-                  <th className="py-3.5 px-4 text-right">Total (₹)</th>
-                  <th className="py-3.5 px-4 text-right">Paid (₹)</th>
-                  <th className="py-3.5 px-4 text-right">Due (₹)</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-center">Action</th>
+                  <th className="py-3.5 px-4">{t('purchases.purchaseNumberTh')}</th>
+                  <th className="py-3.5 px-4">{t('purchases.dateTh')}</th>
+                  <th className="py-3.5 px-4">{t('purchases.supplierBrokerTh')}</th>
+                  <th className="py-3.5 px-4">{t('purchases.varietyQuantityTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('purchases.totalTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('purchases.paidTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('purchases.dueTh')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('purchases.statusTh')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('purchases.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -543,10 +545,10 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                         <div className="font-bold text-[#283128]">{purchase.supplier.name}</div>
                         <div className="text-[11px] text-[#65705F] flex items-center gap-1 mt-0.5">
                           <MapPin className="w-3 h-3 text-[#C8943D] shrink-0" />
-                          <span className="truncate max-w-[140px]">{purchase.village || purchase.supplier.location || 'Unknown / Not recorded'}</span>
+                          <span className="truncate max-w-[140px]">{purchase.village || purchase.supplier.location || t('purchases.unknownLocation')}</span>
                         </div>
                         {purchase.broker && (
-                          <div className="text-xs text-[#C8943D] font-medium mt-0.5">Broker: {purchase.broker.name}</div>
+                          <div className="text-xs text-[#C8943D] font-medium mt-0.5">{t('purchases.brokerPrefix')}: {purchase.broker.name}</div>
                         )}
                         {purchase.procurementTrip && (
                           <div className="mt-1">
@@ -575,27 +577,27 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                             {purchase.stockState === 'PROCESSED' ? (
                               <>
                                 <Layers className="w-3 h-3 text-[#8A5A32]" />
-                                <span>Kernels • {purchase.quality || 'Standard'}{purchase.sizeGrade ? ` • ${purchase.sizeGrade}` : ''}</span>
+                                <span>{t('purchases.kernelLabel')} • {purchase.quality || 'Standard'}{purchase.sizeGrade ? ` • ${purchase.sizeGrade}` : ''}</span>
                               </>
                             ) : (
                               <>
                                 <Wheat className="w-3 h-3 text-[#3F6B3A]" />
-                                <span>Raw Pods</span>
+                                <span>{t('purchases.rawPodsTab')}</span>
                               </>
                             )}
                           </span>
                         </div>
                         <div className="text-xs text-[#65705F]">
-                          {weightKg.toLocaleString('en-IN')} kg = <span className="text-[#3F6B3A] font-bold">{bags} bags</span> ({Number(purchase.referenceBagWeightKg)}kg basis) @ ₹
+                          {weightKg.toLocaleString('en-IN')} kg = <span className="text-[#3F6B3A] font-bold">{bags} {t('common.bags')}</span> ({Number(purchase.referenceBagWeightKg)}kg basis) @ ₹
                           {Number(purchase.ratePerBag)}
                         </div>
                         <div className="text-[11px] mt-0.5">
                           {purchase.sampleTested && purchase.kernelPercentage !== null ? (
                             <span className="text-[#3F6B3A] font-semibold">
-                              Sample: {Number(purchase.kernelPercentage)}% Kernel ({Number(purchase.kernelWeightGrams)}g/{Number(purchase.sampleWeightGrams)}g)
+                              {t('purchases.samplePrefix')}: {Number(purchase.kernelPercentage)}% {t('purchases.kernelLabel')} ({Number(purchase.kernelWeightGrams)}g/{Number(purchase.sampleWeightGrams)}g)
                             </span>
                           ) : (
-                            <span className="text-[#65705F]/70">No sample recorded</span>
+                            <span className="text-[#65705F]/70">{t('contacts.noSampleRecorded')}</span>
                           )}
                         </div>
                       </td>
@@ -630,7 +632,7 @@ export default async function PurchasesPage({ searchParams }: PurchasesPageProps
                           href={`/purchases/${purchase.id}`}
                           className="inline-flex items-center gap-1 text-xs font-bold text-[#3F6B3A] hover:text-[#2F562C]"
                         >
-                          <span>View Patti</span>
+                          <span>{t('purchases.viewPatti')}</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </Link>
                       </td>

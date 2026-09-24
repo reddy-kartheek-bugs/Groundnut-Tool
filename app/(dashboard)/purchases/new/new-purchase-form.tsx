@@ -26,6 +26,7 @@ import {
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface NewPurchaseFormProps {
   contacts: Contact[]
@@ -50,6 +51,7 @@ export default function NewPurchaseForm({
   initialTripId,
   initialVillage,
 }: NewPurchaseFormProps) {
+  const { t, locale } = useTranslation()
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
 
@@ -176,7 +178,7 @@ export default function NewPurchaseForm({
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-xs">
         <div className="flex items-center justify-between px-1">
           <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-            Select Purchase Classification <span className="text-[#3F6B3A]">*</span>
+            {t('purchases.selectClassification')} <span className="text-[#3F6B3A]">*</span>
           </label>
           <span
             className={cn(
@@ -189,12 +191,12 @@ export default function NewPurchaseForm({
             {stockState === 'RAW' ? (
               <>
                 <Wheat className="w-3.5 h-3.5" />
-                <span>Raw Pod Basis (43 kg standard)</span>
+                <span>{t('purchases.rawPodBasis')}</span>
               </>
             ) : (
               <>
                 <Layers className="w-3.5 h-3.5" />
-                <span>Cleaned Kernel Basis (50 kg standard)</span>
+                <span>{t('purchases.cleanedKernelBasis')}</span>
               </>
             )}
           </span>
@@ -224,10 +226,10 @@ export default function NewPurchaseForm({
               </div>
               <div>
                 <div className="font-bold text-sm text-[#283128]">
-                  Raw Groundnuts (Pods)
+                  {t('purchases.rawPodsTitle')}
                 </div>
                 <p className="text-[11px] text-[#65705F] mt-0.5">
-                  From farmers & brokers • 43 kg/bag standard basis • For milling or raw sale
+                  {t('purchases.rawPodsDesc')}
                 </p>
               </div>
             </div>
@@ -264,10 +266,10 @@ export default function NewPurchaseForm({
               </div>
               <div>
                 <div className="font-bold text-sm text-[#283128]">
-                  Processed Kernels (Seeds)
+                  {t('purchases.processedKernelsTitle')}
                 </div>
                 <p className="text-[11px] text-[#65705F] mt-0.5">
-                  From other traders • 50 kg/bag standard basis • Graded for B2B commercial sales
+                  {t('purchases.processedKernelsDesc')}
                 </p>
               </div>
             </div>
@@ -290,8 +292,8 @@ export default function NewPurchaseForm({
           <User className="w-5 h-5 text-[#3F6B3A]" />
           <span>
             {stockState === 'RAW'
-              ? '1. Farmer / Broker & Procurement Channel'
-              : '1. Trader & Kernel Grading Details'}
+              ? t('purchases.farmerBrokerChannel')
+              : t('purchases.traderKernelDetails')}
           </span>
         </h2>
 
@@ -299,12 +301,12 @@ export default function NewPurchaseForm({
         {stockState === 'RAW' ? (
           <div className="space-y-2">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Procurement Source Channel
+              {t('purchases.sourceChannel')}
             </label>
             <div className="grid grid-cols-2 gap-2">
               {[
-                { id: 'DIRECT_FARMER', label: 'Direct Farmer' },
-                { id: 'BROKER', label: 'Via Broker' },
+                { id: 'DIRECT_FARMER', label: t('purchases.directFarmer') },
+                { id: 'BROKER', label: t('purchases.viaBroker') },
               ].map((type) => (
                 <button
                   key={type.id}
@@ -326,12 +328,12 @@ export default function NewPurchaseForm({
         ) : (
           <div className="space-y-2">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Purchase Channel
+              {t('purchases.sourceChannel')}
             </label>
             <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between text-xs font-bold text-[#8A5A32]">
               <span className="flex items-center gap-1.5">
                 <Building2 className="w-4 h-4 text-[#C8943D]" />
-                <span>Other Trader (Wholesale De-shelled & Graded Kernels)</span>
+                <span>{t('purchases.otherTraderB2B')}</span>
               </span>
               <span className="text-[10px] px-2 py-0.5 bg-white/60 rounded border border-[#E8D5AC]">
                 B2B Source
@@ -433,7 +435,7 @@ export default function NewPurchaseForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              {stockState === 'RAW' ? 'Select Farmer / Supplier' : 'Select Trader Contact'}{' '}
+              {stockState === 'RAW' ? t('purchases.selectFarmerSupplier') : t('purchases.selectTraderContact')}{' '}
               <span className="text-[#3F6B3A]">*</span>
             </label>
             <Link
@@ -442,7 +444,7 @@ export default function NewPurchaseForm({
               target="_blank"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              <span>Add New Contact</span>
+              <span>{t('purchases.addNewContact')}</span>
             </Link>
           </div>
 
@@ -457,11 +459,11 @@ export default function NewPurchaseForm({
               badge: c.contactType === 'BOTH' ? 'Farmer & Trader' : c.contactType,
               badgeColor: c.contactType === 'FARMER' ? 'green' : c.contactType === 'BROKER' ? 'gold' : 'blue',
             }))}
-            placeholder={stockState === 'RAW' ? 'Select Farmer / Supplier Contact...' : 'Select Trader Contact...'}
+            placeholder={stockState === 'RAW' ? t('purchases.selectFarmerSupplier') : t('purchases.selectTraderContact')}
             required
             searchable
             addNewUrl="/contacts/new"
-            addNewLabel="Add New Contact"
+            addNewLabel={t('purchases.addNewContact')}
           />
           {formState?.fieldErrors?.supplierId && (
             <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.supplierId[0]}</p>
@@ -473,7 +475,7 @@ export default function NewPurchaseForm({
           <div className="space-y-1.5 pt-1">
             <label className="text-xs font-bold text-[#C8943D] uppercase tracking-wider flex items-center gap-1.5">
               <UserCheck className="w-4 h-4" />
-              <span>Select Broker</span> <span className="text-[#3F6B3A]">*</span>
+              <span>{t('purchases.selectBroker')}</span> <span className="text-[#3F6B3A]">*</span>
             </label>
             <CustomSelect
               name="brokerId"
@@ -486,11 +488,11 @@ export default function NewPurchaseForm({
                 badge: 'Broker',
                 badgeColor: 'gold',
               }))}
-              placeholder="Select broker contact..."
+              placeholder={t('purchases.selectBroker')}
               required={sourceType === 'BROKER'}
               searchable
               addNewUrl="/contacts/new"
-              addNewLabel="Add New Broker"
+              addNewLabel={t('purchases.addNewContact')}
             />
             {formState?.fieldErrors?.brokerId && (
               <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.brokerId[0]}</p>
@@ -503,14 +505,14 @@ export default function NewPurchaseForm({
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#C8943D]" />
-              <span>Village / Procurement Location</span>
+              <span>{t('purchases.sourcingVillage')}</span>
             </label>
             <input
               type="text"
               name="village"
               value={village}
               onChange={(e) => setVillage(e.target.value)}
-              placeholder="e.g. Kadiri Rural, Tanakal (defaults to supplier location)"
+              placeholder="e.g. Kadiri Rural, Tanakal"
               className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium placeholder:text-[#65705F]/50"
             />
           </div>
@@ -519,15 +521,15 @@ export default function NewPurchaseForm({
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#3F6B3A]" />
-                <span>Linked Procurement Trip (Optional)</span>
+                <span>{t('purchases.procurementTripField')}</span>
               </label>
               <CustomSelect
                 name="procurementTripId"
                 value={procurementTripId}
                 onChange={(val) => {
                   setProcurementTripId(val)
-                  const t = trips.find((x) => x.id === val)
-                  if (t?.village && !village) setVillage(t.village)
+                  const tr = trips.find((x) => x.id === val)
+                  if (tr?.village && !village) setVillage(tr.village)
                 }}
                 options={[
                   { id: '', label: 'None (Direct Godown Sourcing)' },
@@ -797,14 +799,14 @@ export default function NewPurchaseForm({
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs">
         <h2 className="text-base font-bold text-[#283128] flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
           <IndianRupee className="w-5 h-5 text-[#3F6B3A]" />
-          <span>3. Rate & Total Amount</span>
+          <span>{t('purchases.weightPricingDetails')}</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Rate per Bag */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              {stockState === 'RAW' ? 'Rate per 43 kg Bag of Pods (₹)' : 'Rate per 50 kg Bag of Kernels (₹)'}{' '}
+              {t('purchases.ratePerBagLabel')}{' '}
               <span className="text-[#3F6B3A]">*</span>
             </label>
             <div className="relative">
@@ -829,10 +831,10 @@ export default function NewPurchaseForm({
           {/* Derived Total Amount (READ-ONLY) */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Total Purchase Amount (Auto-Calculated)
+              {t('purchases.totalPurchaseValue')}
             </label>
             <div className="px-4 py-3 bg-[#EBF2E8] border border-[#C6DCC3] rounded-xl text-[#283128] font-black text-xl flex items-center justify-between">
-              <span className="text-xs text-[#65705F] font-normal">Total</span>
+              <span className="text-xs text-[#65705F] font-normal">{t('purchases.totalAmount')}</span>
               <span className="text-[#3F6B3A]">
                 ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
@@ -843,12 +845,12 @@ export default function NewPurchaseForm({
         {/* Section 4: Initial Payment & Due Preview */}
         <div className="border-t border-[#DDD8C9] pt-4 space-y-4">
           <h3 className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-            Initial Advance Payment (Optional)
+            {t('purchases.paymentDetails')}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs text-[#65705F]">Payment Amount (₹)</label>
+              <label className="text-xs text-[#65705F]">{t('purchases.initialPayment')} (₹)</label>
               <div className="relative">
                 <span className="absolute left-3.5 top-3 text-[#65705F] font-bold">₹</span>
                 <input
@@ -867,16 +869,16 @@ export default function NewPurchaseForm({
 
             {initPayNum > 0 && (
               <div className="space-y-1.5">
-                <label className="text-xs text-[#65705F]">Payment Method</label>
+                <label className="text-xs text-[#65705F]">{t('purchases.paymentMethodLabel')}</label>
                 <select
                   name="initialPaymentMethod"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
                   className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
                 >
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI Transfer</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="CASH">{t('purchases.cash')}</option>
+                  <option value="UPI">{t('purchases.upi')}</option>
+                  <option value="BANK_TRANSFER">{t('purchases.bankTransfer')}</option>
                 </select>
               </div>
             )}
@@ -885,7 +887,7 @@ export default function NewPurchaseForm({
           {/* Remaining Balance Due Box */}
           <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl p-3.5 flex items-center justify-between">
             <span className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Remaining Amount Due (Payable Balance)
+              {t('purchases.balanceDue')}
             </span>
             <span
               className={cn(
@@ -902,7 +904,7 @@ export default function NewPurchaseForm({
         <div className="space-y-1.5 pt-2">
           <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-[#65705F]" />
-            <span>Patti Reference / Notes</span>
+            <span>{t('purchases.digitalPatti')} Reference / Notes</span>
           </label>
           <textarea
             name="notes"
@@ -923,7 +925,7 @@ export default function NewPurchaseForm({
           href={`/purchases?type=${stockState}`}
           className="px-5 py-3 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] font-bold rounded-xl text-sm transition-all border border-[#DDD8C9] cursor-pointer"
         >
-          Cancel
+          {t('common.cancel')}
         </Link>
         <button
           type="submit"
@@ -933,16 +935,12 @@ export default function NewPurchaseForm({
           {isPending ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Saving Purchase...</span>
+              <span>{t('purchases.saving')}</span>
             </>
           ) : (
             <>
               <CheckCircle2 className="w-4 h-4" />
-              <span>
-                {stockState === 'RAW'
-                  ? 'Save & Generate Raw Pods Patti'
-                  : 'Save & Generate Processed Kernels Patti'}
-              </span>
+              <span>{t('purchases.savePurchasePatti')}</span>
             </>
           )}
         </button>

@@ -26,6 +26,7 @@ import {
   calculateSaleItemAmount,
 } from '@/modules/sales/rules'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 export interface StockOption {
   id: string
@@ -79,6 +80,7 @@ export function NewSaleForm({
   rawRefWeight = 43,
   processedRefWeight = 50,
 }: NewSaleFormProps) {
+  const { t } = useTranslation()
   const router = useRouter()
 
   const [customerList, setCustomerList] = useState<CustomerOption[]>(customers)
@@ -314,10 +316,10 @@ export function NewSaleForm({
         </Link>
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight">
-            New B2B Groundnut Sale
+            {t('sales.newSale')}
           </h1>
           <p className="text-xs sm:text-sm text-[#65705F] mt-0.5">
-            Sell graded kernels from inventory, derive 50kg bags, and record credit or installment payments
+            {t('sales.subtitle')}
           </p>
         </div>
       </div>
@@ -354,7 +356,7 @@ export function NewSaleForm({
           <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
             <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
               <User className="w-4 h-4 text-[#3F6B3A]" />
-              Customer & Transaction Details
+              {t('sales.customer')}
             </h2>
             <button
               type="button"
@@ -362,14 +364,14 @@ export function NewSaleForm({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] text-xs font-bold hover:bg-[#DCEAD7] transition-colors cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Quick Add Customer
+              {t('sales.quickAddCustomer')}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-                B2B Customer *
+                {t('sales.selectCustomer')} *
               </label>
               <CustomSelect
                 name="customerId"
@@ -382,7 +384,7 @@ export function NewSaleForm({
                   badge: c.contactType === 'BOTH' ? 'Farmer & Trader' : c.contactType,
                   badgeColor: c.contactType === 'CUSTOMER' ? 'blue' : 'green',
                 }))}
-                placeholder={customerList.length === 0 ? 'No customers found — click Quick Add' : 'Search & Select Customer...'}
+                placeholder={customerList.length === 0 ? 'No customers found — click Quick Add' : t('sales.selectCustomer')}
                 required
                 searchable
               />
@@ -390,7 +392,7 @@ export function NewSaleForm({
 
             <div>
               <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-                Sale Date *
+                {t('sales.saleDateLabel')} *
               </label>
               <div className="relative">
                 <input
@@ -412,7 +414,7 @@ export function NewSaleForm({
             <div>
               <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
                 <Scale className="w-4 h-4 text-[#3F6B3A]" />
-                Sale Items (Processed Kernels & Raw Pods)
+                {t('sales.lineItemsHeader')}
               </h2>
               <p className="text-xs text-[#65705F] mt-0.5">
                 Reference weights: {processedRefWeight} kg for processed kernels, {rawRefWeight} kg for raw pods
@@ -424,7 +426,7 @@ export function NewSaleForm({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] text-xs font-bold hover:bg-[#F3E7C9] transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Item Row
+              {t('sales.addLineItem')}
             </button>
           </div>
 
@@ -559,19 +561,19 @@ export function NewSaleForm({
           {/* Sale Summary Strip */}
           <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-4 grid grid-cols-3 gap-3 text-center">
             <div>
-              <div className="text-[11px] font-bold text-[#966B24] uppercase">Total Weight</div>
+              <div className="text-[11px] font-bold text-[#966B24] uppercase">{t('sales.quantitySoldKg')}</div>
               <div className="text-lg sm:text-xl font-black text-[#283128] mt-0.5">
                 {totalKg.toLocaleString('en-IN')} <span className="text-xs text-[#65705F]">kg</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] font-bold text-[#966B24] uppercase">Equivalent Units</div>
+              <div className="text-[11px] font-bold text-[#966B24] uppercase">{t('purchases.equivalentBags')}</div>
               <div className="text-lg sm:text-xl font-black text-[#3F6B3A] mt-0.5">
-                {totalBags.toLocaleString('en-IN')} <span className="text-xs text-[#65705F]">bags</span>
+                {totalBags.toLocaleString('en-IN')} <span className="text-xs text-[#65705F]">{t('purchases.equivalentBags')}</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] font-bold text-[#966B24] uppercase">Total Sale Value</div>
+              <div className="text-[11px] font-bold text-[#966B24] uppercase">{t('sales.totalSaleAmount')}</div>
               <div className="text-lg sm:text-xl font-black text-[#283128] mt-0.5">
                 ₹{totalAmount.toLocaleString('en-IN')}
               </div>
@@ -583,13 +585,13 @@ export function NewSaleForm({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider pb-3 border-b border-[#DDD8C9] flex items-center gap-2">
             <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
-            Payment & Credit Terms
+            {t('sales.paymentAndSettlement')}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-                Initial Payment Received (₹)
+                {t('sales.advanceReceived')}
               </label>
               <input
                 type="number"
@@ -598,18 +600,15 @@ export function NewSaleForm({
                 max={totalAmount > 0 ? totalAmount : undefined}
                 value={initialPayment}
                 onChange={(e) => setInitialPayment(e.target.value)}
-                placeholder="0 if full credit sale"
+                placeholder="0.00"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
               />
-              <p className="text-[11px] text-[#65705F] mt-1">
-                Leave blank or 0 if customer is buying on credit
-              </p>
             </div>
 
             {numericInitialPayment > 0 && (
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-                  Payment Method *
+                  {t('sales.paymentMethod')} *
                 </label>
                 <select
                   value={initialPaymentMethod}
@@ -619,9 +618,9 @@ export function NewSaleForm({
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 >
-                  <option value="CASH">Cash Payment</option>
-                  <option value="UPI">UPI / GPay / PhonePe</option>
-                  <option value="BANK_TRANSFER">Direct Bank Transfer / NEFT</option>
+                  <option value="CASH">{t('sales.cash')}</option>
+                  <option value="UPI">{t('sales.upi')}</option>
+                  <option value="BANK_TRANSFER">{t('sales.bankTransfer')}</option>
                 </select>
               </div>
             )}
@@ -630,7 +629,7 @@ export function NewSaleForm({
           {/* Balance Due Notification */}
           <div className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] flex items-center justify-between">
             <span className="text-xs font-bold text-[#65705F] uppercase">
-              Remaining Balance Due:
+              {t('sales.remainingReceivable')}:
             </span>
             <span
               className={`text-lg font-black ${
@@ -648,7 +647,7 @@ export function NewSaleForm({
 
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-              Notes & Patti Reference (Optional)
+              {t('sales.notes')}
             </label>
             <input
               type="text"
@@ -666,7 +665,7 @@ export function NewSaleForm({
             href="/sales"
             className="px-5 py-2.5 rounded-xl border border-[#DDD8C9] text-[#283128] font-bold text-sm hover:bg-[#F7F4EA] transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </Link>
           <button
             type="submit"
@@ -676,12 +675,12 @@ export function NewSaleForm({
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Deducting Stock & Confirming Sale...
+                {t('sales.saving')}
               </>
             ) : (
               <>
                 <CheckCircle2 className="w-4 h-4" />
-                Confirm Sale & Issue Patti
+                {t('sales.saveSalePatti')}
               </>
             )}
           </button>

@@ -18,46 +18,47 @@ import {
 } from 'lucide-react'
 import { createExpenseAction } from '@/modules/finance/actions'
 import { type ExpenseCategory } from '@/modules/finance/queries'
+import { useTranslation } from '@/lib/i18n/context'
 
 const categoryOptions: {
   value: ExpenseCategory
-  label: string
+  labelKey: string
   desc: string
   icon: React.ReactNode
 }[] = [
   {
     value: 'MILL_RENT',
-    label: 'Mill Rent',
+    labelKey: 'expenses.categoryMillRent',
     desc: 'Monthly lease for rented mill premises or warehouse storage rooms',
     icon: <Building2 className="w-5 h-5 text-[#8A5A32]" />,
   },
   {
     value: 'TRANSPORT',
-    label: 'Transport & Freight',
+    labelKey: 'expenses.categoryTransport',
     desc: 'Truck/vehicle hire for village collection or customer delivery',
     icon: <Truck className="w-5 h-5 text-[#3F6B3A]" />,
   },
   {
     value: 'FUEL',
-    label: 'Fuel (Diesel / Petrol)',
+    labelKey: 'expenses.categoryFuel',
     desc: 'Fuel expenses incurred on procurement trips and village visits',
     icon: <Flame className="w-5 h-5 text-[#C8943D]" />,
   },
   {
     value: 'PROCESSING',
-    label: 'Processing / Milling',
+    labelKey: 'expenses.categoryRepairs',
     desc: 'Machinery maintenance, external mill charges, power bills',
     icon: <Cog className="w-5 h-5 text-[#65705F]" />,
   },
   {
     value: 'LABOUR',
-    label: 'Casual / Misc Labour',
+    labelKey: 'expenses.categoryLabour',
     desc: 'Loading, unloading, gunny bag stacking, tea/refreshments',
     icon: <Users className="w-5 h-5 text-[#3F6B3A]" />,
   },
   {
     value: 'OTHER',
-    label: 'Other Operational',
+    labelKey: 'expenses.categoryOther',
     desc: 'Weighing scale repairs, stationary, twine, packaging supplies',
     icon: <Layers className="w-5 h-5 text-[#65705F]" />,
   },
@@ -69,6 +70,7 @@ interface NewExpenseFormProps {
 }
 
 export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProps = {}) {
+  const { t } = useTranslation()
   const router = useRouter()
 
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0])
@@ -182,7 +184,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                   {opt.icon}
                 </div>
                 <div>
-                  <span className="font-extrabold text-sm block text-[#283128]">{opt.label}</span>
+                  <span className="font-extrabold text-sm block text-[#283128]">{t(opt.labelKey)}</span>
                   <span className="text-[11px] text-[#65705F] line-clamp-2 mt-0.5">{opt.desc}</span>
                 </div>
               </button>
@@ -195,13 +197,13 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <h2 className="text-base font-bold text-[#283128] flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
           <IndianRupee className="w-5 h-5 text-[#3F6B3A]" />
-          Amount & Payment Details
+          {t('expenses.amountIncurred')}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-              Expense Incurred (₹) *
+              {t('expenses.amountIncurred')} (₹) *
             </label>
             <div className="relative">
               <input
@@ -223,7 +225,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
 
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-              Payment Status on Creation *
+              {t('expenses.paymentChoiceLabel')} *
             </label>
             <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] text-xs font-bold">
               <button
@@ -235,7 +237,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Unpaid / Due
+                {t('expenses.unpaid')}
               </button>
               <button
                 type="button"
@@ -246,7 +248,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Partial Pay
+                {t('expenses.partialPayment')}
               </button>
               <button
                 type="button"
@@ -257,7 +259,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Paid in Full
+                {t('expenses.fullPayment')}
               </button>
             </div>
           </div>
@@ -417,7 +419,7 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
           href="/expenses"
           className="px-5 py-2.5 rounded-xl border border-[#DDD8C9] text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </Link>
         <button
           type="submit"
@@ -427,10 +429,10 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Saving Expense...</span>
+              <span>{t('expenses.saving')}</span>
             </>
           ) : (
-            <span>Record Expense</span>
+            <span>{t('expenses.saveExpense')}</span>
           )}
         </button>
       </div>

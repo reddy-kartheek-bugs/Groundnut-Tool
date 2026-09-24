@@ -34,6 +34,12 @@ export interface TaskItem {
     deductedAmount: number
     hasReturns: boolean
   } | null
+  relatedExpense?: {
+    id: string
+    description: string
+    amount: number
+    amountDue: number
+  } | null
 }
 
 export type PendingTaskItem = TaskItem
@@ -99,6 +105,7 @@ export async function getTasks(options?: {
     include: {
       relatedContact: { select: { id: true, name: true, phone: true, contactType: true } },
       relatedPurchase: { select: { id: true, purchaseNumber: true, totalAmount: true, amountDue: true } },
+      relatedExpense: { select: { id: true, description: true, amount: true, amountDue: true } },
       relatedSale: {
         select: {
           id: true,
@@ -141,6 +148,14 @@ export async function getTasks(options?: {
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
       relatedContact: t.relatedContact || null,
+      relatedExpense: t.relatedExpense
+        ? {
+            id: t.relatedExpense.id,
+            description: t.relatedExpense.description,
+            amount: Number(t.relatedExpense.amount),
+            amountDue: Number(t.relatedExpense.amountDue),
+          }
+        : null,
       relatedPurchase: t.relatedPurchase
         ? {
             id: t.relatedPurchase.id,
@@ -192,6 +207,7 @@ export async function getTaskById(id: string): Promise<TaskItem | null> {
     include: {
       relatedContact: { select: { id: true, name: true, phone: true, contactType: true } },
       relatedPurchase: { select: { id: true, purchaseNumber: true, totalAmount: true, amountDue: true } },
+      relatedExpense: { select: { id: true, description: true, amount: true, amountDue: true } },
       relatedSale: {
         select: {
           id: true,
@@ -228,6 +244,14 @@ export async function getTaskById(id: string): Promise<TaskItem | null> {
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
     relatedContact: t.relatedContact || null,
+    relatedExpense: t.relatedExpense
+      ? {
+          id: t.relatedExpense.id,
+          description: t.relatedExpense.description,
+          amount: Number(t.relatedExpense.amount),
+          amountDue: Number(t.relatedExpense.amountDue),
+        }
+      : null,
     relatedPurchase: t.relatedPurchase
       ? {
           id: t.relatedPurchase.id,

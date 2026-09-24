@@ -15,6 +15,7 @@ import {
 import { requireAuth } from '@/lib/auth'
 import { NewRoomModal } from './new-room-modal'
 import { StockModals } from './stock-modals'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,6 +26,7 @@ export default async function StockPage({
 }) {
   const session = await requireAuth()
   const isAdmin = session.role === 'ADMIN'
+  const { t } = await getTranslations()
 
   const { status: statusFilter, tab: activeTab } = await searchParams
   const [summary, locations, movements, adjustments, marketPrices, valuation] = await Promise.all([
@@ -52,10 +54,10 @@ export default async function StockPage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#283128] tracking-tight">
-            Storage & Groundnut Stock
+            {t('stock.pageTitle')}
           </h1>
           <p className="text-sm text-[#65705F]">
-            Physical godowns, raw pods, graded processed kernels, and movements.
+            {t('stock.pageSubtitle')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -64,14 +66,14 @@ export default async function StockPage({
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-semibold text-xs transition-colors shadow-xs"
           >
             <Tag className="w-3.5 h-3.5" />
-            Sell Stock
+            {t('stock.sellStock')}
           </Link>
           <Link
             href="/processing/new"
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-semibold text-xs transition-colors shadow-xs"
           >
             <Layers className="w-3.5 h-3.5" />
-            Process
+            {t('stock.processStock')}
           </Link>
           <NewRoomModal />
           <StockModals stocks={summary.stocks} locations={locations} isAdmin={isAdmin} />
@@ -84,7 +86,7 @@ export default async function StockPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Total Raw Pods
+              {t('stock.totalRawPods')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#FAF4E6] text-[#C8943D] flex items-center justify-center border border-[#E8D5AC]">
               <Wheat className="w-5 h-5" />
@@ -105,7 +107,7 @@ export default async function StockPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Total Processed Stock
+              {t('stock.totalProcessedStock')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#EBF2E8] text-[#3F6B3A] flex items-center justify-center border border-[#C6DCC3]">
               <PackageCheck className="w-5 h-5" />
@@ -126,7 +128,7 @@ export default async function StockPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Husk By-Product
+              {t('stock.huskByProduct')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#FAF4E6] text-[#8A5A32] flex items-center justify-center border border-[#E8D5AC]">
               <Layers className="w-5 h-5" />
@@ -147,7 +149,7 @@ export default async function StockPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Market Valuation Range
+              {t('stock.marketValuationRange')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#FAF4E6] text-[#966B24] flex items-center justify-center border border-[#E8D5AC]">
               <TrendingUp className="w-5 h-5" />
@@ -160,14 +162,14 @@ export default async function StockPage({
                   ₹{valuation.totalMinValuation.toLocaleString('en-IN')} – ₹{valuation.totalMaxValuation.toLocaleString('en-IN')}
                 </div>
                 <div className="text-xs text-[#65705F] mt-1">
-                  Based on ADMIN price ranges ({valuation.valuedBags} bags valued)
+                  {t('stock.basedOnAdminPrices', { count: valuation.valuedBags })}
                 </div>
               </>
             ) : (
               <>
-                <div className="text-base font-bold text-[#65705F]">Pending Prices</div>
+                <div className="text-base font-bold text-[#65705F]">{t('stock.pendingPrices')}</div>
                 <div className="text-xs text-[#966B24] mt-1">
-                  Admin: Click &quot;Update Market Price&quot; to value stock
+                  {t('stock.pendingPricesAdminTip')}
                 </div>
               </>
             )}
@@ -178,7 +180,7 @@ export default async function StockPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Storage Rooms
+              {t('stock.storageRooms')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#F7F4EA] text-[#65705F] flex items-center justify-center border border-[#E0DBCB]">
               <Warehouse className="w-5 h-5" />
@@ -187,7 +189,7 @@ export default async function StockPage({
           <div>
             <div className="text-2xl font-black text-[#283128]">{locations.length}</div>
             <div className="text-xs font-medium text-[#65705F] mt-1">
-              Active godowns & storage facilities
+              {t('stock.activeGodownsCount')}
             </div>
           </div>
         </div>
@@ -197,7 +199,7 @@ export default async function StockPage({
       <div className="space-y-3">
         <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
           <MapPin className="w-4 h-4 text-[#3F6B3A]" />
-          Storage Locations
+          {t('stock.storageLocationsHeading')}
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -214,13 +216,13 @@ export default async function StockPage({
                   )}
                 </div>
                 <span className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[#F7F4EA] text-[#65705F] border border-[#E0DBCB]">
-                  {loc.itemCount} lot{loc.itemCount === 1 ? '' : 's'}
+                  {t('stock.lotsCount', { count: loc.itemCount })}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#DDD8C9]/60 text-xs">
                 <div className="bg-[#FAF4E6]/60 p-2.5 rounded-xl border border-[#E8D5AC]/60">
-                  <div className="text-[11px] font-semibold text-[#966B24] uppercase">Raw</div>
+                  <div className="text-[11px] font-semibold text-[#966B24] uppercase">{t('stock.rawBadge')}</div>
                   <div className="font-extrabold text-[#283128]">
                     {loc.rawKg.toLocaleString('en-IN')} kg
                   </div>
@@ -230,7 +232,7 @@ export default async function StockPage({
                 </div>
                 <div className="bg-[#EBF2E8]/60 p-2.5 rounded-xl border border-[#C6DCC3]/60">
                   <div className="text-[11px] font-semibold text-[#3F6B3A] uppercase">
-                    Processed
+                    {t('stock.processedBadge')}
                   </div>
                   <div className="font-extrabold text-[#283128]">
                     {loc.processedKg.toLocaleString('en-IN')} kg
@@ -258,7 +260,7 @@ export default async function StockPage({
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Current Lots ({summary.stocks.length})
+              {t('stock.currentLotsTab')} ({summary.stocks.length})
             </Link>
             <Link
               href="/stock?tab=movements"
@@ -269,7 +271,7 @@ export default async function StockPage({
               }`}
             >
               <ArrowRightLeft className="w-3.5 h-3.5 text-[#3F6B3A]" />
-              Movement Ledger ({movements.length})
+              {t('stock.movementLedgerTab')} ({movements.length})
             </Link>
             {isAdmin && (
               <Link
@@ -281,7 +283,7 @@ export default async function StockPage({
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5 text-[#C8943D]" />
-                Audit Adjustments ({adjustments.length})
+                {t('stock.auditAdjustmentsTab')} ({adjustments.length})
               </Link>
             )}
             <Link
@@ -293,7 +295,7 @@ export default async function StockPage({
               }`}
             >
               <TrendingUp className="w-3.5 h-3.5 text-[#966B24]" />
-              Market Prices ({marketPrices.length})
+              {t('stock.marketPricesTab')} ({marketPrices.length})
             </Link>
           </div>
 
@@ -307,7 +309,7 @@ export default async function StockPage({
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                All Lots
+                {t('stock.allLotsFilter')}
               </Link>
               <Link
                 href="/stock?tab=inventory&status=RAW"
@@ -317,7 +319,7 @@ export default async function StockPage({
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Raw Pods
+                {t('stock.rawPodsFilter')}
               </Link>
               <Link
                 href="/stock?tab=inventory&status=PROCESSED"
@@ -327,7 +329,7 @@ export default async function StockPage({
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Processed
+                {t('stock.processedFilter')}
               </Link>
               <Link
                 href="/stock?tab=inventory&status=HUSK"
@@ -337,7 +339,7 @@ export default async function StockPage({
                     : 'text-[#65705F] hover:text-[#283128]'
                 }`}
               >
-                Husk By-Product
+                {t('stock.huskFilter')}
               </Link>
             </div>
           )}
@@ -348,7 +350,7 @@ export default async function StockPage({
           filteredStocks.length === 0 ? (
             <div className="p-12 text-center text-[#65705F] space-y-3">
               <Warehouse className="w-10 h-10 mx-auto text-[#DDD8C9]" />
-              <p className="text-sm font-medium">No stock matching the selected filter.</p>
+              <p className="text-sm font-medium">{t('stock.noLotsInFilter')}</p>
               <p className="text-xs text-[#65705F]">
                 Stock enters automatically when you record a purchase or complete a processing run.
               </p>
@@ -358,12 +360,12 @@ export default async function StockPage({
               <table className="w-full text-left text-sm text-[#283128]">
                 <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                   <tr>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Variety & Grade</th>
-                    <th className="py-3 px-4">Location</th>
-                    <th className="py-3 px-4 text-right">Weight (KG)</th>
-                    <th className="py-3 px-4 text-right">Equiv. Bags</th>
-                    <th className="py-3 px-4">Source / Origin</th>
+                    <th className="py-3 px-4">{t('stock.statusTh')}</th>
+                    <th className="py-3 px-4">{t('stock.varietyAndLotTh')}</th>
+                    <th className="py-3 px-4">{t('stock.storageLocationTh')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.actualWeightTh')} (KG)</th>
+                    <th className="py-3 px-4 text-right">{t('stock.derivedBagsTh')}</th>
+                    <th className="py-3 px-4">{t('stock.sourceOriginTh')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60">
@@ -443,20 +445,20 @@ export default async function StockPage({
           movements.length === 0 ? (
             <div className="p-12 text-center text-[#65705F] space-y-2">
               <ArrowRightLeft className="w-9 h-9 mx-auto text-[#DDD8C9]" />
-              <p className="text-sm font-semibold">No stock movements recorded yet.</p>
-              <p className="text-xs">Use the &quot;Move Stock&quot; button above to record warehouse transfers.</p>
+              <p className="text-sm font-semibold">{t('stock.noMovementsRecorded')}</p>
+              <p className="text-xs">{t('stock.useMoveStockTip')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-[#283128]">
                 <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                   <tr>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Source Room</th>
-                    <th className="py-3 px-4">Destination</th>
-                    <th className="py-3 px-4">Lot Details</th>
-                    <th className="py-3 px-4 text-right">Transferred Weight</th>
-                    <th className="py-3 px-4">Audit User / Reason</th>
+                    <th className="py-3 px-4">{t('stock.dateTimeTh')}</th>
+                    <th className="py-3 px-4">{t('stock.fromGodownTh')}</th>
+                    <th className="py-3 px-4">{t('stock.toGodownTh')}</th>
+                    <th className="py-3 px-4">{t('stock.stockLotTh')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.quantityMovedTh')}</th>
+                    <th className="py-3 px-4">{t('stock.reasonReferenceTh')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">
@@ -495,20 +497,20 @@ export default async function StockPage({
           adjustments.length === 0 ? (
             <div className="p-12 text-center text-[#65705F] space-y-2">
               <Sliders className="w-9 h-9 mx-auto text-[#DDD8C9]" />
-              <p className="text-sm font-semibold">No stock adjustments on record.</p>
-              <p className="text-xs">All ADMIN adjustments with mandatory reasons will appear here.</p>
+              <p className="text-sm font-semibold">{t('stock.noAdjustmentsRecorded')}</p>
+              <p className="text-xs">{t('stock.adminAdjustmentsNoteTip')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-[#283128]">
                 <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                   <tr>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Stock Lot</th>
-                    <th className="py-3 px-4 text-right">Adjustment Weight</th>
-                    <th className="py-3 px-4">Audit Reason</th>
-                    <th className="py-3 px-4">Adjusted By</th>
+                    <th className="py-3 px-4">{t('stock.dateTimeTh')}</th>
+                    <th className="py-3 px-4">{t('stock.typeTh')}</th>
+                    <th className="py-3 px-4">{t('stock.stockLotTh')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.adjustmentTh')}</th>
+                    <th className="py-3 px-4">{t('stock.reasonAuditNoteTh')}</th>
+                    <th className="py-3 px-4">{t('stock.adminUserTh')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">
@@ -554,20 +556,20 @@ export default async function StockPage({
           marketPrices.length === 0 ? (
             <div className="p-12 text-center text-[#65705F] space-y-2">
               <TrendingUp className="w-9 h-9 mx-auto text-[#DDD8C9]" />
-              <p className="text-sm font-semibold">No market prices recorded yet.</p>
-              <p className="text-xs">ADMIN: Click &quot;Update Market Price&quot; to set commodity market price ranges.</p>
+              <p className="text-sm font-semibold">{t('stock.noMarketPricesRecorded')}</p>
+              <p className="text-xs">{t('stock.adminMarketPriceNoteTip')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-[#283128]">
                 <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                   <tr>
-                    <th className="py-3 px-4">Effective Date</th>
-                    <th className="py-3 px-4">Commodity</th>
-                    <th className="py-3 px-4">Variety</th>
-                    <th className="py-3 px-4">Quality Spec</th>
-                    <th className="py-3 px-4 text-right">Price Range / Bag</th>
-                    <th className="py-3 px-4">Recorded By / Source</th>
+                    <th className="py-3 px-4">{t('stock.effectiveDateTh')}</th>
+                    <th className="py-3 px-4">{t('stock.commodityTh')}</th>
+                    <th className="py-3 px-4">{t('stock.variety')}</th>
+                    <th className="py-3 px-4">{t('stock.qualityGrade')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.minPriceBagTh')} – {t('stock.maxPriceBagTh')}</th>
+                    <th className="py-3 px-4">{t('stock.updatedByTh')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">

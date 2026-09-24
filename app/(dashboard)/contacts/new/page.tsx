@@ -4,8 +4,10 @@ import { useActionState } from 'react'
 import Link from 'next/link'
 import { createContactAction } from '@/modules/contacts/actions'
 import { ArrowLeft, UserPlus, Phone, MapPin } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n/context'
 
 export default function NewContactPage() {
+  const { t } = useTranslation()
   const [state, formAction, isPending] = useActionState(createContactAction, null)
 
   return (
@@ -21,9 +23,9 @@ export default function NewContactPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#283128] tracking-tight flex items-center gap-2">
             <UserPlus className="w-6 h-6 text-[#3F6B3A]" />
-            <span>Add New Contact</span>
+            <span>{t('contacts.addNewContact')}</span>
           </h1>
-          <p className="text-xs text-[#65705F] mt-0.5">Register a farmer, broker, trader, or customer</p>
+          <p className="text-xs text-[#65705F] mt-0.5">{t('contacts.subtitle')}</p>
         </div>
       </div>
 
@@ -40,13 +42,13 @@ export default function NewContactPage() {
         {/* Full Name */}
         <div>
           <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-2">
-            Full Name / Party Name <span className="text-rose-600">*</span>
+            {t('contacts.fullNameParty')} <span className="text-rose-600">*</span>
           </label>
           <input
             type="text"
             name="name"
             required
-            placeholder="e.g. Farmer Ramu, Lakshmi Traders"
+            placeholder={t('contacts.namePlaceholder')}
             className="w-full px-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
           />
           {state?.fieldErrors?.name && (
@@ -57,16 +59,16 @@ export default function NewContactPage() {
         {/* Contact Relationship Type Selection */}
         <div>
           <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-2">
-            Relationship Type <span className="text-rose-600">*</span>
+            {t('contacts.relationshipType')} <span className="text-rose-600">*</span>
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {[
-              { id: 'FARMER', label: 'Farmer', desc: 'Groundnut grower' },
-              { id: 'BROKER', label: 'Broker', desc: 'Village intermediary' },
-              { id: 'TRADER', label: 'Trader', desc: 'Raw / processed trader' },
-              { id: 'CUSTOMER', label: 'Customer', desc: 'B2B kernel buyer' },
-              { id: 'BOTH', label: 'Both', desc: 'Buys & sells stock' },
-              { id: 'EXTERNAL_MILL', label: 'External Mill', desc: 'Job-work decortication mill' },
+              { id: 'FARMER', label: t('contacts.typeFarmer'), desc: t('contacts.descFarmer') },
+              { id: 'BROKER', label: t('contacts.typeBroker'), desc: t('contacts.descBroker') },
+              { id: 'TRADER', label: t('contacts.typeTrader'), desc: t('contacts.descTrader') },
+              { id: 'CUSTOMER', label: t('contacts.typeCustomer'), desc: t('contacts.descCustomer') },
+              { id: 'BOTH', label: t('contacts.typeBoth'), desc: t('contacts.descBoth') },
+              { id: 'EXTERNAL_MILL', label: t('contacts.typeExternalMill'), desc: t('contacts.descExternalMill') },
             ].map((item) => (
               <label
                 key={item.id}
@@ -96,7 +98,7 @@ export default function NewContactPage() {
           {/* Phone Number */}
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-2">
-              Phone Number
+              {t('contacts.contactPhone')}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#65705F]">
@@ -105,7 +107,7 @@ export default function NewContactPage() {
               <input
                 type="tel"
                 name="phone"
-                placeholder="e.g. 9876543210"
+                placeholder={t('contacts.phonePlaceholder')}
                 className="w-full pl-10 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
               />
             </div>
@@ -117,7 +119,7 @@ export default function NewContactPage() {
           {/* Location / Village */}
           <div>
             <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-2">
-              Village / Town / Location
+              {t('contacts.villageTownLocation')}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#65705F]">
@@ -126,7 +128,7 @@ export default function NewContactPage() {
               <input
                 type="text"
                 name="location"
-                placeholder="e.g. Anantapur Village"
+                placeholder={t('contacts.locationPlaceholder')}
                 className="w-full pl-10 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
               />
             </div>
@@ -139,12 +141,12 @@ export default function NewContactPage() {
         {/* Notes */}
         <div>
           <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-2">
-            Notes / Observations
+            {t('contacts.notes')}
           </label>
           <textarea
             name="notes"
             rows={3}
-            placeholder="Optional notes e.g., preferred payment terms, quality preferences..."
+            placeholder={t('contacts.notesPlaceholder')}
             className="w-full px-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm transition-all"
           />
           {state?.fieldErrors?.notes && (
@@ -158,14 +160,14 @@ export default function NewContactPage() {
             href="/contacts"
             className="px-5 py-2.5 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] font-bold rounded-xl text-sm transition-colors border border-[#DDD8C9] cursor-pointer"
           >
-            Cancel
+            {t('common.cancel')}
           </Link>
           <button
             type="submit"
             disabled={isPending}
             className="px-6 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
-            {isPending ? 'Saving Contact...' : 'Save Contact'}
+            {isPending ? t('contacts.savingContact') : t('contacts.saveContact')}
           </button>
         </div>
       </form>

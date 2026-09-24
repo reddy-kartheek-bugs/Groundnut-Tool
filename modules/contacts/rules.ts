@@ -40,6 +40,8 @@ export interface Contact {
   location: string | null
   contactType: ContactType
   notes: string | null
+  promisedPaymentDate?: Date | null
+  nextFollowUpDate?: Date | null
   createdAt: Date
   updatedAt: Date
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Plus, Cog, Clock, CheckCircle2, Factory, ChevronRight } from 'lucide-react'
 import { getProcessingRuns } from '@/modules/processing/queries'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,6 +10,7 @@ export default async function ProcessingPage({
 }: {
   searchParams: Promise<{ status?: string }>
 }) {
+  const { t } = await getTranslations()
   const { status: statusFilter } = await searchParams
   const filter = statusFilter || 'ALL'
   const runs = await getProcessingRuns(filter)
@@ -24,10 +26,10 @@ export default async function ProcessingPage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#283128] tracking-tight">
-            Groundnut Processing Runs
+            {t('processing.title')}
           </h1>
           <p className="text-sm text-[#65705F]">
-            Manage pod milling, kernel extraction, output grading, and wastage reconciliation.
+            {t('processing.subtitle')}
           </p>
         </div>
         <Link
@@ -35,7 +37,7 @@ export default async function ProcessingPage({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-medium text-sm transition-colors shadow-xs"
         >
           <Plus className="w-4 h-4" />
-          New Processing Run
+          {t('processing.newRun')}
         </Link>
       </div>
 
@@ -44,7 +46,7 @@ export default async function ProcessingPage({
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Active Milling Runs
+              {t('processing.activeMillingRuns')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#FAF4E6] text-[#C8943D] flex items-center justify-center border border-[#E8D5AC]">
               <Clock className="w-5 h-5" />
@@ -52,14 +54,14 @@ export default async function ProcessingPage({
           </div>
           <div>
             <div className="text-2xl font-black text-[#283128]">{activeCount}</div>
-            <div className="text-xs font-semibold text-[#C8943D] mt-1">Runs in progress</div>
+            <div className="text-xs font-semibold text-[#C8943D] mt-1">{t('processing.runsInProgress')}</div>
           </div>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Completed Runs
+              {t('processing.completedRuns')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#EBF2E8] text-[#3F6B3A] flex items-center justify-center border border-[#C6DCC3]">
               <CheckCircle2 className="w-5 h-5" />
@@ -67,14 +69,14 @@ export default async function ProcessingPage({
           </div>
           <div>
             <div className="text-2xl font-black text-[#283128]">{completedCount}</div>
-            <div className="text-xs font-semibold text-[#3F6B3A] mt-1">Fully reconciled</div>
+            <div className="text-xs font-semibold text-[#3F6B3A] mt-1">{t('processing.fullyReconciled')}</div>
           </div>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-              Total Milled Weight
+              {t('processing.totalMilledWeight')}
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#F7F4EA] text-[#65705F] flex items-center justify-center border border-[#E0DBCB]">
               <Factory className="w-5 h-5" />
@@ -86,7 +88,7 @@ export default async function ProcessingPage({
               <span className="text-sm font-semibold text-[#65705F]">kg</span>
             </div>
             <div className="text-xs font-medium text-[#65705F] mt-1">
-              Raw pods processed across all runs
+              {t('processing.rawPodsProcessed')}
             </div>
           </div>
         </div>
@@ -96,7 +98,7 @@ export default async function ProcessingPage({
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         {/* Filter Tabs */}
         <div className="p-4 border-b border-[#DDD8C9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-bold text-[#283128] text-base">Milling & Processing History</h2>
+          <h2 className="font-bold text-[#283128] text-base">{t('processing.millingHistory')}</h2>
           <div className="flex items-center gap-1.5 bg-[#F7F4EA] p-1 rounded-xl border border-[#E0DBCB] text-xs font-semibold">
             <Link
               href="/processing"
@@ -106,7 +108,7 @@ export default async function ProcessingPage({
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              All ({allRuns.length})
+              {t('processing.allFilter')} ({allRuns.length})
             </Link>
             <Link
               href="/processing?status=IN_PROGRESS"
@@ -116,7 +118,7 @@ export default async function ProcessingPage({
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              In Progress ({allRuns.filter((r: { status: string }) => r.status === 'IN_PROGRESS').length})
+              {t('processing.inProgressFilter')} ({allRuns.filter((r: { status: string }) => r.status === 'IN_PROGRESS').length})
             </Link>
             <Link
               href="/processing?status=COMPLETED"
@@ -126,7 +128,7 @@ export default async function ProcessingPage({
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Completed ({allRuns.filter((r: { status: string }) => r.status === 'COMPLETED').length})
+              {t('processing.completedFilter')} ({allRuns.filter((r: { status: string }) => r.status === 'COMPLETED').length})
             </Link>
             <Link
               href="/processing?status=PLANNED"
@@ -136,7 +138,7 @@ export default async function ProcessingPage({
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Planned ({allRuns.filter((r: { status: string }) => r.status === 'PLANNED').length})
+              {t('processing.plannedFilter')} ({allRuns.filter((r: { status: string }) => r.status === 'PLANNED').length})
             </Link>
           </div>
         </div>
@@ -145,12 +147,12 @@ export default async function ProcessingPage({
         {runs.length === 0 ? (
           <div className="p-12 text-center text-[#65705F] space-y-3">
             <Cog className="w-10 h-10 mx-auto text-[#DDD8C9]" />
-            <p className="text-sm font-medium">No processing runs found.</p>
+            <p className="text-sm font-medium">{t('processing.emptyRuns')}</p>
             <Link
               href="/processing/new"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3F6B3A] hover:underline"
             >
-              Start a new processing run <ChevronRight className="w-3.5 h-3.5" />
+              {t('processing.startNewRunLink')} <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         ) : (
@@ -158,14 +160,14 @@ export default async function ProcessingPage({
             <table className="w-full text-left text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3 px-4">Run #</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Raw Pod Lot</th>
-                  <th className="py-3 px-4 text-right">Input Weight</th>
-                  <th className="py-3 px-4">Mill Facility</th>
-                  <th className="py-3 px-4">Outputs</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4">{t('processing.runNumber')}</th>
+                  <th className="py-3 px-4">{t('processing.runDate')}</th>
+                  <th className="py-3 px-4">{t('processing.rawPodLotTh')}</th>
+                  <th className="py-3 px-4 text-right">{t('processing.inputWeightKg')}</th>
+                  <th className="py-3 px-4">{t('processing.millFacilityTh')}</th>
+                  <th className="py-3 px-4">{t('processing.outputsTh')}</th>
+                  <th className="py-3 px-4">{t('processing.runStatus')}</th>
+                  <th className="py-3 px-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60">
@@ -198,14 +200,14 @@ export default async function ProcessingPage({
                     <td className="py-3.5 px-4">
                       <div className="text-xs font-semibold text-[#283128]">
                         {run.millType === 'OWN_MILL'
-                          ? 'Own Mill'
+                          ? t('processing.ownMillShort')
                           : run.millType === 'MONTHLY_RENTED_MILL'
-                          ? 'Rented Mill'
-                          : run.externalMillName || 'External Mill'}
+                          ? t('processing.rentedMillShort')
+                          : run.externalMillName || t('processing.externalMill')}
                       </div>
                       {run.processingCost && (
                         <div className="text-[11px] text-[#C8943D] font-bold">
-                          Fee: ₹{run.processingCost.toLocaleString('en-IN')}
+                          {t('processing.feeLabel')}: ₹{run.processingCost.toLocaleString('en-IN')}
                         </div>
                       )}
                     </td>
@@ -239,7 +241,7 @@ export default async function ProcessingPage({
                         href={`/processing/${run.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F7F4EA] text-[#283128] hover:bg-[#E0DBCB] font-semibold text-xs transition-colors border border-[#E0DBCB]"
                       >
-                        {run.status === 'COMPLETED' ? 'View Details' : 'Record Outputs'}
+                        {run.status === 'COMPLETED' ? t('common.viewDetails') : t('processing.recordOutputs')}
                         <ChevronRight className="w-3.5 h-3.5 text-[#65705F]" />
                       </Link>
                     </td>

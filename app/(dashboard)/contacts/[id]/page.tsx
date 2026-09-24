@@ -7,6 +7,7 @@ import { getSales } from '@/modules/sales/queries'
 import DeleteContactButton from './delete-contact-button'
 import { EditContactModal } from './edit-contact-modal'
 import { FarmerProcurementProfile } from './farmer-procurement-profile'
+import { ContactFollowUpCard } from './contact-follow-up-card'
 import {
   ArrowLeft,
   Phone,
@@ -44,7 +45,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
-  const [purchases, sales, processings, farmerProfile] = await Promise.all([
+  const [purchases, sales, processings, farmerProfile, purchasePayments, contactTasks] = await Promise.all([
     getPurchases({ supplierId: id }),
     getSales({ customerId: id }),
     db.processing.findMany({
@@ -57,6 +58,19 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
       orderBy: { processingDate: 'desc' },
     }),
     getFarmerProcurementProfile(id),
+    db.purchasePayment.findMany({
+      where: { purchase: { supplierId: id } },
+      include: { purchase: { select: { purchaseNumber: true } } },
+      orderBy: { paymentDate: 'desc' },
+      take: 10,
+    }),
+    db.task.findMany({
+      where: {
+        relatedContactId: id,
+        status: { not: 'DONE' },
+      },
+      orderBy: { dueDate: 'asc' },
+    }),
   ])
 
   const totalPurchaseAmount = purchases.reduce((acc, p) => acc + Number(p.totalAmount), 0)
@@ -300,6 +314,74 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           </div>
         </div>
       </div>
+
+      {/* Payment Follow-up & Due Dates Section */}
+      <ContactFollowUpCard
+        contactId={contact.id}
+        contactName={contact.name}
+        contactType={contact.contactType}
+        promisedPaymentDate={contact.promisedPaymentDate ? contact.promisedPaymentDate.toISOString() : null}
+        nextFollowUpDate={contact.nextFollowUpDate ? contact.nextFollowUpDate.toISOString() : null}
+        outstandingReceivable={totalSalesDue}
+        outstandingPayable={totalPurchaseDue}
+        outstandingSales={sales
+          .filter((s) => Number(s.amountDue) > 0)
+          .map((s) => ({
+            id: s.id,
+            number: s.saleNumber,
+            date: s.saleDate instanceof Date ? s.saleDate.toISOString() : String(s.saleDate),
+            totalAmount: Number(s.totalAmount),
+            amountPaid: Number(s.amountPaid),
+            amountDue: Number(s.amountDue),
+            paymentStatus: s.paymentStatus,
+            promisedPaymentDate: s.promisedPaymentDate
+              ? new Date(s.promisedPaymentDate).toISOString()
+              : null,
+          }))}
+        outstandingPurchases={purchases
+          .filter((p) => Number(p.amountDue) > 0)
+          .map((p) => ({
+            id: p.id,
+            number: p.purchaseNumber,
+            date: p.purchaseDate instanceof Date ? p.purchaseDate.toISOString() : String(p.purchaseDate),
+            totalAmount: Number(p.totalAmount),
+            amountPaid: Number(p.amountPaid),
+            amountDue: Number(p.amountDue),
+            paymentStatus: p.paymentStatus,
+            promisedPaymentDate: p.promisedPaymentDate
+              ? new Date(p.promisedPaymentDate).toISOString()
+              : null,
+          }))}
+        recentPayments={[
+          ...sales.flatMap((s) =>
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (s.payments || []).map((p: any) => ({
+              id: p.id,
+              paymentDate: p.paymentDate instanceof Date ? p.paymentDate.toISOString() : String(p.paymentDate),
+              amount: Number(p.amount),
+              paymentMethod: p.paymentMethod,
+              billNumber: s.saleNumber,
+              notes: p.notes,
+            }))
+          ),
+          ...purchasePayments.map((p) => ({
+            id: p.id,
+            paymentDate: p.paymentDate.toISOString(),
+            amount: Number(p.amount),
+            paymentMethod: p.paymentMethod,
+            billNumber: p.purchase.purchaseNumber,
+            notes: p.notes,
+          })),
+        ].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())}
+        followUpTasks={contactTasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          dueDate: t.dueDate.toISOString(),
+          priority: t.priority,
+          status: t.status,
+          notes: t.notes,
+        }))}
+      />
 
       {/* Dedicated Farmer Procurement Intelligence Profile */}
       {farmerProfile && (farmerProfile.totalPurchases > 0 || contact.contactType === 'FARMER' || contact.contactType === 'BOTH') && (

@@ -9,6 +9,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { createTaskAction, TaskFormState } from '@/modules/tasks/actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface NewTaskFormProps {
   contacts: { id: string; name: string; contactType: string }[]
@@ -33,6 +34,7 @@ export default function NewTaskForm({
   initialPurchaseId,
   initialSaleId,
 }: NewTaskFormProps) {
+  const { t } = useTranslation()
   const [state, formAction, isPending] = useActionState(createTaskAction, initialState)
 
   const defaultDate = initialDueDate || new Date().toISOString().split('T')[0]
@@ -50,13 +52,13 @@ export default function NewTaskForm({
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
           <CalendarCheck className="w-4 h-4 text-[#3F6B3A]" />
-          <span>Task Essentials</span>
+          <span>{t('tasks.taskEssentials')}</span>
         </h2>
 
         {/* Title */}
         <div className="space-y-1.5">
           <label htmlFor="title" className="block text-xs font-bold text-[#283128]">
-            Task Title <span className="text-[#B94A4A]">*</span>
+            {t('tasks.taskTitle')} <span className="text-[#B94A4A]">*</span>
           </label>
           <input
             id="title"
@@ -77,7 +79,7 @@ export default function NewTaskForm({
           {/* Due Date */}
           <div className="space-y-1.5">
             <label htmlFor="dueDate" className="block text-xs font-bold text-[#283128]">
-              Due Date <span className="text-[#B94A4A]">*</span>
+              {t('tasks.dueDate')} <span className="text-[#B94A4A]">*</span>
             </label>
             <input
               id="dueDate"
@@ -95,7 +97,7 @@ export default function NewTaskForm({
           {/* Task Type */}
           <div className="space-y-1.5">
             <label htmlFor="taskType" className="block text-xs font-bold text-[#283128]">
-              Task Type
+              {t('tasks.taskType')}
             </label>
             <select
               id="taskType"
@@ -103,19 +105,19 @@ export default function NewTaskForm({
               defaultValue={initialType || 'OTHER'}
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
             >
-              <option value="COLLECT_PAYMENT">Payment Collection</option>
-              <option value="PAY_SUPPLIER">Supplier / Mill Payment</option>
-              <option value="DELIVERY">Delivery / Dispatch</option>
-              <option value="PROCUREMENT">Village Procurement Trip</option>
-              <option value="PROCESSING">Milling / Processing</option>
-              <option value="OTHER">General Follow-up</option>
+              <option value="COLLECT_PAYMENT">{t('tasks.typeCollectPayment')}</option>
+              <option value="PAY_SUPPLIER">{t('tasks.typePaySupplier')}</option>
+              <option value="DELIVERY">{t('tasks.typeDelivery')}</option>
+              <option value="PROCUREMENT">{t('tasks.typeProcurement')}</option>
+              <option value="PROCESSING">{t('tasks.typeProcessing')}</option>
+              <option value="OTHER">{t('tasks.typeOther')}</option>
             </select>
           </div>
 
           {/* Priority */}
           <div className="space-y-1.5">
             <label htmlFor="priority" className="block text-xs font-bold text-[#283128]">
-              Priority
+              {t('tasks.priority')}
             </label>
             <select
               id="priority"
@@ -123,9 +125,9 @@ export default function NewTaskForm({
               defaultValue="MEDIUM"
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
             >
-              <option value="HIGH">High (Urgent)</option>
-              <option value="MEDIUM">Medium (Normal)</option>
-              <option value="LOW">Low</option>
+              <option value="HIGH">{t('tasks.priorityHigh')}</option>
+              <option value="MEDIUM">{t('tasks.priorityMedium')}</option>
+              <option value="LOW">{t('tasks.priorityLow')}</option>
             </select>
           </div>
         </div>
@@ -240,7 +242,7 @@ export default function NewTaskForm({
           href="/tasks"
           className="px-5 py-2.5 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] hover:bg-[#E5E0D5] text-sm font-bold text-[#283128] transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </Link>
         <button
           type="submit"
@@ -250,10 +252,10 @@ export default function NewTaskForm({
           {isPending ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Creating Task...</span>
+              <span>{t('tasks.creatingTask')}</span>
             </>
           ) : (
-            <span>Create Task</span>
+            <span>{t('tasks.createTask')}</span>
           )}
         </button>
       </div>
