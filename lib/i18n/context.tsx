@@ -32,7 +32,9 @@ export function I18nProvider({
     try {
       const stored = localStorage.getItem(LOCALE_STORAGE_KEY)
       if (isValidLocale(stored) && stored !== initialLocale) {
-        setLocaleState(stored)
+        startTransition(() => {
+          setLocaleState(stored)
+        })
         // Also update cookie in background if out of sync
         setLocaleAction(stored)
       }

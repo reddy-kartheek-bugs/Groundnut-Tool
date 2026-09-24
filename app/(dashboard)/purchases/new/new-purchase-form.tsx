@@ -51,7 +51,7 @@ export default function NewPurchaseForm({
   initialTripId,
   initialVillage,
 }: NewPurchaseFormProps) {
-  const { t, locale } = useTranslation()
+  const { t } = useTranslation()
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
 
