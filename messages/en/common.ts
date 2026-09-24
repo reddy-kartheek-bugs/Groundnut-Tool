@@ -94,4 +94,13 @@ export const common = {
   statusNoDueDate: 'No Due Date',
   quickActions: 'Quick Actions',
   currencySymbol: '₹',
+  offlineMessage: "You're offline. Changes cannot be saved until you're connected.",
+  offlineTitle: 'Offline Mode',
+  onlineMessage: 'Back online. Connection restored.',
+  installApp: 'Install FarmSaaS',
+  installPromptDesc: 'Install FarmSaaS on your device for quick access, full screen, and fast performance.',
+  installNow: 'Install App',
+  dismiss: 'Dismiss',
+  iosInstallGuide: 'To install on iPhone or iPad: tap Share, then select "Add to Home Screen".',
+  installed: 'Installed',
 }

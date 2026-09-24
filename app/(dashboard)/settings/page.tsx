@@ -6,6 +6,7 @@ import { getActiveAdminCount } from '@/modules/users/queries'
 import { ReferenceWeightsForm } from './reference-weights-form'
 import { getTranslations } from '@/lib/i18n/server'
 import LanguageSwitcher from '@/components/language-switcher'
+import PWASettingsCard from '@/components/pwa-settings-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,6 +66,9 @@ export default async function SettingsPage() {
           <LanguageSwitcher variant="pill" showIcon={false} />
         </div>
       </div>
+
+      {/* Progressive Web App (PWA) Installation & Status Card */}
+      <PWASettingsCard />
 
       {/* Quick Navigation Card to User Management */}
       <Link

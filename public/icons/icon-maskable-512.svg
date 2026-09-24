@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Full bleed background without rounded corners for PWA maskable icon -->
+  <rect width="512" height="512" fill="#3F6B3A"/>
+  <!-- Centered inside 80% safe zone -->
+  <g transform="translate(51.2, 51.2) scale(0.8)">
+    <!-- FarmSaaS Barn / Groundnut Facility -->
+    <path d="M104 216 L256 96 L408 216 V384 C408 392.8 400.8 400 392 400 H120 C111.2 400 104 392.8 104 384 Z" fill="none" stroke="#FFFFFF" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Doorway in Harvest Gold -->
+    <path d="M192 400 V272 H320 V400" fill="#D9AD55" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Groundnut Kernels Indicator -->
+    <circle cx="256" cy="184" r="24" fill="#D9AD55"/>
+  </g>
+</svg>

@@ -12,7 +12,14 @@ const key = new TextEncoder().encode(JWT_SECRET)
 const SESSION_COOKIE_NAME = 'groundnut_session'
 
 // Public routes that do not require authentication
-const publicRoutes = ['/login', '/api/health']
+const publicRoutes = [
+  '/login',
+  '/api/health',
+  '/manifest.webmanifest',
+  '/manifest.json',
+  '/sw.js',
+  '/offline.html',
+]
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -56,7 +63,8 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, sitemap.xml, robots.txt (metadata files)
+     * - sw.js, manifest.webmanifest, manifest.json, offline.html (PWA files)
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|manifest.json|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

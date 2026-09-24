@@ -94,4 +94,13 @@ export const common = {
   statusNoDueDate: 'గడువు తేదీ లేదు',
   quickActions: 'శీఘ్ర చర్యలు',
   currencySymbol: '₹',
+  offlineMessage: 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. ఇంటర్నెట్ అనుసంధానం అయ్యే వరకు మార్పులను భద్రపరచలేము.',
+  offlineTitle: 'ఆఫ్‌లైన్ మోడ్',
+  onlineMessage: 'తిరిగి ఆన్‌లైన్‌లోకి వచ్చారు. ఇంటర్నెట్ కనెక్ట్ అయింది.',
+  installApp: 'FarmSaaS యాప్‌ను ఇన్‌స్టాల్ చేయండి',
+  installPromptDesc: 'సులభమైన, వేగవంతమైన ప్రవేశం కోసం FarmSaaS యాప్‌ను మీ ఫోన్‌లో ఇన్‌స్టాల్ చేసుకోండి.',
+  installNow: 'ఇప్పుడే ఇన్‌స్టాల్ చేయండి',
+  dismiss: 'రద్దు చేయండి',
+  iosInstallGuide: 'iPhone లేదా iPad లో ఇన్‌స్టాల్ చేయడానికి: Share బటన్ నొక్కి, "Add to Home Screen" ఎంచుకోండి.',
+  installed: 'ఇన్‌స్టాల్ చేయబడింది',
 }

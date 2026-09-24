@@ -27,11 +27,13 @@ import {
   PanelLeftOpen,
   ChevronLeft,
   ChevronRight,
+  Download,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n/context'
 import LanguageSwitcher from '@/components/language-switcher'
+import { usePWA } from '@/components/pwa-provider'
 
 const navItems = [
   { key: 'dashboard', name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -59,6 +61,7 @@ export default function DashboardShell({
 }) {
   const pathname = usePathname()
   const { t } = useTranslation()
+  const { isInstallable, promptInstall } = usePWA()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isFooterCollapsed, setIsFooterCollapsed] = useState(false)
@@ -123,7 +126,7 @@ export default function DashboardShell({
   return (
     <div className="min-h-screen bg-[#F7F4EA] text-[#283128] flex flex-col font-sans">
       {/* 1. Unified Full-Width Horizontal Header */}
-      <header className="sticky top-0 z-40 h-16 w-full bg-[#FFFDF7] border-b border-[#DDD8C9] px-4 sm:px-6 flex items-center justify-between shadow-xs">
+      <header className="sticky top-0 z-40 min-h-16 pt-[env(safe-area-inset-top,0px)] w-full bg-[#FFFDF7] border-b border-[#DDD8C9] px-4 sm:px-6 flex items-center justify-between shadow-xs">
         {/* Left Section: Brand Logo + Sidebar Toggle + Breadcrumb with generous margins */}
         <div className="flex items-center">
           {/* Mobile Drawer Hamburger */}
@@ -205,7 +208,7 @@ export default function DashboardShell({
       {/* 2. Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 top-16 z-40 bg-stone-900/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top,0px))] z-40 bg-stone-900/40 backdrop-blur-xs md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -213,7 +216,7 @@ export default function DashboardShell({
       {/* 3. Collapsible Sidebar (Desktop Fixed Under Header, Mobile Drawer) */}
       <aside
         className={cn(
-          'fixed top-16 bottom-0 left-0 z-30 bg-[#FFFDF7] border-r border-[#DDD8C9] flex flex-col justify-between transition-all duration-300 ease-in-out shadow-xs',
+          'fixed top-[calc(4rem+env(safe-area-inset-top,0px))] bottom-0 left-0 z-30 pb-[env(safe-area-inset-bottom,0px)] bg-[#FFFDF7] border-r border-[#DDD8C9] flex flex-col justify-between transition-all duration-300 ease-in-out shadow-xs',
           // Mobile state: full-width drawer
           mobileMenuOpen ? 'translate-x-0 w-72 max-w-[85vw] z-50' : '-translate-x-full md:translate-x-0',
           // Desktop collapsed vs expanded
@@ -282,6 +285,30 @@ export default function DashboardShell({
               </Link>
             )
           })}
+
+          {/* Optional PWA Install Action when supported */}
+          {isInstallable && (
+            <button
+              type="button"
+              onClick={promptInstall}
+              title={isSidebarCollapsed ? t('common.installApp') : undefined}
+              className={cn(
+                'w-full flex items-center rounded-xl text-sm font-semibold transition-all group bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 text-[#3F6B3A] cursor-pointer mt-2 relative',
+                'gap-3 px-3.5 py-2.5',
+                isSidebarCollapsed && 'md:justify-center md:px-2.5'
+              )}
+            >
+              <Download className="w-5 h-5 shrink-0 text-[#3F6B3A]" />
+              <span className={cn('truncate', isSidebarCollapsed && 'md:hidden')}>
+                {t('common.installApp')}
+              </span>
+              {isSidebarCollapsed && (
+                <span className="hidden md:group-hover:flex absolute left-full ml-3 px-2.5 py-1 bg-[#283128] text-white text-xs font-medium rounded-md shadow-md whitespace-nowrap z-50 pointer-events-none items-center">
+                  {t('common.installApp')}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Sidebar Footer Section */}
