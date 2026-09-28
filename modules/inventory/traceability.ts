@@ -10,7 +10,6 @@ import {
 import {
   DEFAULT_REFERENCE_BAG_WEIGHT_KG,
   PROCESSED_REFERENCE_BAG_WEIGHT_KG,
-  calculateEquivalentBags,
 } from './rules'
 
 export type TraceabilityHealth = 'FULLY_TRACEABLE' | 'PARTIALLY_TRACEABLE' | 'TRACEABILITY_GAPS'
@@ -429,7 +428,7 @@ export async function getPurchaseStockTraceability(
   const traceabilityGaps: string[] = []
 
   let totalRawTransfersOutKg = 0
-  let totalRawTransfersInKg = 0
+  const totalRawTransfersInKg = 0
   let totalRawProcessingConsumedKg = 0
   let totalRawDirectSalesKg = 0
   let totalRawAdjustmentsKg = 0
@@ -1168,7 +1167,7 @@ export async function getAllStockTraceabilitySummary(options?: {
   })
 
   let fullyTraceableCount = 0
-  let partiallyTraceableCount = 0
+  const partiallyTraceableCount = 0
   let gapsCount = 0
   let totalRawKg = 0
   let totalProcessedKg = 0

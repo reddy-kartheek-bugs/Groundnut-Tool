@@ -12,10 +12,6 @@ import {
   AlertCircle,
   Clock,
   MapPin,
-  Tag,
-  ShieldCheck,
-  User,
-  Sliders,
   Scale,
 } from 'lucide-react'
 import { getStockLotTraceability } from '@/modules/inventory/traceability'
@@ -53,7 +49,7 @@ export default async function StockLotTraceabilityPage({ params }: StockTraceabi
     notFound()
   }
 
-  const { stock, origin, movements, adjustments, downstreamProcessings, sales, reconciliation, status, traceabilityGaps } = data
+  const { stock, origin, movements, downstreamProcessings, sales, reconciliation, status, traceabilityGaps } = data
   const isTelugu = locale === 'te'
 
   return (

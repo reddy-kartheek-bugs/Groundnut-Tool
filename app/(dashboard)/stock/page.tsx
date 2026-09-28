@@ -17,7 +17,6 @@ import { requireAuth } from '@/lib/auth'
 import { NewRoomModal } from './new-room-modal'
 import { StockModals } from './stock-modals'
 import { getTranslations } from '@/lib/i18n/server'
-import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 

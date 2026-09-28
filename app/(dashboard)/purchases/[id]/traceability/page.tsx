@@ -13,8 +13,6 @@ import {
   Factory,
   CheckCircle2,
   AlertTriangle,
-  Info,
-  Clock,
   ArrowRightLeft,
 } from 'lucide-react'
 import { getPurchaseStockTraceability } from '@/modules/inventory/traceability'
