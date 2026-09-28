@@ -6,6 +6,7 @@ import {
   updatePromisedDateAction,
   updateFollowUpDateAction,
 } from '@/modules/finance/follow-up-actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface UpdatePromisedDateModalProps {
   targetType: 'CONTACT' | 'SALE' | 'PURCHASE' | 'EXPENSE'
@@ -26,10 +27,13 @@ export function UpdatePromisedDateModal({
   amountDue,
   initialPromisedDate,
   initialFollowUpDate,
-  triggerText = 'Update Due Date',
+  triggerText,
   triggerClassName,
   onUpdated,
 }: UpdatePromisedDateModalProps) {
+  const { t } = useTranslation()
+  const resolvedTriggerText = triggerText || t.money.updateDate
+
   const [isOpen, setIsOpen] = useState(false)
   const [promisedDate, setPromisedDate] = useState<string>(
     initialPromisedDate ? initialPromisedDate.split('T')[0] : ''
@@ -44,12 +48,12 @@ export function UpdatePromisedDateModal({
 
   const typeLabel =
     targetType === 'CONTACT'
-      ? 'Customer / Supplier'
+      ? t.money.customerSupplier
       : targetType === 'SALE'
-      ? 'Sale Bill'
+      ? t.money.saleBill
       : targetType === 'PURCHASE'
-      ? 'Purchase Bill'
-      : 'Expense Bill'
+      ? t.money.purchaseBill
+      : t.money.expenseBill
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -88,7 +92,7 @@ export function UpdatePromisedDateModal({
       }
 
       setLoading(false)
-      setSuccessMessage('Promised dates updated successfully.')
+      setSuccessMessage(t.money.promisedDatesUpdated)
       setTimeout(() => {
         setIsOpen(false)
         setSuccessMessage(null)
@@ -96,7 +100,7 @@ export function UpdatePromisedDateModal({
       }, 500)
     } catch (err) {
       setLoading(false)
-      setError(err instanceof Error ? err.message : 'Failed to update dates.')
+      setError(err instanceof Error ? err.message : t.money.failedToUpdateDates)
     }
   }
 
@@ -117,7 +121,7 @@ export function UpdatePromisedDateModal({
         }
       >
         <Calendar className="w-3.5 h-3.5 text-[#C8943D]" />
-        <span>{triggerText}</span>
+        <span>{resolvedTriggerText}</span>
       </button>
 
       {isOpen && (
@@ -131,7 +135,7 @@ export function UpdatePromisedDateModal({
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-[#283128]">
-                    Promised Payment & Due Date
+                    {t.money.promisedPaymentDueDate}
                   </h3>
                   <p className="text-[11px] text-[#65705F]">
                     {typeLabel} · {targetName}
@@ -151,7 +155,7 @@ export function UpdatePromisedDateModal({
             <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
               {amountDue !== undefined && amountDue > 0 && (
                 <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between">
-                  <span className="text-[#8A5A32] font-semibold">Outstanding Amount:</span>
+                  <span className="text-[#8A5A32] font-semibold">{t.common.amountDue}:</span>
                   <span className="text-sm font-black text-[#8A5A32]">
                     ₹{amountDue.toLocaleString('en-IN')}
                   </span>
@@ -175,7 +179,7 @@ export function UpdatePromisedDateModal({
               {/* Promised Payment Due Date */}
               <div>
                 <label className="block font-bold text-[#283128] mb-1">
-                  Promised Payment Due Date
+                  {t.money.promisedPaymentDueDate}
                 </label>
                 <input
                   type="date"
@@ -184,14 +188,14 @@ export function UpdatePromisedDateModal({
                   className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
                 <p className="text-[10px] text-[#65705F] mt-1">
-                  The date the party promised to send payment. Leave empty if no promised date exists.
+                  {t.money.promisedPaymentDueDateDesc}
                 </p>
               </div>
 
               {/* Business Follow-Up Date */}
               <div>
                 <label className="block font-bold text-[#283128] mb-1">
-                  Call / Follow-Up Reminder Date
+                  {t.money.callFollowUpReminderDate}
                 </label>
                 <input
                   type="date"
@@ -200,20 +204,20 @@ export function UpdatePromisedDateModal({
                   className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
                 <p className="text-[10px] text-[#65705F] mt-1">
-                  When the business owner intends to call or follow up (can be before the promised date).
+                  {t.money.callFollowUpReminderDateDesc}
                 </p>
               </div>
 
               {/* Notes */}
               <div>
                 <label className="block font-bold text-[#283128] mb-1">
-                  Notes / Conversation Summary (Optional)
+                  {t.money.notesConversationSummary}
                 </label>
                 <textarea
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Spoke on phone, promised RTGS after mandi sale..."
+                  placeholder={t.money.notesConversationPlaceholder}
                   className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] resize-none"
                 />
               </div>
@@ -226,14 +230,14 @@ export function UpdatePromisedDateModal({
                   disabled={loading}
                   className="px-4 py-2 border border-[#DDD8C9] rounded-xl bg-[#F7F4EA] hover:bg-[#EBE7D8] text-[#283128] font-bold transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
                   className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#3F6B3A] text-white rounded-xl font-bold hover:bg-[#345830] transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
                 >
-                  {loading ? 'Saving...' : 'Save Dates'}
+                  {loading ? t.money.savingDates : t.money.saveDates}
                 </button>
               </div>
             </form>

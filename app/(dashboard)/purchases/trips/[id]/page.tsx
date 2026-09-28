@@ -17,6 +17,7 @@ import {
   getUnlinkedPurchases,
   getUnlinkedExpenses,
 } from '@/modules/procurement/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import { TripStatusUpdater } from './trip-status-updater'
 import { AddTripExpenseModal } from './add-trip-expense-modal'
 import { LinkExistingPurchaseModal } from './link-existing-purchase-modal'
@@ -34,7 +35,8 @@ interface TripDetailPageProps {
 
 export default async function ProcurementTripDetailPage({ params }: TripDetailPageProps) {
   const { id } = await params
-  const [trip, unlinkedPurchases, unlinkedExpenses] = await Promise.all([
+  const [{ t, locale }, trip, unlinkedPurchases, unlinkedExpenses] = await Promise.all([
+    getTranslations(),
     getProcurementTripById(id),
     getUnlinkedPurchases(),
     getUnlinkedExpenses(),
@@ -119,7 +121,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             className="px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-colors shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Purchase to Trip</span>
+            <span>{t('procurement.addPurchaseToTrip')}</span>
           </Link>
         </div>
       </div>
@@ -130,7 +132,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
           {vehicle && (
             <div>
               <span className="text-[10px] font-extrabold text-[#65705F] uppercase block">
-                Transport Vehicle
+                {t('procurement.transportVehicle')}
               </span>
               <span className="font-bold text-[#283128] text-sm mt-0.5 block">{vehicle}</span>
             </div>
@@ -138,7 +140,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
           {driver && (
             <div>
               <span className="text-[10px] font-extrabold text-[#65705F] uppercase block">
-                Driver / Field In-charge
+                {t('procurement.driverName')}
               </span>
               <span className="font-bold text-[#283128] text-sm mt-0.5 block">{driver}</span>
             </div>
@@ -146,7 +148,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
           {notes && (
             <div className="sm:col-span-3 pt-2 border-t border-[#DDD8C9]/60">
               <span className="text-[10px] font-extrabold text-[#65705F] uppercase block">
-                Trip Remarks
+                {t('procurement.tripRemarks')}
               </span>
               <p className="text-[#283128] mt-0.5">{notes}</p>
             </div>
@@ -159,50 +161,50 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
             <Scale className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Total Volume Sourced</span>
+            <span>{t('procurement.totalVolumeSourced')}</span>
           </span>
           <p className="text-xl font-black text-[#283128]">
             {totalWeightKg.toLocaleString('en-IN')} <span className="text-xs font-normal">kg</span>
           </p>
           <p className="text-[11px] text-[#65705F]">
-            ≈ {totalEquivalentBags.toLocaleString('en-IN')} bags from {suppliersInvolved.length} farmer{suppliersInvolved.length === 1 ? '' : 's'}
+            ≈ {totalEquivalentBags.toLocaleString('en-IN')} {t('purchases.equivalentBags').toLowerCase()} ({suppliersInvolved.length} {suppliersInvolved.length === 1 ? t('procurement.farmerCount') : t('procurement.farmersCount')})
           </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
             <IndianRupee className="w-3.5 h-3.5 text-[#C8943D]" />
-            <span>Groundnut Purchases</span>
+            <span>{t('procurement.groundnutPurchasesCost')}</span>
           </span>
           <p className="text-xl font-black text-[#283128]">
             ₹{totalPurchaseAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
-          <p className="text-[11px] text-[#65705F]">{purchases.length} farmer purchase bills</p>
+          <p className="text-[11px] text-[#65705F]">{purchases.length} {t('procurement.farmerPurchaseBills')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
             <Receipt className="w-3.5 h-3.5 text-[#8A5A32]" />
-            <span>Trip Operating Expenses</span>
+            <span>{t('procurement.tripOperatingExpenses')}</span>
           </span>
           <p className="text-xl font-black text-[#8A5A32]">
             ₹{totalOperatingExpenses.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-[11px] text-[#65705F]">
-            Transport: ₹{transportExpense.toLocaleString('en-IN', { maximumFractionDigits: 0 })} • Labour: ₹{workerExpense.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {t('procurement.transport')}: ₹{transportExpense.toLocaleString('en-IN', { maximumFractionDigits: 0 })} • {t('procurement.labour')}: ₹{workerExpense.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
             <Truck className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>All-In Landed Trip Cost</span>
+            <span>{t('procurement.landedCostSummary')}</span>
           </span>
           <p className="text-xl font-black text-[#3F6B3A]">
             ₹{totalTripCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-[11px] text-[#65705F]">
-            ≈ <strong className="text-[#3F6B3A]">₹{effectiveLandedCostPerBag.toLocaleString('en-IN')}/bag</strong> landed
+            ≈ <strong className="text-[#3F6B3A]">₹{effectiveLandedCostPerBag.toLocaleString('en-IN')}/{t('purchases.equivalentBags').toLowerCase()}</strong> {t('procurement.landed')}
           </p>
         </div>
       </div>
@@ -214,10 +216,10 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             <Wheat className="w-5 h-5 text-[#3F6B3A]" />
             <div>
               <h2 className="text-base font-bold text-[#283128]">
-                Linked Farmer Purchases ({purchases.length})
+                {t('procurement.linkedPurchases')} ({purchases.length})
               </h2>
               <p className="text-xs text-[#65705F]">
-                Individual farmer weighments and procurement bills collected during this trip.
+                {t('procurement.linkedFarmerPurchasesDesc')}
               </p>
             </div>
           </div>
@@ -232,7 +234,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
               className="px-3 py-1.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1 shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Purchase</span>
+              <span>{t('procurement.addPurchase')}</span>
             </Link>
           </div>
         </div>
@@ -240,9 +242,9 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
         {purchases.length === 0 ? (
           <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-3">
             <Wheat className="w-8 h-8 text-[#65705F] mx-auto" />
-            <p className="text-sm font-bold text-[#283128]">No purchases linked to this trip yet</p>
+            <p className="text-sm font-bold text-[#283128]">{t('procurement.noLinkedPurchases')}</p>
             <p className="text-xs text-[#65705F] max-w-md mx-auto">
-              Link an existing purchase bill or record a new farmer purchase for this trip.
+              {t('procurement.linkPurchaseBillPrompt')}
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <LinkExistingPurchaseModal
@@ -255,7 +257,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                 className="px-3.5 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add New Purchase</span>
+                <span>{t('procurement.addNewPurchase')}</span>
               </Link>
             </div>
           </div>
@@ -264,15 +266,15 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-2.5 px-3">Date & Bill #</th>
-                  <th className="py-2.5 px-3">Farmer</th>
-                  <th className="py-2.5 px-3">Variety / Quality</th>
-                  <th className="py-2.5 px-3 text-right">Quantity</th>
-                  <th className="py-2.5 px-3 text-right">Rate / Bag</th>
-                  <th className="py-2.5 px-3 text-right">100g Sample</th>
-                  <th className="py-2.5 px-3 text-right">Total Amount</th>
-                  <th className="py-2.5 px-3 text-center">Payment</th>
-                  <th className="py-2.5 px-3 text-center">Action</th>
+                  <th className="py-2.5 px-3">{t('procurement.dateBillTh')}</th>
+                  <th className="py-2.5 px-3">{t('procurement.farmerTh')}</th>
+                  <th className="py-2.5 px-3">{t('procurement.varietyQualityTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.quantityTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.rateBagTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.sample100gTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.totalTh')}</th>
+                  <th className="py-2.5 px-3 text-center">{t('procurement.paymentTh')}</th>
+                  <th className="py-2.5 px-3 text-center">{t('procurement.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -292,7 +294,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                           {p.purchaseNumber}
                         </Link>
                         <span className="text-[10px] text-[#65705F]">
-                          {new Date(p.purchaseDate).toLocaleDateString('en-IN', {
+                          {new Date(p.purchaseDate).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
                             day: 'numeric',
                             month: 'short',
                             year: '2-digit',
@@ -319,7 +321,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
 
                       <td className="py-2.5 px-3 text-right font-medium">
                         <span>{kg.toLocaleString('en-IN')} kg</span>
-                        <span className="block text-[10px] text-[#65705F]">({bags} bags)</span>
+                        <span className="block text-[10px] text-[#65705F]">({bags} {t('purchases.equivalentBags').toLowerCase()})</span>
                       </td>
 
                       <td className="py-2.5 px-3 text-right font-medium text-[#8A5A32]">
@@ -333,7 +335,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                           </span>
                         ) : (
                           <span className="text-[11px] text-[#65705F]/70 italic">
-                            No sample recorded
+                            {t('purchases.noSampleRecorded')}
                           </span>
                         )}
                       </td>
@@ -387,10 +389,10 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             <Receipt className="w-5 h-5 text-[#8A5A32]" />
             <div>
               <h2 className="text-base font-bold text-[#283128]">
-                Trip Operating Expenses ({expenses.length})
+                {t('procurement.linkedExpenses')} ({expenses.length})
               </h2>
               <p className="text-xs text-[#65705F]">
-                Transport freight, hamali labour, diesel, and incidental sourcing expenses.
+                {t('procurement.tripOperatingExpensesDesc')}
               </p>
             </div>
           </div>
@@ -407,9 +409,9 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
         {expenses.length === 0 ? (
           <div className="p-8 text-center bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] space-y-3">
             <Receipt className="w-8 h-8 text-[#65705F] mx-auto" />
-            <p className="text-sm font-bold text-[#283128]">No operating expenses recorded for this trip</p>
+            <p className="text-sm font-bold text-[#283128]">{t('procurement.noLinkedExpenses')}</p>
             <p className="text-xs text-[#65705F] max-w-md mx-auto">
-              Link an unassigned freight or labour expense or record a new one for this trip.
+              {t('procurement.linkExpensePrompt')}
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <LinkExistingExpenseModal
@@ -425,14 +427,14 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-3">Category</th>
-                  <th className="py-2.5 px-3">Description</th>
-                  <th className="py-2.5 px-3 text-right">Incurred</th>
-                  <th className="py-2.5 px-3 text-right">Paid</th>
-                  <th className="py-2.5 px-3 text-right">Due</th>
-                  <th className="py-2.5 px-3 text-center">Status</th>
-                  <th className="py-2.5 px-3 text-center">Action</th>
+                  <th className="py-2.5 px-3">{t('procurement.dateTh')}</th>
+                  <th className="py-2.5 px-3">{t('procurement.categoryTh')}</th>
+                  <th className="py-2.5 px-3">{t('procurement.descriptionTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.incurredTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.paidTh')}</th>
+                  <th className="py-2.5 px-3 text-right">{t('procurement.dueTh')}</th>
+                  <th className="py-2.5 px-3 text-center">{t('procurement.statusTh')}</th>
+                  <th className="py-2.5 px-3 text-center">{t('procurement.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -444,7 +446,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                   return (
                     <tr key={exp.id} className="hover:bg-[#F7F4EA]/50 transition-colors">
                       <td className="py-2.5 px-3 font-medium text-[#283128]">
-                        {new Date(exp.expenseDate).toLocaleDateString('en-IN', {
+                        {new Date(exp.expenseDate).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
                           day: 'numeric',
                           month: 'short',
                           year: 'numeric',

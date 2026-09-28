@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toggleWorkerStatusAction } from '@/modules/workforce/actions'
+import { useTranslation } from '@/lib/i18n/context'
 import { Loader2 } from 'lucide-react'
 
 export function WorkerStatusButton({
@@ -12,6 +13,7 @@ export function WorkerStatusButton({
   workerId: string
   currentActive: boolean
 }) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
 
@@ -35,10 +37,11 @@ export function WorkerStatusButton({
       {loading ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
       ) : currentActive ? (
-        'Mark Inactive'
+        t('workers.markInactive')
       ) : (
-        'Activate Worker'
+        t('workers.activateWorker')
       )}
     </button>
   )
 }
+

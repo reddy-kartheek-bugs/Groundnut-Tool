@@ -103,4 +103,10 @@ export const common = {
   dismiss: 'రద్దు చేయండి',
   iosInstallGuide: 'iPhone లేదా iPad లో ఇన్‌స్టాల్ చేయడానికి: Share బటన్ నొక్కి, "Add to Home Screen" ఎంచుకోండి.',
   installed: 'ఇన్‌స్టాల్ చేయబడింది',
+  emailAddress: 'ఈమెయిల్ చిరునామా',
+  password: 'పాస్‌వర్డ్',
+  signInToApp: 'యాప్‌లోకి లాగిన్ అవ్వండి',
+  loggingIn: 'లాగిన్ అవుతోంది...',
+  groundnutPlatformSubtitle: 'వేరుశెనగ వ్యాపార & నిర్వహణ వేదిక',
+  loginErrorPrefix: 'లోపం:',
 }

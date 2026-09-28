@@ -15,9 +15,9 @@ import {
   Truck,
   ChevronRight,
   Activity,
-  BarChart3,
   CalendarClock,
   Receipt,
+  Scale,
 } from 'lucide-react'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { getPayablesSummary } from '@/modules/finance/queries'
@@ -39,21 +39,20 @@ export default async function DashboardPage() {
   await requireAdmin()
   const { t, locale } = await getTranslations()
 
+  const [receivables, payables, stock, taskCounts] = await Promise.all([
+    getCustomerReceivablesSummary(),
+    getPayablesSummary(),
+    getStockSummary(),
+    getTaskCounts(),
+  ])
+
   const [
-    receivables,
-    payables,
-    stock,
-    taskCounts,
     overdueTasks,
     todayTasks,
     operations,
     recentActivity,
     followUpSummary,
   ] = await Promise.all([
-    getCustomerReceivablesSummary(),
-    getPayablesSummary(),
-    getStockSummary(),
-    getTaskCounts(),
     getTasks({ view: 'OVERDUE', limit: 4 }),
     getTasks({ view: 'TODAY', limit: 5 }),
     getDashboardOperations(),
@@ -118,11 +117,11 @@ export default async function DashboardPage() {
           </Link>
 
           <Link
-            href="/reports"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FAF4E6] text-[#3F6B3A] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
+            href="/reports?tab=PURCHASE_PROFITABILITY"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FFFDF7] text-[#3F6B3A] hover:bg-[#F7F4EA] border border-[#DDD8C9] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
-            <BarChart3 className="w-4 h-4 text-[#3F6B3A]" />
-            <span>{t('reports.title')}</span>
+            <Scale className="w-4 h-4 text-[#3F6B3A]" />
+            <span>{t('purchases.tabProfitability')}</span>
           </Link>
         </div>
       </div>

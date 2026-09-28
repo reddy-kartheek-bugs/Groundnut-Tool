@@ -13,9 +13,10 @@ import {
   Scale,
   RotateCcw,
   Receipt,
+  ArrowRight,
 } from 'lucide-react'
 import { db } from '@/lib/db'
-import { formatCurrency, formatWeight } from '@/lib/utils'
+import { formatCurrency, formatWeight, cn } from '@/lib/utils'
 import { ReportPeriod } from '@/modules/reporting/types'
 import {
   getProfitReport,
@@ -25,8 +26,10 @@ import {
   getProcessingReport,
   getExpensesReport,
 } from '@/modules/reporting/queries'
+import { getPurchaseProfitabilityReport } from '@/modules/procurement/profitability'
 import ReportFilters from './report-filters'
 import { requireAdmin } from '@/lib/auth'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +47,8 @@ interface ReportsPageProps {
     millType?: string
     paymentStatus?: string
     category?: string
+    status?: string
+    village?: string
   }>
 }
 
@@ -55,6 +60,8 @@ const statusBadgeStyles: Record<string, string> = {
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   await requireAdmin()
+  const { t, locale } = await getTranslations()
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
   const params = await searchParams
   const currentTab = params.tab || 'PROFIT'
   const currentPeriod = (params.period as ReportPeriod) || 'THIS_MONTH'
@@ -80,8 +87,22 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   let stockData = null
   let processingData = null
   let expensesData = null
+  let purchaseProfitabilityData = null
 
-  if (currentTab === 'SALES') {
+  if (currentTab === 'PURCHASE_PROFITABILITY') {
+    purchaseProfitabilityData = await getPurchaseProfitabilityReport({
+      startDate,
+      endDate,
+      supplierId: params.supplierId,
+      village: params.village,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      sourceType: params.sourceType as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      stockState: params.stockState as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      status: params.status as any,
+    })
+  } else if (currentTab === 'SALES') {
     salesData = await getSalesReport({
       period: currentPeriod,
       startDate,
@@ -137,12 +158,13 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   }
 
   const navTabs = [
-    { id: 'PROFIT', label: 'Overview & Margin', icon: TrendingUp },
-    { id: 'SALES', label: 'Sales Report', icon: Tag },
-    { id: 'PURCHASES', label: 'Procurement Report', icon: ShoppingBag },
-    { id: 'STOCK', label: 'Stock Report', icon: Warehouse },
-    { id: 'PROCESSING', label: 'Milling Report', icon: Cog },
-    { id: 'EXPENSES', label: 'Expenses & Payables', icon: Receipt },
+    { id: 'PROFIT', label: t.reports.tabOverviewMargin, icon: TrendingUp },
+    { id: 'PURCHASE_PROFITABILITY', label: t.reports.tabPurchaseProfitability, icon: Scale },
+    { id: 'SALES', label: t.reports.tabSalesReport, icon: Tag },
+    { id: 'PURCHASES', label: t.reports.tabProcurementReport, icon: ShoppingBag },
+    { id: 'STOCK', label: t.reports.tabStock, icon: Warehouse },
+    { id: 'PROCESSING', label: t.reports.tabMillingReport, icon: Cog },
+    { id: 'EXPENSES', label: t.reports.tabExpensesPayables, icon: Receipt },
   ]
 
   return (
@@ -152,18 +174,18 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D] bg-[#FAF4E6] px-2.5 py-1 rounded-md border border-[#E8D5AC]">
-              Operational Intelligence
+              {t.reports.operationalIntelligence}
             </span>
             <span className="text-xs text-[#65705F] print:inline hidden">
-              Generated: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {t.reports.generatedAt.replace('{date}', new Date().toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' }))}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#283128] tracking-tight mt-2 flex items-center gap-2.5">
             <BarChart3 className="w-7 h-7 text-[#3F6B3A]" />
-            <span>Business Reports & Analysis</span>
+            <span>{t.reports.businessReportsTitle}</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#65705F] mt-0.5">
-            Aggregated operational performance, procurement volumes, sales realizations, and godown stock
+            {t.reports.businessReportsSubtitle}
           </p>
         </div>
       </div>
@@ -365,6 +387,209 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB: PURCHASE-TO-SALE PROFITABILITY & TRACEABILITY REPORT */}
+      {currentTab === 'PURCHASE_PROFITABILITY' && purchaseProfitabilityData && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Lots Evaluated</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {purchaseProfitabilityData.summary.count}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Purchase lots</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A5A32]">Total Investment</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatCurrency(purchaseProfitabilityData.summary.totalInvestment)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Lot + Freight + Milling</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Realized Revenue</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+                {formatCurrency(purchaseProfitabilityData.summary.totalRevenue)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Net of sales returns</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#283128]">Realized Profit</span>
+              <p
+                className={cn(
+                  'text-xl sm:text-2xl font-extrabold mt-1',
+                  purchaseProfitabilityData.summary.totalRealizedProfit >= 0 ? 'text-[#3F6B3A]' : 'text-rose-600'
+                )}
+              >
+                {purchaseProfitabilityData.summary.totalRealizedProfit >= 0 ? '+' : ''}
+                {formatCurrency(purchaseProfitabilityData.summary.totalRealizedProfit)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">From sold stock</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D]">Est. Unsold Stock</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#C8943D] mt-1">
+                {formatCurrency(purchaseProfitabilityData.summary.totalEstimatedRemainingValue)}
+              </p>
+              <p className="text-[11px] text-[#8A5A32] mt-1 italic">At market price</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Projected Return</span>
+              <p
+                className={cn(
+                  'text-xl sm:text-2xl font-extrabold mt-1',
+                  purchaseProfitabilityData.summary.overallProjectedNetReturn >= 0 ? 'text-[#3F6B3A]' : 'text-rose-600'
+                )}
+              >
+                {purchaseProfitabilityData.summary.overallProjectedNetReturn >= 0 ? '+' : ''}
+                {formatCurrency(purchaseProfitabilityData.summary.overallProjectedNetReturn)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Realized + Est. Unsold</p>
+            </div>
+          </div>
+
+          {/* Business & Accounting Principle Notice */}
+          <div className="bg-[#FAF4E6]/50 border border-[#E8D5AC] rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-[#65705F]">
+            <Info className="w-4 h-4 text-[#C8943D] shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-[#283128]">Purchase Profitability &amp; Traceability Standards: </span>
+              Realized profit strictly reflects completed sales minus the actual cost of the sold portion. Unsold stock valuation is an estimate calculated from current market price ranges and is NOT recognized as realized profit. Cash settlement statuses (farmer payables and customer receivables) track liquidity separately from business profit.
+            </div>
+          </div>
+
+          {/* Detailed Purchases Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DDD8C9] pb-3 mb-4">
+              <div>
+                <h2 className="text-sm font-bold text-[#283128]">Purchase Lots Profitability Analysis</h2>
+                <p className="text-xs text-[#65705F] mt-0.5">
+                  Showing {purchaseProfitabilityData.results.length} purchase records matching active filters.
+                </p>
+              </div>
+            </div>
+
+            {purchaseProfitabilityData.results.length === 0 ? (
+              <div className="text-center py-12 text-[#65705F]">
+                <Scale className="w-10 h-10 text-[#DDD8C9] mx-auto mb-3" />
+                <p className="font-bold text-[#283128]">No purchase profitability records found</p>
+                <p className="text-xs mt-1">Try selecting a different date range, supplier, or status filter.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF4E6] text-[#65705F] font-bold uppercase text-[10px] tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="p-3">Purchase #</th>
+                      <th className="p-3">Date &amp; Village</th>
+                      <th className="p-3">Supplier / Channel</th>
+                      <th className="p-3 text-right">Volume (KG / Bags)</th>
+                      <th className="p-3 text-right">Investment</th>
+                      <th className="p-3 text-right">Revenue</th>
+                      <th className="p-3 text-right">Realized Profit</th>
+                      <th className="p-3 text-right">Est. Unsold</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60">
+                    {purchaseProfitabilityData.results.map((r) => (
+                      <tr key={r.purchase.id} className="hover:bg-[#FAF4E6]/20 transition-colors">
+                        <td className="p-3 font-mono font-bold text-[#C8943D]">
+                          <Link
+                            href={`/purchases/${r.purchase.id}/profitability`}
+                            className="hover:underline"
+                          >
+                            {r.purchase.purchaseNumber}
+                          </Link>
+                        </td>
+                        <td className="p-3 text-[#65705F]">
+                          {new Date(r.purchase.purchaseDate).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                          <span className="block text-[11px] text-[#283128] font-medium">
+                            {r.purchase.village}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-bold text-[#283128] block">{r.purchase.supplierName}</span>
+                          <span className="text-[10px] text-[#65705F] uppercase font-mono">
+                            {r.purchase.sourceType.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <span className="font-bold text-[#283128] block">
+                            {r.purchase.totalWeightKg.toLocaleString('en-IN')} KG
+                          </span>
+                          <span className="text-[11px] text-[#65705F]">
+                            {r.purchase.equivalentBags} bags ({r.purchase.referenceBagWeightKg}kg ref)
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#283128]">
+                          {formatCurrency(r.investmentSummary.totalApplicableInvestment)}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#3F6B3A]">
+                          {formatCurrency(r.salesSummary.totalRealizedRevenue)}
+                        </td>
+                        <td className="p-3 text-right font-black">
+                          <span
+                            className={
+                              r.profitability.realizedProfit >= 0 ? 'text-[#3F6B3A]' : 'text-rose-600'
+                            }
+                          >
+                            {r.profitability.realizedProfit >= 0 ? '+' : ''}
+                            {formatCurrency(r.profitability.realizedProfit)}
+                          </span>
+                          {r.profitability.profitMarginPercent !== null && (
+                            <span className="block text-[10px] text-[#65705F]">
+                              ({r.profitability.profitMarginPercent}%)
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#C8943D]">
+                          {r.profitability.estimatedRemainingStockValue > 0
+                            ? `≈ ${formatCurrency(r.profitability.estimatedRemainingStockValue)}`
+                            : '—'}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded text-[10px] font-bold border uppercase inline-block',
+                              r.profitability.isFullySold
+                                ? 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
+                                : r.profitability.isPartiallySold
+                                ? 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
+                                : 'bg-gray-50 text-gray-700 border-gray-200'
+                            )}
+                          >
+                            {r.profitability.statusLabel}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <Link
+                            href={`/purchases/${r.purchase.id}/profitability`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FAF4E6] text-[#3F6B3A] border border-[#DDD8C9] hover:bg-[#F3E7C9] transition-all"
+                          >
+                            <span>Trace</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

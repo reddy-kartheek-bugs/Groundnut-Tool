@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, IndianRupee, Calendar, Loader2, AlertCircle, X } from 'lucide-react'
 import { recordWorkerPaymentAction } from '@/modules/workforce/actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface RecordWorkerPaymentModalProps {
   workerId: string
@@ -20,6 +21,7 @@ export function RecordWorkerPaymentModal({
   dailyWage,
   monthlySalary,
 }: RecordWorkerPaymentModalProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const defaultAmount =
@@ -82,7 +84,7 @@ export function RecordWorkerPaymentModal({
         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold shadow-xs hover:bg-[#345830] transition-colors cursor-pointer"
       >
         <Plus className="w-4 h-4" />
-        Record Payment
+        {t('workers.recordPayment')}
       </button>
 
       {isOpen && (
@@ -92,10 +94,10 @@ export function RecordWorkerPaymentModal({
               <div>
                 <h3 className="text-base font-bold text-[#283128] flex items-center gap-2">
                   <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
-                  Record Worker Payment
+                  {t('workers.recordPayment')}
                 </h3>
                 <p className="text-xs text-[#65705F] mt-0.5">
-                  Worker: <span className="font-bold text-[#283128]">{workerName}</span> ({workerType})
+                  Worker: <span className="font-bold text-[#283128]">{workerName}</span> ({workerType === 'DAILY' ? t('workers.daily') : t('workers.monthly')})
                 </p>
               </div>
               <button
@@ -118,7 +120,7 @@ export function RecordWorkerPaymentModal({
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                  Payment Amount (₹) *
+                  {t('workers.paymentAmount')} (₹) *
                 </label>
                 <div className="relative">
                   <input
@@ -138,7 +140,7 @@ export function RecordWorkerPaymentModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                    Payment Type *
+                    {t('workers.paymentTypeTh')} *
                   </label>
                   <select
                     value={paymentType}
@@ -147,15 +149,15 @@ export function RecordWorkerPaymentModal({
                     }
                     className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   >
-                    <option value="WAGE">Daily Wage</option>
-                    <option value="SALARY">Monthly Salary</option>
-                    <option value="ADVANCE">Advance</option>
+                    <option value="WAGE">{t('workers.dailyWages')}</option>
+                    <option value="SALARY">{t('workers.salaries')}</option>
+                    <option value="ADVANCE">{t('workers.advances')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                    Method *
+                    {t('workers.methodTh')} *
                   </label>
                   <select
                     value={paymentMethod}
@@ -164,16 +166,16 @@ export function RecordWorkerPaymentModal({
                     }
                     className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI / GPay</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                    <option value="CASH">{t('common.cash')}</option>
+                    <option value="UPI">{t('common.upi')}</option>
+                    <option value="BANK_TRANSFER">{t('common.bankTransfer')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                  Payment Date *
+                  {t('workers.paymentDate')} *
                 </label>
                 <div className="relative">
                   <input
@@ -189,7 +191,7 @@ export function RecordWorkerPaymentModal({
 
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                  Payment Notes / Trip Reference (Optional)
+                  {t('workers.notes')} ({t('common.optional')})
                 </label>
                 <input
                   type="text"
@@ -206,7 +208,7 @@ export function RecordWorkerPaymentModal({
                   onClick={() => setIsOpen(false)}
                   className="px-4 py-2 rounded-xl border border-[#DDD8C9] text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA]"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -216,10 +218,10 @@ export function RecordWorkerPaymentModal({
                   {loading ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Saving...
+                      {t('common.saving')}
                     </>
                   ) : (
-                    'Record Payment'
+                    t('workers.recordPayment')
                   )}
                 </button>
               </div>
@@ -230,3 +232,4 @@ export function RecordWorkerPaymentModal({
     </>
   )
 }
+

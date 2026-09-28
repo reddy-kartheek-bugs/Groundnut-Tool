@@ -5,6 +5,7 @@ export interface SaleItemData {
   id: string
   saleId: string
   storageLocationId: string
+  stockId?: string | null
   variety: string
   quality: string | null
   sizeGrade: string
@@ -155,6 +156,7 @@ export async function getSales(filter?: {
       id: item.id,
       saleId: item.saleId,
       storageLocationId: item.storageLocationId,
+      stockId: item.stockId || null,
       variety: item.variety,
       quality: item.quality,
       sizeGrade: item.sizeGrade,
@@ -279,6 +281,7 @@ export async function getSaleById(id: string) {
     id: item.id,
     saleId: item.saleId,
     storageLocationId: item.storageLocationId,
+    stockId: item.stockId || null,
     variety: item.variety,
     quality: item.quality,
     sizeGrade: item.sizeGrade,

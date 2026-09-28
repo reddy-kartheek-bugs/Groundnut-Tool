@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import { cn } from '@/lib/utils'
 import { RecordMillPaymentModal } from './record-mill-payment-modal'
 import { RecordExpensePaymentModal } from './record-expense-payment-modal'
@@ -30,6 +31,7 @@ interface MoneyPageProps {
 }
 
 export default async function MoneyPage({ searchParams }: MoneyPageProps) {
+  const { t, locale } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''
   const tab = params.tab || 'ALL'
@@ -38,6 +40,8 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
     getPayablesSummary({ search }),
     getCustomerReceivablesSummary(),
   ])
+
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
@@ -50,10 +54,10 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Wallet className="w-7 h-7 text-[#C8943D]" />
-            <span>Money & Cashflow (To Pay)</span>
+            <span>{t('money.moneyCashflowToPay')}</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Complete payables ledger: amounts owed to farmers, brokers, external mills, and workforce
+            {t('money.payablesLedgerSubtitle')}
           </p>
         </div>
 
@@ -61,14 +65,14 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
         <div className="flex items-center gap-1.5 p-1 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs font-bold">
           <span className="px-3.5 py-1.5 rounded-lg bg-white text-[#B94A4A] shadow-xs flex items-center gap-1.5">
             <ArrowUpRight className="w-3.5 h-3.5" />
-            To Pay: ₹{payables.totalPayablesDue.toLocaleString('en-IN')}
+            {t('money.toPayPill', { amount: payables.totalPayablesDue.toLocaleString('en-IN') })}
           </span>
           <Link
             href="/sales/receivables"
             className="px-3.5 py-1.5 rounded-lg text-[#3F6B3A] hover:bg-[#EBF2E8] transition-colors flex items-center gap-1.5"
           >
             <ArrowDownLeft className="w-3.5 h-3.5" />
-            To Receive: ₹{receivablesSummary.totalReceivable.toLocaleString('en-IN')}
+            {t('money.toReceivePill', { amount: receivablesSummary.totalReceivable.toLocaleString('en-IN') })}
           </Link>
         </div>
       </div>
@@ -78,7 +82,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
         {/* Total Outstanding Payables */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Total To Pay (Payables)</span>
+            <span>{t('money.totalToPay')}</span>
             <AlertCircle className="w-4 h-4 text-[#B94A4A]" />
           </div>
           <p
@@ -90,44 +94,48 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             ₹{payables.totalPayablesDue.toLocaleString('en-IN')}
           </p>
           <p className="text-xs text-[#65705F]">
-            {payables.suppliersCount} suppliers · {payables.millsCount} mills · {payables.expensesCount} expenses
+            {t('money.payablesBreakdown', {
+              suppliers: payables.suppliersCount,
+              mills: payables.millsCount,
+              expenses: payables.expensesCount,
+            })}
           </p>
         </div>
 
         {/* Supplier Dues */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Farmer & Supplier Dues</span>
+            <span>{t('money.farmerSupplierDues')}</span>
             <ShoppingBag className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl sm:text-3xl font-black text-[#283128] tracking-tight">
             ₹{payables.totalSupplierDue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Groundnut procurement purchases</p>
+          <p className="text-xs text-[#65705F]">{t('money.procurementPurchasesDesc')}</p>
         </div>
 
         {/* External Mill Dues */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>External Mill Dues</span>
+            <span>{t('money.externalMillDues')}</span>
             <Building2 className="w-4 h-4 text-[#8A5A32]" />
           </div>
           <p className="text-2xl sm:text-3xl font-black text-[#8A5A32] tracking-tight">
             ₹{payables.totalMillDue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Milling fees for processed pods</p>
+          <p className="text-xs text-[#65705F]">{t('money.millingFeesDesc')}</p>
         </div>
 
         {/* Operating Expenses Dues */}
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-xs font-bold uppercase tracking-wider">
-            <span>Operating Expenses Due</span>
+            <span>{t('money.operatingExpensesDue')}</span>
             <Receipt className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p className="text-2xl sm:text-3xl font-black text-[#C8943D] tracking-tight">
             ₹{payables.totalExpensesDue.toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#65705F]">Unpaid & partial rent, fuel, transport</p>
+          <p className="text-xs text-[#65705F]">{t('money.unpaidExpensesDesc')}</p>
         </div>
       </div>
 
@@ -139,7 +147,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
             type="text"
             name="search"
             defaultValue={search}
-            placeholder="Search party, supplier, or mill name..."
+            placeholder={t('money.searchPlaceholder')}
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
           />
           {tab !== 'ALL' && <input type="hidden" name="tab" value={tab} />}
@@ -153,7 +161,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
               tab === 'ALL' ? 'bg-white text-[#283128] shadow-xs' : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            All Payables
+            {t('money.allPayablesTab')}
           </Link>
           <Link
             href={`/money?${new URLSearchParams({ tab: 'SUPPLIERS', ...(search ? { search } : {}) }).toString()}`}
@@ -163,7 +171,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                 : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Suppliers ({payables.suppliersCount})
+            {t('money.suppliersTab', { count: payables.suppliersCount })}
           </Link>
           <Link
             href={`/money?${new URLSearchParams({ tab: 'MILLS', ...(search ? { search } : {}) }).toString()}`}
@@ -173,7 +181,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                 : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            External Mills ({payables.millsCount})
+            {t('money.externalMillsTab', { count: payables.millsCount })}
           </Link>
           <Link
             href={`/money?${new URLSearchParams({ tab: 'EXPENSES', ...(search ? { search } : {}) }).toString()}`}
@@ -183,7 +191,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                 : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Operating Expenses ({payables.expensesCount})
+            {t('money.operatingExpensesTabCount', { count: payables.expensesCount })}
           </Link>
           <Link
             href={`/money?${new URLSearchParams({ tab: 'WORKERS', ...(search ? { search } : {}) }).toString()}`}
@@ -193,7 +201,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                 : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            Workers ({payables.workersCount})
+            {t('money.workersTab', { count: payables.workersCount })}
           </Link>
         </div>
       </div>
@@ -204,19 +212,19 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-[#3F6B3A]" />
-              <span>Supplier & Farmer Payables</span>
+              <span>{t('money.supplierFarmerPayables')}</span>
               <span className="text-xs font-semibold text-[#65705F]">
-                ({payables.suppliersCount} parties with outstanding balance)
+                {t('money.partiesWithOutstanding', { count: payables.suppliersCount })}
               </span>
             </h2>
             <span className="text-xs font-black text-[#B94A4A]">
-              Subtotal: ₹{payables.totalSupplierDue.toLocaleString('en-IN')}
+              {t('money.subtotal', { amount: payables.totalSupplierDue.toLocaleString('en-IN') })}
             </span>
           </div>
 
           {payables.suppliers.length === 0 ? (
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
-              No outstanding supplier balances. All purchase payments are settled!
+              {t('money.noSupplierBalances')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -251,19 +259,19 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
 
                     <div className="grid grid-cols-3 gap-2 bg-[#F7F4EA] p-2.5 rounded-xl text-center text-xs">
                       <div>
-                        <span className="text-[10px] text-[#65705F] block">Purchased</span>
+                        <span className="text-[10px] text-[#65705F] block">{t('money.totalBought')}</span>
                         <span className="font-bold text-[#283128]">
                           ₹{s.totalPurchased.toLocaleString('en-IN')}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-[#65705F] block">Paid</span>
+                        <span className="text-[10px] text-[#65705F] block">{t('money.paid')}</span>
                         <span className="font-bold text-[#3F6B3A]">
                           ₹{s.totalPaid.toLocaleString('en-IN')}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-[#B94A4A] font-bold block">Balance Due</span>
+                        <span className="text-[10px] text-[#B94A4A] font-bold block">{t('money.balanceDue')}</span>
                         <span className="font-black text-[#B94A4A]">
                           ₹{s.amountDue.toLocaleString('en-IN')}
                         </span>
@@ -272,12 +280,12 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
-                    <span className="text-[#65705F]">{s.purchasesCount} purchase orders</span>
+                    <span className="text-[#65705F]">{t('money.purchasesCount', { count: s.purchasesCount })}</span>
                     <Link
                       href={`/purchases?search=${encodeURIComponent(s.name)}`}
                       className="font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
                     >
-                      <span>View Orders & Pay</span>
+                      <span>{t('money.viewOrdersAndPay')}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
@@ -294,19 +302,19 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
               <Building2 className="w-5 h-5 text-[#8A5A32]" />
-              <span>External Mill Processing Fees</span>
+              <span>{t('money.externalMillPayables')}</span>
               <span className="text-xs font-semibold text-[#65705F]">
-                ({payables.millsCount} with balance due)
+                {t('money.millsWithOutstanding', { count: payables.millsCount })}
               </span>
             </h2>
             <span className="text-xs font-black text-[#8A5A32]">
-              Subtotal: ₹{payables.totalMillDue.toLocaleString('en-IN')}
+              {t('money.subtotal', { amount: payables.totalMillDue.toLocaleString('en-IN') })}
             </span>
           </div>
 
           {payables.mills.filter((m) => (tab === 'ALL' ? m.amountDue > 0 : true)).length === 0 ? (
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
-              No outstanding external mill fees. All processing payments are settled!
+              {t('money.noMillBalances')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -322,7 +330,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                         <div>
                           <h3 className="font-bold text-[#283128] text-base">{m.millName}</h3>
                           <span className="text-[11px] text-[#65705F]">
-                            {m.runsCount} run{m.runsCount === 1 ? '' : 's'} • {m.totalBagsProcessed} bags processed
+                            {t('money.processingRuns', { count: m.runsCount })} • {m.totalBagsProcessed} {t('common.bags')}
                           </span>
                         </div>
                         <span
@@ -334,26 +342,26 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                               : 'bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]'
                           }`}
                         >
-                          {m.paymentStatus}
+                          {m.paymentStatus === 'PAID' ? t('common.statusPaid') : m.paymentStatus === 'PARTIAL' ? t('common.statusPartial') : t('common.statusUnpaid')}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 bg-[#F7F4EA] p-2.5 rounded-xl text-center text-xs">
                         <div>
-                          <span className="text-[10px] text-[#65705F] block">Incurred</span>
+                          <span className="text-[10px] text-[#65705F] block">{t('money.incurred')}</span>
                           <span className="font-bold text-[#283128]">
                             ₹{m.totalCost.toLocaleString('en-IN')}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#65705F] block">Paid</span>
+                          <span className="text-[10px] text-[#65705F] block">{t('money.paid')}</span>
                           <span className="font-bold text-[#3F6B3A]">
                             ₹{m.totalPaid.toLocaleString('en-IN')}
                           </span>
                         </div>
                         <div>
                           <span className="text-[10px] text-[#8A5A32] font-bold block">
-                            Balance Due
+                            {t('money.balanceDue')}
                           </span>
                           <span className="font-black text-[#8A5A32]">
                             ₹{m.amountDue.toLocaleString('en-IN')}
@@ -367,14 +375,14 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                         href="/processing"
                         className="font-bold text-[#65705F] hover:text-[#283128] hover:underline flex items-center gap-1"
                       >
-                        <span>View Runs</span>
+                        <span>{t('money.viewRuns')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
 
                       <RecordMillPaymentModal
                         millName={m.millName}
                         amountDue={m.amountDue}
-                        triggerText={m.amountDue > 0 ? 'Pay Mill' : 'Record Addl Payment'}
+                        triggerText={m.amountDue > 0 ? t('money.payMillBtn') : t('money.recordAdditionalPayment')}
                       />
                     </div>
                   </div>
@@ -390,22 +398,22 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
               <Receipt className="w-5 h-5 text-[#C8943D]" />
-              <span>Operating Expenses Payables</span>
+              <span>{t('money.operatingExpensePayables')}</span>
               <span className="text-xs font-semibold text-[#65705F]">
-                ({payables.expensesCount} pending obligation{payables.expensesCount === 1 ? '' : 's'})
+                {t('money.unpaidExpenseRecords', { count: payables.expensesCount })}
               </span>
             </h2>
             <Link
               href="/expenses/new"
               className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
             >
-              + Record Expense
+              {t('money.recordExpenseLink')}
             </Link>
           </div>
 
           {payables.expenses.length === 0 ? (
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
-              No outstanding operating expense dues.
+              {t('money.noOperatingExpenseDues')}
             </div>
           ) : (
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
@@ -413,21 +421,21 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                 <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
                   <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                     <tr>
-                      <th className="py-3.5 px-4">Date</th>
-                      <th className="py-3.5 px-4">Category</th>
-                      <th className="py-3.5 px-4">Description</th>
-                      <th className="py-3.5 px-4 text-right">Incurred</th>
-                      <th className="py-3.5 px-4 text-right">Paid</th>
-                      <th className="py-3.5 px-4 text-right">Due</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4 text-right">Action</th>
+                      <th className="py-3.5 px-4">{t('money.dateIncurredTh')}</th>
+                      <th className="py-3.5 px-4">{t('money.categoryTh')}</th>
+                      <th className="py-3.5 px-4">{t('money.descriptionTh')}</th>
+                      <th className="py-3.5 px-4 text-right">{t('money.amountIncurredTh')}</th>
+                      <th className="py-3.5 px-4 text-right">{t('money.amountPaidTh')}</th>
+                      <th className="py-3.5 px-4 text-right">{t('money.amountDueTh')}</th>
+                      <th className="py-3.5 px-4">{t('money.statusTh')}</th>
+                      <th className="py-3.5 px-4 text-right">{t('money.actionTh')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DDD8C9]">
                     {payables.expenses.map((exp) => (
                       <tr key={exp.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
                         <td className="py-3.5 px-4 whitespace-nowrap text-[#65705F] font-medium">
-                          {new Date(exp.expenseDate).toLocaleDateString('en-IN', {
+                          {new Date(exp.expenseDate).toLocaleDateString(dateLocale, {
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric',
@@ -463,7 +471,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                                 : 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]'
                             }`}
                           >
-                            {exp.paymentStatus}
+                            {exp.paymentStatus === 'UNPAID' ? t('common.statusUnpaid') : t('common.statusPartial')}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -474,7 +482,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                             totalAmount={exp.amount}
                             amountPaid={exp.amountPaid}
                             amountDue={exp.amountDue}
-                            triggerText="Pay"
+                            triggerText={t('money.payBtn')}
                             triggerClassName="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
                           />
                         </td>
@@ -494,22 +502,22 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
               <HardHat className="w-5 h-5 text-[#3F6B3A]" />
-              <span>Workforce Compensation Ledger</span>
+              <span>{t('money.workforceCompensationLedger')}</span>
               <span className="text-xs font-semibold text-[#65705F]">
-                ({payables.workersCount} active worker{payables.workersCount === 1 ? '' : 's'})
+                ({payables.workersCount} {t('money.workersTab', { count: payables.workersCount })})
               </span>
             </h2>
             <Link
               href="/workers/new"
               className="text-xs font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
             >
-              + Add Worker
+              {t('money.addWorkerLink')}
             </Link>
           </div>
 
           {payables.workers.length === 0 ? (
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 text-center text-xs text-[#65705F]">
-              No active workers recorded.
+              {t('money.noActiveWorkersRecorded')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -528,21 +536,21 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                             : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
                         }`}
                       >
-                        {w.workerType}
+                        {w.workerType === 'DAILY' ? t('workers.daily') : t('workers.monthly')}
                       </span>
                     </div>
 
                     <div className="bg-[#F7F4EA] p-2 rounded-xl text-xs">
-                      <span className="text-[10px] text-[#65705F] block">Compensation:</span>
+                      <span className="text-[10px] text-[#65705F] block">{t('money.compensationTh')}</span>
                       <span className="font-bold text-[#283128]">
                         {w.workerType === 'DAILY'
-                          ? w.dailyWage ? `₹${w.dailyWage} / day` : 'Variable per day'
-                          : w.monthlySalary ? `₹${w.monthlySalary} / mo` : 'Monthly salary'}
+                          ? w.dailyWage ? `₹${w.dailyWage} / ${t('common.date')}` : t('money.variablePerDay')
+                          : w.monthlySalary ? `₹${w.monthlySalary} / mo` : t('money.monthlySalaryUnit')}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-xs pt-1">
-                      <span className="text-[#65705F]">Total Paid:</span>
+                      <span className="text-[#65705F]">{t('money.totalPaidLabel')}</span>
                       <span className="font-black text-[#3F6B3A]">
                         ₹{w.totalPaid.toLocaleString('en-IN')}
                       </span>
@@ -552,14 +560,16 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                   <div className="mt-3 pt-2 border-t border-[#DDD8C9] flex items-center justify-between text-xs">
                     <span className="text-[11px] text-[#65705F]">
                       {w.lastPaymentDate
-                        ? `Paid ${new Date(w.lastPaymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-                        : 'No payments'}
+                        ? t('money.paidDateLabel', {
+                            date: new Date(w.lastPaymentDate).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
+                          })
+                        : t('money.noPayments')}
                     </span>
                     <Link
                       href={`/workers/${w.id}`}
                       className="font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
                     >
-                      <span>Pay Worker</span>
+                      <span>{t('money.payWorker')}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
@@ -572,3 +582,4 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
     </div>
   )
 }
+

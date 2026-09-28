@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import {
   Wheat,
@@ -10,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/lib/i18n/context'
 import type { getFarmerProcurementProfile } from '@/modules/procurement/queries'
 
 type FarmerProfileData = NonNullable<Awaited<ReturnType<typeof getFarmerProcurementProfile>>>
@@ -19,6 +22,9 @@ interface FarmerProcurementProfileProps {
 }
 
 export function FarmerProcurementProfile({ profile }: FarmerProcurementProfileProps) {
+  const { t, locale } = useTranslation()
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
+
   const {
     totalPurchases,
     totalWeightKg,
@@ -42,21 +48,21 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
         <div>
           <h2 className="text-base font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
             <Wheat className="w-5 h-5 text-[#3F6B3A]" />
-            <span>Farmer Procurement Intelligence Profile</span>
+            <span>{t('contacts.farmerIntelligenceProfile')}</span>
           </h2>
           <p className="text-xs text-[#65705F] mt-0.5">
-            Sourcing history, quality trends, and raw pod cracking yield metrics.
+            {t('contacts.sourcingHistorySubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] rounded-lg text-xs font-bold">
-            {totalPurchases} Purchase Batch{totalPurchases === 1 ? '' : 'es'}
+            {t('contacts.purchaseBatches', { count: totalPurchases })}
           </span>
           <Link
             href="/purchases/farmers"
             className="text-xs font-semibold text-[#65705F] hover:text-[#283128] underline"
           >
-            All Farmers Directory →
+            {t('contacts.allFarmersDirectory')}
           </Link>
         </div>
       </div>
@@ -66,43 +72,43 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
         <div className="bg-[#F7F4EA] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <Scale className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Total Volume</span>
+            <span>{t('contacts.totalVolume')}</span>
           </span>
           <p className="text-lg font-black text-[#283128]">
-            {totalWeightKg.toLocaleString('en-IN')} <span className="text-xs font-normal">kg</span>
+            {totalWeightKg.toLocaleString('en-IN')} <span className="text-xs font-normal">{t('common.kg')}</span>
           </p>
-          <p className="text-[11px] text-[#65705F]">≈ {totalEquivalentBags.toLocaleString('en-IN')} bags</p>
+          <p className="text-[11px] text-[#65705F]">≈ {totalEquivalentBags.toLocaleString('en-IN')} {t('common.bags')}</p>
         </div>
 
         <div className="bg-[#F7F4EA] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <IndianRupee className="w-3.5 h-3.5 text-[#C8943D]" />
-            <span>Total Procurement</span>
+            <span>{t('contacts.totalProcurement')}</span>
           </span>
           <p className="text-lg font-black text-[#283128]">
             ₹{totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-[11px] text-[#65705F]">
-            Paid: ₹{amountPaid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-            {amountDue > 0 && <span className="text-[#C8943D] font-bold"> • Due: ₹{amountDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>}
+            {t('common.paid')}: ₹{amountPaid.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {amountDue > 0 && <span className="text-[#C8943D] font-bold"> • {t('common.due')}: ₹{amountDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>}
           </p>
         </div>
 
         <div className="bg-[#F7F4EA] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5 text-[#8A5A32]" />
-            <span>Avg Rate Paid</span>
+            <span>{t('contacts.avgRatePaid')}</span>
           </span>
           <p className="text-lg font-black text-[#8A5A32]">
             ₹{avgRatePerBag.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
           </p>
-          <p className="text-[11px] text-[#65705F]">Per reference bag</p>
+          <p className="text-[11px] text-[#65705F]">{t('contacts.perReferenceBag')}</p>
         </div>
 
         <div className="bg-[#F7F4EA] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <Wheat className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>100g Pod Sample Yield</span>
+            <span>{t('contacts.kernelYield100g')}</span>
           </span>
           {avgKernelPercentage !== null ? (
             <>
@@ -113,7 +119,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
             </>
           ) : (
             <>
-              <p className="text-sm font-bold text-[#65705F] pt-1">No sample recorded</p>
+              <p className="text-sm font-bold text-[#65705F] pt-1">{t('contacts.noSampleRecorded')}</p>
               <p className="text-[10px] text-[#65705F]/80">No sample tests logged</p>
             </>
           )}
@@ -125,7 +131,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
         <div className="bg-[#FFFDF7] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Village Origins Recorded</span>
+            <span>{t('contacts.villageOriginsRecorded')}</span>
           </span>
           {villageHistory.length > 0 ? (
             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -147,16 +153,16 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
         <div className="bg-[#FFFDF7] p-3.5 rounded-xl border border-[#DDD8C9] space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5 text-[#65705F]" />
-            <span>Last Procured Date</span>
+            <span>{t('contacts.lastProcuredDate')}</span>
           </span>
           <p className="text-sm font-bold text-[#283128] pt-1">
             {lastPurchaseDate
-              ? new Date(lastPurchaseDate).toLocaleDateString('en-IN', {
+              ? new Date(lastPurchaseDate).toLocaleDateString(dateLocale, {
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',
                 })
-              : 'Never procured'}
+              : t('contacts.neverProcured')}
           </p>
         </div>
       </div>
@@ -166,7 +172,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
         <div className="space-y-2">
           <h3 className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Procured Quality Breakdown</span>
+            <span>{t('contacts.procuredQualityBreakdown')}</span>
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             {qualityDistribution.map((q) => (
@@ -177,7 +183,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                 <div>
                   <span className="font-bold text-[#283128] block">{q.grade}</span>
                   <span className="text-[10px] text-[#65705F]">
-                    {q.count} lot{q.count === 1 ? '' : 's'} ({q.totalKg.toLocaleString('en-IN')} kg)
+                    {q.count} lot{q.count === 1 ? '' : 's'} ({q.totalKg.toLocaleString('en-IN')} {t('common.kg')})
                   </span>
                 </div>
                 <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#FFFDF7] border border-[#DDD8C9] text-[#3F6B3A]">
@@ -192,12 +198,12 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
       {/* Historical Purchases Table */}
       <div className="space-y-3">
         <h3 className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-          Complete Sourcing History ({purchases.length} Purchase{purchases.length === 1 ? '' : 's'})
+          {t('contacts.completeSourcingHistory', { count: purchases.length })}
         </h3>
 
         {purchases.length === 0 ? (
           <div className="p-4 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs text-[#65705F] text-center">
-            No procurement purchases recorded yet for this farmer.
+            {t('contacts.noProcurementPurchasesYet')}
           </div>
         ) : (
           <div className="bg-[#FFFDF7] rounded-xl border border-[#DDD8C9] overflow-hidden">
@@ -205,14 +211,14 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
               <table className="w-full text-left text-xs text-[#283128]">
                 <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                   <tr>
-                    <th className="py-2.5 px-3">Date & Bill #</th>
-                    <th className="py-2.5 px-3">Village</th>
-                    <th className="py-2.5 px-3">Variety / Quality</th>
-                    <th className="py-2.5 px-3 text-right">Quantity</th>
-                    <th className="py-2.5 px-3 text-right">Rate / Bag</th>
-                    <th className="py-2.5 px-3 text-right">100g Sample</th>
-                    <th className="py-2.5 px-3 text-right">Total Amount</th>
-                    <th className="py-2.5 px-3 text-center">Payment</th>
+                    <th className="py-2.5 px-3">{t('contacts.dateAndBillTh')}</th>
+                    <th className="py-2.5 px-3">{t('contacts.villageTh')}</th>
+                    <th className="py-2.5 px-3">{t('contacts.varietyQualityTh')}</th>
+                    <th className="py-2.5 px-3 text-right">{t('contacts.quantityTh')}</th>
+                    <th className="py-2.5 px-3 text-right">{t('contacts.ratePerBagTh')}</th>
+                    <th className="py-2.5 px-3 text-right">{t('contacts.sample100gTh')}</th>
+                    <th className="py-2.5 px-3 text-right">{t('contacts.totalAmountTh')}</th>
+                    <th className="py-2.5 px-3 text-center">{t('contacts.paymentTh')}</th>
                     <th className="py-2.5 px-2 text-center"></th>
                   </tr>
                 </thead>
@@ -233,7 +239,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                             {p.purchaseNumber}
                           </Link>
                           <span className="text-[10px] text-[#65705F]">
-                            {new Date(p.purchaseDate).toLocaleDateString('en-IN', {
+                            {new Date(p.purchaseDate).toLocaleDateString(dateLocale, {
                               day: 'numeric',
                               month: 'short',
                               year: '2-digit',
@@ -250,8 +256,8 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                           <span className="text-[10px] text-[#65705F]">{p.quality || 'Standard'}</span>
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium">
-                          <span>{kg.toLocaleString('en-IN')} kg</span>
-                          <span className="block text-[10px] text-[#65705F]">({bags} bags)</span>
+                          <span>{kg.toLocaleString('en-IN')} {t('common.kg')}</span>
+                          <span className="block text-[10px] text-[#65705F]">({bags} {t('common.bags')})</span>
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium">
                           ₹{rate.toLocaleString('en-IN')}
@@ -263,7 +269,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                             </span>
                           ) : (
                             <span className="text-[11px] text-[#65705F]/70 italic">
-                              No sample recorded
+                              {t('contacts.noSampleRecorded')}
                             </span>
                           )}
                         </td>
@@ -279,7 +285,11 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                               p.paymentStatus === 'UNPAID' && 'bg-rose-50 text-rose-700 border-rose-200'
                             )}
                           >
-                            {p.paymentStatus}
+                            {p.paymentStatus === 'PAID'
+                              ? t('common.statusPaid')
+                              : p.paymentStatus === 'PARTIAL'
+                              ? t('common.statusPartial')
+                              : t('common.statusUnpaid')}
                           </span>
                         </td>
                         <td className="py-2.5 px-2 text-center">

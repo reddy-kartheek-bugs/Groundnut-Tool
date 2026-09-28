@@ -3,26 +3,34 @@
 import { useActionState } from 'react'
 import { loginAction } from '@/modules/auth/actions'
 import { Lock, Mail, Store } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n/context'
+import LanguageSwitcher from '@/components/language-switcher'
 
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(loginAction, null)
+  const { t } = useTranslation()
 
   return (
-    <div className="min-h-screen bg-[#F7F4EA] text-[#283128] flex flex-col justify-center items-center px-4 py-8">
-      <div className="w-full max-w-md bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 sm:p-8 shadow-sm">
+    <div className="min-h-screen bg-[#F7F4EA] text-[#283128] flex flex-col justify-center items-center px-4 py-8 relative">
+      {/* Top Language Switcher */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+        <LanguageSwitcher variant="pill" showIcon={true} />
+      </div>
+
+      <div className="w-full max-w-md bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 sm:p-8 shadow-xs">
         {/* Header / Brand */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#3F6B3A] text-white mb-3 shadow-xs">
             <Store className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-[#283128] tracking-tight">FarmSaaS</h1>
-          <p className="text-sm text-[#65705F] mt-1">Groundnut Trading & Operations Platform</p>
+          <h1 className="text-2xl font-bold text-[#283128] tracking-tight">{t.common.appName}</h1>
+          <p className="text-sm text-[#65705F] mt-1">{t.common.groundnutPlatformSubtitle}</p>
         </div>
 
         {/* Global Error Banner */}
         {state?.error && (
           <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
-            <span className="font-semibold shrink-0">Error:</span>
+            <span className="font-semibold shrink-0">{t.common.loginErrorPrefix}</span>
             <span>{state.error}</span>
           </div>
         )}
@@ -32,7 +40,7 @@ export default function LoginPage() {
           {/* Email field */}
           <div>
             <label className="block text-xs font-bold text-[#65705F] uppercase tracking-wider mb-2">
-              Email Address
+              {t.common.emailAddress}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#65705F]">
@@ -44,7 +52,7 @@ export default function LoginPage() {
                 required
                 autoComplete="email"
                 placeholder="name@business.com"
-                className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
+                className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
               />
             </div>
             {state?.fieldErrors?.email && (
@@ -55,7 +63,7 @@ export default function LoginPage() {
           {/* Password field */}
           <div>
             <label className="block text-xs font-bold text-[#65705F] uppercase tracking-wider mb-2">
-              Password
+              {t.common.password}
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#65705F]">
@@ -67,7 +75,7 @@ export default function LoginPage() {
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
+                className="w-full pl-11 pr-4 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] placeholder-[#65705F]/60 focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A] focus:border-transparent text-sm transition-all"
               />
             </div>
             {state?.fieldErrors?.password && (
@@ -87,10 +95,10 @@ export default function LoginPage() {
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                 </svg>
-                Logging in...
+                {t.common.loggingIn}
               </span>
             ) : (
-              'Sign In to App'
+              t.common.signInToApp
             )}
           </button>
         </form>

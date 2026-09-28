@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Trash2, Loader2 } from 'lucide-react'
 import { deleteContactAction } from '@/modules/contacts/actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface DeleteContactButtonProps {
   contactId: string
@@ -14,6 +15,7 @@ export default function DeleteContactButton({
   contactId,
   contactName,
 }: DeleteContactButtonProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -21,7 +23,7 @@ export default function DeleteContactButton({
   const handleDelete = () => {
     if (
       !confirm(
-        `Are you sure you want to delete "${contactName}"? This action cannot be undone.`
+        t('contacts.confirmDeleteContact', { name: contactName })
       )
     ) {
       return
@@ -52,7 +54,7 @@ export default function DeleteContactButton({
         onClick={handleDelete}
         disabled={isPending}
         className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition-all text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        title="Delete Contact"
+        title={t('contacts.deleteContactTitle')}
       >
         {isPending ? (
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -60,7 +62,7 @@ export default function DeleteContactButton({
           <Trash2 className="w-4 h-4" />
         )}
         <span className="hidden sm:inline">
-          {isPending ? 'Deleting...' : 'Delete'}
+          {isPending ? t('contacts.deletingBtn') : t('contacts.deleteBtn')}
         </span>
       </button>
     </div>

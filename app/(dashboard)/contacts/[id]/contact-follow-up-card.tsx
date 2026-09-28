@@ -18,6 +18,8 @@ import { RecordPaymentModal as CustomerPaymentModal } from '@/app/(dashboard)/sa
 import SupplierPaymentModal from '@/app/(dashboard)/purchases/[id]/record-payment-modal'
 import { calculateDueDateStatus, calculateFollowUpStatus, DueDateStatus } from '@/modules/finance/follow-up-rules'
 
+import { useTranslation } from '@/lib/i18n/context'
+
 interface OutstandingBill {
   id: string
   number: string
@@ -74,6 +76,9 @@ export function ContactFollowUpCard({
   recentPayments,
   followUpTasks,
 }: ContactFollowUpCardProps) {
+  const { t, locale } = useTranslation()
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
+
   const isCustomer = contactType === 'CUSTOMER' || contactType === 'BOTH' || outstandingReceivable > 0
   const isSupplier = contactType === 'FARMER' || contactType === 'BROKER' || contactType === 'TRADER' || contactType === 'BOTH' || outstandingPayable > 0
 
@@ -91,10 +96,10 @@ export function ContactFollowUpCard({
           </div>
           <div>
             <h2 className="text-base font-bold text-[#283128]">
-              Payment Follow-ups & Due Dates
+              {t.contacts.paymentFollowUpsTitle}
             </h2>
             <p className="text-xs text-[#65705F]">
-              Promised schedule, payment follow-up reminders, and outstanding bills
+              {t.contacts.paymentFollowUpsSubtitle}
             </p>
           </div>
         </div>
@@ -108,7 +113,7 @@ export function ContactFollowUpCard({
             amountDue={totalOutstanding}
             initialPromisedDate={promisedPaymentDate}
             initialFollowUpDate={nextFollowUpDate}
-            triggerText="Update Promised Date"
+            triggerText={t.contacts.updatePromisedDateBtn}
           />
 
           <CreateFollowUpTaskModal
@@ -117,7 +122,7 @@ export function ContactFollowUpCard({
             taskType={isCustomer ? 'COLLECT_PAYMENT' : 'PAY_SUPPLIER'}
             relatedContactId={contactId}
             defaultDueDate={nextFollowUpDate || promisedPaymentDate}
-            triggerText="+ Follow-Up Task"
+            triggerText={t.contacts.followUpTaskBtn}
           />
         </div>
       </div>
@@ -127,7 +132,7 @@ export function ContactFollowUpCard({
         {/* Outstanding Dues */}
         <div className="p-4 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#65705F]">
-            Current Balance
+            {t.contacts.currentBalance}
           </p>
           <p
             className={cn(
@@ -139,20 +144,20 @@ export function ContactFollowUpCard({
           </p>
           <p className="text-[11px] text-[#65705F]">
             {isCustomer
-              ? `${outstandingSales.length} unpaid sale bill${outstandingSales.length !== 1 ? 's' : ''}`
-              : `${outstandingPurchases.length} unpaid purchase bill${outstandingPurchases.length !== 1 ? 's' : ''}`}
+              ? t.contacts.unpaidSaleBills.replace('{count}', String(outstandingSales.length))
+              : t.contacts.unpaidPurchaseBills.replace('{count}', String(outstandingPurchases.length))}
           </p>
         </div>
 
         {/* Promised Payment Due Date */}
         <div className="p-4 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#65705F]">
-            Promised Payment Due Date
+            {t.contacts.promisedPaymentDueDate}
           </p>
           {promisedPaymentDate ? (
             <div className="space-y-1">
               <p className="text-sm font-bold text-[#283128]">
-                {new Date(promisedPaymentDate).toLocaleDateString('en-IN', {
+                {new Date(promisedPaymentDate).toLocaleDateString(dateLocale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
@@ -161,59 +166,59 @@ export function ContactFollowUpCard({
               {dueDateStatus === 'OVERDUE' && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B94A4A]">
                   <AlertCircle className="w-3 h-3" />
-                  <span>Overdue</span>
+                  <span>{t.contacts.overdueBadge}</span>
                 </span>
               )}
               {dueDateStatus === 'DUE_TODAY' && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C8943D]">
                   <Clock className="w-3 h-3" />
-                  <span>Due Today</span>
+                  <span>{t.contacts.dueTodayBadge}</span>
                 </span>
               )}
               {dueDateStatus === 'DUE_SOON' && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8A5A32]">
                   <Clock className="w-3 h-3" />
-                  <span>Due Soon</span>
+                  <span>{t.contacts.dueSoonBadge}</span>
                 </span>
               )}
               {dueDateStatus === 'UPCOMING' && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6B3A]">
                   <Calendar className="w-3 h-3" />
-                  <span>Upcoming</span>
+                  <span>{t.contacts.upcomingBadge}</span>
                 </span>
               )}
             </div>
           ) : (
-            <p className="text-xs text-[#65705F] italic mt-1">No due date recorded</p>
+            <p className="text-xs text-[#65705F] italic mt-1">{t.contacts.noDueDateRecorded}</p>
           )}
         </div>
 
         {/* Next Call / Follow-Up Reminder */}
         <div className="p-4 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#65705F]">
-            Next Follow-up Call Date
+            {t.contacts.nextFollowUpCallDate}
           </p>
           {nextFollowUpDate ? (
             <div className="space-y-1">
               <p className="text-sm font-bold text-[#8A5A32]">
-                {new Date(nextFollowUpDate).toLocaleDateString('en-IN', {
+                {new Date(nextFollowUpDate).toLocaleDateString(dateLocale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
                 })}
               </p>
               {followUpStatus === 'OVERDUE' && (
-                <span className="text-[11px] font-bold text-[#B94A4A]">Overdue for call</span>
+                <span className="text-[11px] font-bold text-[#B94A4A]">{t.contacts.overdueForCall}</span>
               )}
               {followUpStatus === 'TODAY' && (
-                <span className="text-[11px] font-bold text-[#3F6B3A]">Call scheduled today</span>
+                <span className="text-[11px] font-bold text-[#3F6B3A]">{t.contacts.callScheduledToday}</span>
               )}
               {followUpStatus === 'UPCOMING' && (
-                <span className="text-[11px] text-[#65705F]">Upcoming reminder</span>
+                <span className="text-[11px] text-[#65705F]">{t.contacts.upcomingReminder}</span>
               )}
             </div>
           ) : (
-            <p className="text-xs text-[#65705F] italic mt-1">No follow-up date scheduled</p>
+            <p className="text-xs text-[#65705F] italic mt-1">{t.contacts.noFollowUpScheduled}</p>
           )}
         </div>
       </div>
@@ -223,25 +228,25 @@ export function ContactFollowUpCard({
         <div className="space-y-2">
           <p className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
             <CalendarCheck className="w-4 h-4 text-[#3F6B3A]" />
-            <span>Active Follow-Up Tasks ({followUpTasks.length})</span>
+            <span>{t.contacts.activeFollowUpTasks.replace('{count}', String(followUpTasks.length))}</span>
           </p>
           <div className="space-y-2">
-            {followUpTasks.map((t) => (
+            {followUpTasks.map((task) => (
               <div
-                key={t.id}
+                key={task.id}
                 className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between text-xs"
               >
                 <div>
-                  <p className="font-bold text-[#283128]">{t.title}</p>
+                  <p className="font-bold text-[#283128]">{task.title}</p>
                   <p className="text-[11px] text-[#65705F]">
-                    Due: {new Date(t.dueDate).toLocaleDateString('en-IN')} · Priority: {t.priority}
+                    {t.contacts.dueColon} {new Date(task.dueDate).toLocaleDateString(dateLocale)} · {t.contacts.priorityColon} {task.priority}
                   </p>
                 </div>
                 <Link
-                  href={`/tasks/${t.id}`}
+                  href={`/tasks/${task.id}`}
                   className="px-2.5 py-1 rounded-lg bg-white border border-[#DDD8C9] text-[11px] font-bold text-[#3F6B3A] hover:bg-[#F7F4EA]"
                 >
-                  View Task →
+                  {t.contacts.viewTaskLink}
                 </Link>
               </div>
             ))}
@@ -254,18 +259,18 @@ export function ContactFollowUpCard({
         <div className="space-y-2">
           <p className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
             <Tag className="w-4 h-4 text-[#3F6B3A]" />
-            <span>Outstanding Sales Bills ({outstandingSales.length})</span>
+            <span>{t.contacts.outstandingSalesBills.replace('{count}', String(outstandingSales.length))}</span>
           </p>
           <div className="border border-[#DDD8C9] rounded-xl overflow-x-auto bg-white">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F7F4EA] border-b border-[#DDD8C9] text-[#65705F] font-bold text-[11px]">
                 <tr>
-                  <th className="py-2.5 px-3">Sale #</th>
-                  <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-3">Total Amount</th>
-                  <th className="py-2.5 px-3">Paid</th>
-                  <th className="py-2.5 px-3">Amount Due</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
+                  <th className="py-2.5 px-3">{t.contacts.saleNumberTh}</th>
+                  <th className="py-2.5 px-3">{t.common.date}</th>
+                  <th className="py-2.5 px-3">{t.common.total}</th>
+                  <th className="py-2.5 px-3">{t.contacts.paidTh}</th>
+                  <th className="py-2.5 px-3">{t.contacts.amountDueTh}</th>
+                  <th className="py-2.5 px-3 text-right">{t.contacts.actionTh}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -277,7 +282,7 @@ export function ContactFollowUpCard({
                       </Link>
                     </td>
                     <td className="py-2.5 px-3 text-[#65705F]">
-                      {new Date(s.date).toLocaleDateString('en-IN', {
+                      {new Date(s.date).toLocaleDateString(dateLocale, {
                         day: 'numeric',
                         month: 'short',
                       })}
@@ -307,18 +312,18 @@ export function ContactFollowUpCard({
         <div className="space-y-2">
           <p className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
             <ShoppingBag className="w-4 h-4 text-[#B94A4A]" />
-            <span>Outstanding Purchase Bills ({outstandingPurchases.length})</span>
+            <span>{t.contacts.outstandingPurchaseBills.replace('{count}', String(outstandingPurchases.length))}</span>
           </p>
           <div className="border border-[#DDD8C9] rounded-xl overflow-x-auto bg-white">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F7F4EA] border-b border-[#DDD8C9] text-[#65705F] font-bold text-[11px]">
                 <tr>
-                  <th className="py-2.5 px-3">Purchase #</th>
-                  <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-3">Total Amount</th>
-                  <th className="py-2.5 px-3">Paid</th>
-                  <th className="py-2.5 px-3">Amount Due</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
+                  <th className="py-2.5 px-3">{t.contacts.purchaseNumberTh}</th>
+                  <th className="py-2.5 px-3">{t.common.date}</th>
+                  <th className="py-2.5 px-3">{t.common.total}</th>
+                  <th className="py-2.5 px-3">{t.contacts.paidTh}</th>
+                  <th className="py-2.5 px-3">{t.contacts.amountDueTh}</th>
+                  <th className="py-2.5 px-3 text-right">{t.contacts.actionTh}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -330,7 +335,7 @@ export function ContactFollowUpCard({
                       </Link>
                     </td>
                     <td className="py-2.5 px-3 text-[#65705F]">
-                      {new Date(p.date).toLocaleDateString('en-IN', {
+                      {new Date(p.date).toLocaleDateString(dateLocale, {
                         day: 'numeric',
                         month: 'short',
                       })}
@@ -361,24 +366,24 @@ export function ContactFollowUpCard({
         <div className="space-y-2">
           <p className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
             <IndianRupee className="w-4 h-4 text-[#C8943D]" />
-            <span>Recent Payment History</span>
+            <span>{t.contacts.recentPaymentHistory}</span>
           </p>
           <div className="border border-[#DDD8C9] rounded-xl overflow-x-auto bg-white">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F7F4EA] border-b border-[#DDD8C9] text-[#65705F] font-bold text-[11px]">
                 <tr>
-                  <th className="py-2 px-3">Payment Date</th>
-                  <th className="py-2 px-3">Amount</th>
-                  <th className="py-2 px-3">Method</th>
-                  <th className="py-2 px-3">Bill / Ref</th>
-                  <th className="py-2 px-3">Notes</th>
+                  <th className="py-2 px-3">{t.contacts.paymentDateTh}</th>
+                  <th className="py-2 px-3">{t.contacts.amountTh}</th>
+                  <th className="py-2 px-3">{t.contacts.methodTh}</th>
+                  <th className="py-2 px-3">{t.contacts.billRefTh}</th>
+                  <th className="py-2 px-3">{t.contacts.notesTh}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
                 {recentPayments.slice(0, 5).map((pay) => (
                   <tr key={pay.id} className="hover:bg-[#F7F4EA]/40">
                     <td className="py-2.5 px-3">
-                      {new Date(pay.paymentDate).toLocaleDateString('en-IN', {
+                      {new Date(pay.paymentDate).toLocaleDateString(dateLocale, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',

@@ -64,6 +64,7 @@ export async function getProcessingRunById(id: string) {
       outputs: {
         include: {
           storageLocation: { select: { name: true } },
+          stocks: { select: { id: true } },
         },
         orderBy: { createdAt: 'asc' },
       },
@@ -84,6 +85,7 @@ export async function getProcessingRunById(id: string) {
       ...o,
       quantityKg: kg,
       equivalentBags: bags,
+      stockId: o.stocks?.[0]?.id || null,
     }
   })
 

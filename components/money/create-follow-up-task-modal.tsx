@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { CalendarCheck, X, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { createFollowUpTaskAction } from '@/modules/finance/follow-up-actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface CreateFollowUpTaskModalProps {
   partyName: string
@@ -27,18 +28,21 @@ export function CreateFollowUpTaskModal({
   relatedPurchaseId,
   relatedExpenseId,
   defaultDueDate,
-  triggerText = 'Schedule Follow-Up Task',
+  triggerText,
   triggerClassName,
   onCreated,
 }: CreateFollowUpTaskModalProps) {
+  const { t } = useTranslation()
+  const resolvedTriggerText = triggerText || t.money.scheduleTaskBtn
+
   const [isOpen, setIsOpen] = useState(false)
 
   const defaultTitle =
     taskType === 'COLLECT_PAYMENT'
-      ? `Call ${partyName} for payment collection (₹${amountDue.toLocaleString('en-IN')})`
+      ? t.money.callPartyPaymentCollection.replace('{party}', partyName).replace('{amount}', amountDue.toLocaleString('en-IN'))
       : taskType === 'PAY_SUPPLIER'
-      ? `Disburse payment of ₹${amountDue.toLocaleString('en-IN')} to ${partyName}`
-      : `Payment follow-up with ${partyName} (₹${amountDue.toLocaleString('en-IN')})`
+      ? t.money.disbursePaymentToParty.replace('{party}', partyName).replace('{amount}', amountDue.toLocaleString('en-IN'))
+      : t.money.paymentFollowUpWithParty.replace('{party}', partyName).replace('{amount}', amountDue.toLocaleString('en-IN'))
 
   const todayStr = new Date().toISOString().split('T')[0]
   const [title, setTitle] = useState(defaultTitle)
@@ -78,7 +82,7 @@ export function CreateFollowUpTaskModal({
       }
 
       setLoading(false)
-      setSuccessMessage('Task scheduled and synced to Calendar!')
+      setSuccessMessage(t.money.taskScheduledSuccess)
       setTimeout(() => {
         setIsOpen(false)
         setSuccessMessage(null)
@@ -86,7 +90,7 @@ export function CreateFollowUpTaskModal({
       }, 500)
     } catch (err) {
       setLoading(false)
-      setError(err instanceof Error ? err.message : 'Failed to schedule task.')
+      setError(err instanceof Error ? err.message : t.money.failedToScheduleTask)
     }
   }
 
@@ -107,7 +111,7 @@ export function CreateFollowUpTaskModal({
         }
       >
         <CalendarCheck className="w-3.5 h-3.5 text-[#3F6B3A]" />
-        <span>{triggerText}</span>
+        <span>{resolvedTriggerText}</span>
       </button>
 
       {isOpen && (
@@ -121,10 +125,10 @@ export function CreateFollowUpTaskModal({
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-[#283128]">
-                    Schedule Follow-up Task
+                    {t.money.scheduleTaskModalTitle}
                   </h3>
                   <p className="text-[11px] text-[#65705F]">
-                    Syncs with Tasks & Calendar system
+                    {t.money.syncsWithTasksSystem}
                   </p>
                 </div>
               </div>
@@ -141,11 +145,11 @@ export function CreateFollowUpTaskModal({
             <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
               <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between">
                 <div>
-                  <span className="font-semibold text-[#8A5A32]">Target: </span>
+                  <span className="font-semibold text-[#8A5A32]">{t.money.target} </span>
                   <span className="font-bold text-[#283128]">{partyName}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-[#65705F] block">Outstanding</span>
+                  <span className="text-[10px] text-[#65705F] block">{t.common.outstanding}</span>
                   <span className="text-xs font-black text-[#8A5A32]">
                     ₹{amountDue.toLocaleString('en-IN')}
                   </span>
@@ -168,7 +172,7 @@ export function CreateFollowUpTaskModal({
 
               {/* Title */}
               <div>
-                <label className="block font-bold text-[#283128] mb-1">Task Title</label>
+                <label className="block font-bold text-[#283128] mb-1">{t.money.taskTitle}</label>
                 <input
                   type="text"
                   required
@@ -182,7 +186,7 @@ export function CreateFollowUpTaskModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-[#283128] mb-1">
-                    Follow-Up Date
+                    {t.money.colFollowUpDate}
                   </label>
                   <input
                     type="date"
@@ -193,7 +197,7 @@ export function CreateFollowUpTaskModal({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#283128] mb-1">Priority</label>
+                  <label className="block font-bold text-[#283128] mb-1">{t.money.taskPriority}</label>
                   <select
                     value={priority}
                     onChange={(e) =>
@@ -201,9 +205,9 @@ export function CreateFollowUpTaskModal({
                     }
                     className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High (Urgent)</option>
+                    <option value="LOW">{t.money.priorityLow}</option>
+                    <option value="MEDIUM">{t.money.priorityMedium}</option>
+                    <option value="HIGH">{t.money.priorityHighUrgent}</option>
                   </select>
                 </div>
               </div>
@@ -211,13 +215,13 @@ export function CreateFollowUpTaskModal({
               {/* Description */}
               <div>
                 <label className="block font-bold text-[#283128] mb-1">
-                  Description / Action Plan (Optional)
+                  {t.money.descriptionActionPlanOptional}
                 </label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. Call by 10 AM, confirm RTGS / cash handover..."
+                  placeholder={t.money.descriptionActionPlanPlaceholder}
                   className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] resize-none"
                 />
               </div>
@@ -230,14 +234,14 @@ export function CreateFollowUpTaskModal({
                   disabled={loading}
                   className="px-4 py-2 border border-[#DDD8C9] rounded-xl bg-[#F7F4EA] hover:bg-[#EBE7D8] text-[#283128] font-bold transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
                   className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#3F6B3A] text-white rounded-xl font-bold hover:bg-[#345830] transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
                 >
-                  {loading ? 'Creating...' : 'Schedule Task'}
+                  {loading ? t.money.creatingTask : t.money.scheduleTaskBtn}
                 </button>
               </div>
             </form>

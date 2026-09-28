@@ -19,6 +19,7 @@ import {
   type ExpenseListItem,
 } from '@/modules/finance/queries'
 import { RecordExpensePaymentModal } from '@/app/(dashboard)/money/record-expense-payment-modal'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +49,7 @@ const categoryBadgeStyles: Record<string, string> = {
 }
 
 export default async function ExpensesPage({ searchParams }: ExpensesPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const categoryParam = params.category as ExpenseCategory | 'ALL' | undefined
   const search = params.search || ''
@@ -66,6 +68,15 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
     getExpenseSummary(),
   ])
 
+  const categoryLabels: Record<string, string> = {
+    MILL_RENT: t('expenses.categoryMillRent'),
+    TRANSPORT: t('expenses.categoryTransport'),
+    FUEL: t('expenses.categoryFuel'),
+    PROCESSING: t('expenses.categoryProcessing'),
+    LABOUR: t('expenses.categoryLabour'),
+    OTHER: t('expenses.categoryOther'),
+  }
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       {/* Header */}
@@ -73,10 +84,10 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Receipt className="w-7 h-7 text-[#3F6B3A]" />
-            <span>Business Expenses</span>
+            <span>{t('expenses.title')}</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Track mill rent, village transport, vehicle fuel, processing fees, and operational costs
+            {t('expenses.subtitle')}
           </p>
         </div>
 
@@ -85,14 +96,14 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
             href="/money"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#65705F] transition-colors"
           >
-            <span>Payables (To Pay) →</span>
+            <span>{t('expenses.payablesLink')}</span>
           </Link>
           <Link
             href="/expenses/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-bold text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Record Expense</span>
+            <span>{t('expenses.newExpense')}</span>
           </Link>
         </div>
       </div>
@@ -101,48 +112,52 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Total Incurred</span>
+            <span>{t('expenses.totalIncurred')}</span>
             <IndianRupee className="w-4 h-4 text-[#283128]" />
           </div>
           <p className="text-2xl font-black text-[#283128]">
             ₹{summary.totalIncurredAllTime.toLocaleString('en-IN')}
           </p>
-          <p className="text-[11px] text-[#65705F]">{summary.count} total expenses</p>
+          <p className="text-[11px] text-[#65705F]">
+            {t('expenses.totalExpensesCount', { count: summary.count })}
+          </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Total Paid</span>
+            <span>{t('expenses.totalPaid')}</span>
             <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl font-black text-[#3F6B3A]">
             ₹{summary.totalPaidAllTime.toLocaleString('en-IN')}
           </p>
-          <p className="text-[11px] text-[#65705F]">{summary.paidCount} fully paid</p>
+          <p className="text-[11px] text-[#65705F]">
+            {t('expenses.fullyPaidCount', { count: summary.paidCount })}
+          </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Outstanding Due</span>
+            <span>{t('expenses.outstandingDue')}</span>
             <IndianRupee className="w-4 h-4 text-[#B94A4A]" />
           </div>
           <p className="text-2xl font-black text-[#B94A4A]">
             ₹{summary.totalDueAllTime.toLocaleString('en-IN')}
           </p>
           <p className="text-[11px] text-[#65705F]">
-            {summary.unpaidCount + summary.partialCount} pending/partial
+            {t('expenses.pendingPartialCount', { count: summary.unpaidCount + summary.partialCount })}
           </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>This Month</span>
+            <span>{t('expenses.thisMonth')}</span>
             <Calendar className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p className="text-2xl font-black text-[#C8943D]">
             ₹{summary.totalThisMonth.toLocaleString('en-IN')}
           </p>
-          <p className="text-[11px] text-[#65705F]">Current billing period</p>
+          <p className="text-[11px] text-[#65705F]">{t('expenses.currentBillingPeriod')}</p>
         </div>
       </div>
 
@@ -154,7 +169,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
             type="text"
             name="search"
             defaultValue={search}
-            placeholder="Search description, notes..."
+            placeholder={t('expenses.searchPlaceholder')}
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
           />
         </form>
@@ -168,16 +183,16 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
                 : 'text-[#65705F] hover:text-[#283128]'
             }`}
           >
-            All Categories
+            {t('expenses.allCategories')}
           </Link>
           {(
             [
-              ['MILL_RENT', 'Mill Rent'],
-              ['TRANSPORT', 'Transport'],
-              ['FUEL', 'Fuel'],
-              ['PROCESSING', 'Processing'],
-              ['LABOUR', 'Labour'],
-              ['OTHER', 'Other'],
+              ['MILL_RENT', categoryLabels.MILL_RENT],
+              ['TRANSPORT', categoryLabels.TRANSPORT],
+              ['FUEL', categoryLabels.FUEL],
+              ['PROCESSING', categoryLabels.PROCESSING],
+              ['LABOUR', categoryLabels.LABOUR],
+              ['OTHER', categoryLabels.OTHER],
             ] as const
           ).map(([cat, label]) => (
             <Link
@@ -199,18 +214,18 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
       {expenses.length === 0 ? (
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center space-y-3 shadow-xs">
           <Receipt className="w-12 h-12 text-[#65705F]/40 mx-auto" />
-          <h3 className="text-base font-bold text-[#283128]">No expenses recorded</h3>
+          <h3 className="text-base font-bold text-[#283128]">{t('expenses.emptyExpenses')}</h3>
           <p className="text-xs text-[#65705F] max-w-sm mx-auto">
             {search
-              ? 'No expenses match your search query.'
-              : 'Record monthly mill rent, diesel/petrol for village trips, or machinery maintenance.'}
+              ? t('expenses.noExpensesMatch')
+              : t('expenses.subtitle')}
           </p>
           <Link
             href="/expenses/new"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold hover:bg-[#345830] transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span>Record First Expense</span>
+            <span>{t('expenses.newExpense')}</span>
           </Link>
         </div>
       ) : (
@@ -219,14 +234,14 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
             <table className="w-full text-left text-xs sm:text-sm text-[#283128] min-w-[860px]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4 min-w-[180px]">Description</th>
-                  <th className="py-3.5 px-4 text-right">Incurred (₹)</th>
-                  <th className="py-3.5 px-4 text-right">Paid (₹)</th>
-                  <th className="py-3.5 px-4 text-right">Due (₹)</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
+                  <th className="py-3.5 px-4">{t('expenses.dateTh')}</th>
+                  <th className="py-3.5 px-4">{t('expenses.categoryTh')}</th>
+                  <th className="py-3.5 px-4 min-w-[180px]">{t('expenses.descriptionTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('expenses.amountTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('expenses.paidTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('expenses.dueTh')}</th>
+                  <th className="py-3.5 px-4">{t('expenses.statusTh')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('expenses.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">

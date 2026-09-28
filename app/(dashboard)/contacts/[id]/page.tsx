@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { getContactById } from '@/modules/contacts/queries'
 import { getPurchases, getFarmerProcurementProfile } from '@/modules/procurement/queries'
 import { getSales } from '@/modules/sales/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import DeleteContactButton from './delete-contact-button'
 import { EditContactModal } from './edit-contact-modal'
 import { FarmerProcurementProfile } from './farmer-procurement-profile'
@@ -39,6 +40,8 @@ const typeBadgeStyles: Record<string, string> = {
 
 export default async function ContactDetailPage({ params }: ContactDetailPageProps) {
   const { id } = await params
+  const { t, locale } = await getTranslations()
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
   const contact = await getContactById(id)
 
   if (!contact) {
@@ -101,11 +104,21 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                   typeBadgeStyles[contact.contactType] || 'bg-[#F7F4EA] text-[#283128] border-[#DDD8C9]'
                 )}
               >
-                {contact.contactType}
+                {contact.contactType === 'FARMER'
+                  ? t('contacts.typeFarmer')
+                  : contact.contactType === 'BROKER'
+                  ? t('contacts.typeBroker')
+                  : contact.contactType === 'TRADER'
+                  ? t('contacts.typeTrader')
+                  : contact.contactType === 'CUSTOMER'
+                  ? t('contacts.typeCustomer')
+                  : contact.contactType === 'BOTH'
+                  ? t('contacts.typeBoth')
+                  : t('contacts.typeExternalMill')}
               </span>
             </div>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Contact ID: <code className="text-[#65705F]/80">{contact.id}</code>
+              {t('contacts.contactIdLabel')} <code className="text-[#65705F]/80">{contact.id}</code>
             </p>
           </div>
         </div>
@@ -123,13 +136,13 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
         <div className="md:col-span-2 bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 shadow-xs space-y-6">
           <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider pb-3 border-b border-[#DDD8C9] flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-[#3F6B3A]" />
-            <span>Contact Information</span>
+            <span>{t('contacts.contactInformation')}</span>
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Phone */}
             <div className="bg-[#F7F4EA] p-4 rounded-xl border border-[#DDD8C9]">
-              <p className="text-[10px] font-extrabold text-[#65705F] uppercase">Phone Number</p>
+              <p className="text-[10px] font-extrabold text-[#65705F] uppercase">{t('contacts.contactPhone')}</p>
               {contact.phone ? (
                 <a
                   href={`tel:${contact.phone}`}
@@ -139,20 +152,20 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                   <span>{contact.phone}</span>
                 </a>
               ) : (
-                <p className="text-sm text-[#65705F]/60 mt-1">No phone number added</p>
+                <p className="text-sm text-[#65705F]/60 mt-1">{t('contacts.noPhoneNumberAdded')}</p>
               )}
             </div>
 
             {/* Location */}
             <div className="bg-[#F7F4EA] p-4 rounded-xl border border-[#DDD8C9]">
-              <p className="text-[10px] font-extrabold text-[#65705F] uppercase">Location / Village</p>
+              <p className="text-[10px] font-extrabold text-[#65705F] uppercase">{t('contacts.locationVillage')}</p>
               {contact.location ? (
                 <p className="text-base font-semibold text-[#283128] flex items-center gap-2 mt-1">
                   <MapPin className="w-4 h-4 text-[#65705F]" />
                   <span>{contact.location}</span>
                 </p>
               ) : (
-                <p className="text-sm text-[#65705F]/60 mt-1">No location added</p>
+                <p className="text-sm text-[#65705F]/60 mt-1">{t('contacts.noLocationAdded')}</p>
               )}
             </div>
           </div>
@@ -161,16 +174,24 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
           <div className="bg-[#F7F4EA] p-4 rounded-xl border border-[#DDD8C9] space-y-1">
             <p className="text-[10px] font-extrabold text-[#65705F] uppercase flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-[#65705F]" />
-              <span>Notes & Preferences</span>
+              <span>{t('contacts.notesAndPreferences')}</span>
             </p>
             <p className="text-sm text-[#283128] leading-relaxed">
-              {contact.notes || <span className="text-[#65705F]/60 italic">No notes added.</span>}
+              {contact.notes || <span className="text-[#65705F]/60 italic">{t('contacts.noNotesAdded')}</span>}
             </p>
           </div>
 
           <div className="text-xs text-[#65705F] flex items-center gap-2 pt-2 border-t border-[#DDD8C9]">
             <Calendar className="w-4 h-4 text-[#65705F]" />
-            <span>Registered on {new Date(contact.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span>
+              {t('contacts.registeredOn', {
+                date: new Date(contact.createdAt).toLocaleDateString(dateLocale, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                }),
+              })}
+            </span>
           </div>
         </div>
 
@@ -178,7 +199,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 shadow-xs space-y-4 flex flex-col justify-between">
           <div>
             <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider pb-3 border-b border-[#DDD8C9]">
-              Transaction History
+              {t('contacts.transactionHistory')}
             </h2>
 
             <div className="mt-4 space-y-3">
@@ -186,11 +207,11 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
               <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-[#3F6B3A]" />
-                  <span className="text-xs font-semibold text-[#283128]">Purchases</span>
+                  <span className="text-xs font-semibold text-[#283128]">{t('contacts.purchasesTab')}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold text-[#283128]">
-                    {purchases.length} {purchases.length === 1 ? 'order' : 'orders'}
+                    {t('contacts.ordersCount', { count: purchases.length })}
                   </span>
                   {purchases.length > 0 && (
                     <p className="text-[10px] text-[#65705F]">
@@ -204,11 +225,11 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
               <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Tag className="w-4 h-4 text-[#C8943D]" />
-                  <span className="text-xs font-semibold text-[#283128]">Sales</span>
+                  <span className="text-xs font-semibold text-[#283128]">{t('contacts.salesTab')}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold text-[#283128]">
-                    {sales.length} {sales.length === 1 ? 'sale' : 'sales'}
+                    {t('contacts.salesCount', { count: sales.length })}
                   </span>
                   {sales.length > 0 && (
                     <p className="text-[10px] text-[#65705F]">
@@ -223,11 +244,11 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 <div className="p-3 bg-[#FAF4E6] rounded-xl border border-[#E8D5AC] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Factory className="w-4 h-4 text-[#8A5A32]" />
-                    <span className="text-xs font-semibold text-[#283128]">Milling Jobs</span>
+                    <span className="text-xs font-semibold text-[#283128]">{t('contacts.millingJobsTab')}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-xs font-bold text-[#283128]">
-                      {processings.length} {processings.length === 1 ? 'batch' : 'batches'}
+                      {t('contacts.millingBatchesCount', { count: processings.length })}
                     </span>
                     {totalProcessingCost > 0 && (
                       <p className="text-[10px] text-[#65705F]">
@@ -244,8 +265,8 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-4 h-4 text-[#C8943D]" />
                     <div>
-                      <p className="text-xs font-bold text-[#8C6418]">We Owe (Payable)</p>
-                      <p className="text-[10px] text-[#8C6418]/70">Pending to pay supplier</p>
+                      <p className="text-xs font-bold text-[#8C6418]">{t('contacts.weOwePayable')}</p>
+                      <p className="text-[10px] text-[#8C6418]/70">{t('contacts.pendingToPaySupplier')}</p>
                     </div>
                   </div>
                   <span className="text-sm font-black text-[#8C6418]">
@@ -259,8 +280,8 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
                     <div>
-                      <p className="text-xs font-bold text-[#3F6B3A]">They Owe (Receivable)</p>
-                      <p className="text-[10px] text-[#3F6B3A]/70">Outstanding customer balance</p>
+                      <p className="text-xs font-bold text-[#3F6B3A]">{t('contacts.theyOweReceivable')}</p>
+                      <p className="text-[10px] text-[#3F6B3A]/70">{t('contacts.outstandingCustomerBalance')}</p>
                     </div>
                   </div>
                   <span className="text-sm font-black text-[#3F6B3A]">
@@ -273,9 +294,9 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-4 h-4 text-[#65705F]" />
-                    <span className="text-xs text-[#283128]">Outstanding Balance</span>
+                    <span className="text-xs text-[#283128]">{t('contacts.outstandingBalance')}</span>
                   </div>
-                  <span className="text-xs font-bold text-[#65705F]">All settled (₹0)</span>
+                  <span className="text-xs font-bold text-[#65705F]">{t('contacts.allSettled')}</span>
                 </div>
               )}
             </div>
@@ -287,7 +308,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 href={`/sales?search=${encodeURIComponent(contact.name)}`}
                 className="text-xs font-bold text-[#3F6B3A] hover:underline text-center"
               >
-                View all sales for {contact.name} →
+                {t('contacts.viewAllSalesFor', { name: contact.name })}
               </Link>
             )}
             {purchases.length > 0 && (
@@ -295,7 +316,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 href={`/purchases?search=${encodeURIComponent(contact.name)}`}
                 className="text-xs font-bold text-[#65705F] hover:underline text-center"
               >
-                View all purchases for {contact.name} →
+                {t('contacts.viewAllPurchasesFor', { name: contact.name })}
               </Link>
             )}
             {processings.length > 0 && (
@@ -303,12 +324,12 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 href={`/processing`}
                 className="text-xs font-bold text-[#8A5A32] hover:underline text-center"
               >
-                View milling jobs for {contact.name} →
+                {t('contacts.viewMillingJobsFor', { name: contact.name })}
               </Link>
             )}
             {sales.length === 0 && purchases.length === 0 && processings.length === 0 && (
               <p className="text-[11px] text-[#65705F] text-center italic">
-                No purchases, sales, or milling recorded yet for this contact.
+                {t('contacts.noTransactionsYet')}
               </p>
             )}
           </div>

@@ -13,21 +13,14 @@ import {
 } from 'lucide-react'
 import { updateContactAction } from '@/modules/contacts/actions'
 import { Contact, ContactType } from '@/modules/contacts/rules'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface EditContactModalProps {
   contact: Contact
 }
 
-const relationshipOptions: { id: ContactType; label: string; desc: string }[] = [
-  { id: 'FARMER', label: 'Farmer', desc: 'Groundnut grower' },
-  { id: 'BROKER', label: 'Broker', desc: 'Village intermediary' },
-  { id: 'TRADER', label: 'Trader', desc: 'Raw / processed trader' },
-  { id: 'CUSTOMER', label: 'Customer', desc: 'B2B kernel buyer' },
-  { id: 'BOTH', label: 'Both', desc: 'Buys & sells stock' },
-  { id: 'EXTERNAL_MILL', label: 'External Mill', desc: 'Job-work decortication mill' },
-]
-
 export function EditContactModal({ contact }: EditContactModalProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
 
@@ -40,6 +33,15 @@ export function EditContactModal({ contact }: EditContactModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+
+  const relationshipOptions: { id: ContactType; label: string; desc: string }[] = [
+    { id: 'FARMER', label: t.contacts.typeFarmer, desc: t.contacts.descFarmer },
+    { id: 'BROKER', label: t.contacts.typeBroker, desc: t.contacts.descBroker },
+    { id: 'TRADER', label: t.contacts.typeTrader, desc: t.contacts.descTrader },
+    { id: 'CUSTOMER', label: t.contacts.typeCustomer, desc: t.contacts.descCustomer },
+    { id: 'BOTH', label: t.contacts.typeBoth, desc: t.contacts.descBoth },
+    { id: 'EXTERNAL_MILL', label: t.contacts.typeExternalMill, desc: t.contacts.descExternalMill },
+  ]
 
   function openModal() {
     setName(contact.name)
@@ -58,7 +60,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
     setFieldErrors({})
 
     if (!name.trim()) {
-      setError('Contact name is required.')
+      setError(t.contacts.contactNameRequired)
       return
     }
 
@@ -91,7 +93,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#283128] rounded-xl shadow-xs transition-colors cursor-pointer"
       >
         <Edit3 className="w-4 h-4 text-[#3F6B3A]" />
-        <span>Edit Contact</span>
+        <span>{t.contacts.editContact}</span>
       </button>
 
       {isOpen && (
@@ -103,9 +105,9 @@ export function EditContactModal({ contact }: EditContactModalProps) {
                   <User className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#283128]">Edit Contact Details</h3>
+                  <h3 className="text-base font-bold text-[#283128]">{t.contacts.editContactDetails}</h3>
                   <p className="text-xs text-[#65705F]">
-                    Update contact info, party name, and classification
+                    {t.contacts.editContactSubtitle}
                   </p>
                 </div>
               </div>
@@ -129,7 +131,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
               {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Full Name / Party Name *
+                  {t.contacts.fullNameParty} *
                 </label>
                 <div className="relative">
                   <input
@@ -137,7 +139,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Ramu Farmer, Lakshmi Mill..."
+                    placeholder={t.contacts.namePlaceholder}
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs font-semibold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   />
                   <User className="w-3.5 h-3.5 text-[#65705F] absolute left-3 top-2.5 pointer-events-none" />
@@ -150,7 +152,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
               {/* Relationship Type Selection */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
-                  Relationship Type *
+                  {t.contacts.relationshipType} *
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {relationshipOptions.map((item) => (
@@ -175,14 +177,14 @@ export function EditContactModal({ contact }: EditContactModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Phone Number (Optional)
+                    {t.contacts.phoneNumberOptional}
                   </label>
                   <div className="relative">
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. 9876543210"
+                      placeholder={t.contacts.phonePlaceholder}
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                     />
                     <Phone className="w-3.5 h-3.5 text-[#65705F] absolute left-3 top-2.5 pointer-events-none" />
@@ -191,14 +193,14 @@ export function EditContactModal({ contact }: EditContactModalProps) {
 
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Village / Town / Location (Optional)
+                    {t.contacts.locationOptional}
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      placeholder="e.g. Kadiri Village"
+                      placeholder={t.contacts.locationPlaceholder}
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                     />
                     <MapPin className="w-3.5 h-3.5 text-[#65705F] absolute left-3 top-2.5 pointer-events-none" />
@@ -209,14 +211,14 @@ export function EditContactModal({ contact }: EditContactModalProps) {
               {/* Notes */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Notes & Preferences (Optional)
+                  {t.contacts.notesAndPreferencesOptional}
                 </label>
                 <div className="relative">
                   <textarea
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="e.g. Preferred decortication mill, charges ₹35/bag..."
+                    placeholder={t.contacts.notesPlaceholder}
                     className="w-full p-2.5 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   />
                 </div>
@@ -229,7 +231,7 @@ export function EditContactModal({ contact }: EditContactModalProps) {
                   onClick={() => setIsOpen(false)}
                   className="px-4 py-2 rounded-xl border border-[#DDD8C9] text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
@@ -239,10 +241,10 @@ export function EditContactModal({ contact }: EditContactModalProps) {
                   {loading ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Saving Changes...</span>
+                      <span>{t.contacts.savingChanges}</span>
                     </>
                   ) : (
-                    <span>Save Changes</span>
+                    <span>{t.contacts.saveChanges}</span>
                   )}
                 </button>
               </div>

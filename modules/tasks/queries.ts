@@ -284,33 +284,35 @@ export async function getTaskCounts() {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
-  const [today, overdue, upcoming, inProgress, done, total] = await Promise.all([
-    db.task.count({
-      where: {
-        dueDate: { gte: startOfToday, lte: endOfToday },
-        status: { not: 'DONE' },
-      },
-    }),
-    db.task.count({
-      where: {
-        dueDate: { lt: startOfToday },
-        status: { not: 'DONE' },
-      },
-    }),
-    db.task.count({
-      where: {
-        dueDate: { gt: endOfToday },
-        status: { not: 'DONE' },
-      },
-    }),
-    db.task.count({
-      where: { status: 'IN_PROGRESS' },
-    }),
-    db.task.count({
-      where: { status: 'DONE' },
-    }),
-    db.task.count(),
-  ])
+  const allTasks = await db.task.findMany({
+    select: {
+      status: true,
+      dueDate: true,
+    },
+  })
+
+  let today = 0
+  let overdue = 0
+  let upcoming = 0
+  let inProgress = 0
+  let done = 0
+
+  for (const t of allTasks) {
+    if (t.status === 'DONE') {
+      done++
+    } else {
+      if (t.dueDate >= startOfToday && t.dueDate <= endOfToday) {
+        today++
+      } else if (t.dueDate < startOfToday) {
+        overdue++
+      } else if (t.dueDate > endOfToday) {
+        upcoming++
+      }
+    }
+    if (t.status === 'IN_PROGRESS') {
+      inProgress++
+    }
+  }
 
   return {
     today,
@@ -318,7 +320,7 @@ export async function getTaskCounts() {
     upcoming,
     inProgress,
     done,
-    total,
+    total: allTasks.length,
     totalActive: today + overdue + upcoming,
   }
 }

@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { getTasks, getTaskCounts } from '@/modules/tasks/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import TaskItemCard from './task-item-card'
 import CalendarView from './calendar/calendar-view'
 
@@ -26,6 +27,7 @@ interface TasksPageProps {
 }
 
 export default async function TasksPage({ searchParams }: TasksPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const activeView = params.view || 'TODAY'
 
@@ -56,10 +58,10 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight">
-            Tasks & Calendar
+            {t('tasks.title')}
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Payment collections, supplier follow-ups, village trips & operations
+            {t('tasks.subtitle')}
           </p>
         </div>
 
@@ -69,7 +71,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>New Task</span>
+            <span>{t('tasks.newTask')}</span>
           </Link>
         </div>
       </div>
@@ -87,14 +89,14 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#3F6B3A]">
-              Today
+              {t('tasks.today')}
             </span>
             <Clock className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
             {counts.today}
           </p>
-          <span className="text-[11px] text-[#65705F]">due today</span>
+          <span className="text-[11px] text-[#65705F]">{t('tasks.dueTodayCount')}</span>
         </Link>
 
         {/* Overdue */}
@@ -114,7 +116,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                 counts.overdue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'
               }`}
             >
-              Overdue
+              {t('tasks.overdue')}
             </span>
             <AlertCircle
               className={`w-4 h-4 ${
@@ -129,21 +131,21 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
           >
             {counts.overdue}
           </p>
-          <span className="text-[11px] text-[#65705F]">requires attention</span>
+          <span className="text-[11px] text-[#65705F]">{t('tasks.requiresAttention')}</span>
         </Link>
 
         {/* In Progress */}
         <div className="p-3.5 rounded-2xl border border-[#DDD8C9] bg-[#FFFDF7]">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#C8943D]">
-              In Progress
+              {t('tasks.inProgress')}
             </span>
             <Sparkles className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
             {counts.inProgress}
           </p>
-          <span className="text-[11px] text-[#65705F]">active now</span>
+          <span className="text-[11px] text-[#65705F]">{t('tasks.activeNow')}</span>
         </div>
 
         {/* Upcoming */}
@@ -157,14 +159,14 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#C8943D]">
-              Upcoming
+              {t('tasks.upcoming')}
             </span>
             <CalendarCheck className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
             {counts.upcoming}
           </p>
-          <span className="text-[11px] text-[#65705F]">future schedule</span>
+          <span className="text-[11px] text-[#65705F]">{t('tasks.futureSchedule')}</span>
         </Link>
 
         {/* Completed */}
@@ -178,14 +180,14 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
         >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#3F6B3A]">
-              Completed
+              {t('tasks.completed')}
             </span>
             <CheckCircle2 className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
             {counts.done}
           </p>
-          <span className="text-[11px] text-[#65705F]">closed tasks</span>
+          <span className="text-[11px] text-[#65705F]">{t('tasks.closedTasks')}</span>
         </Link>
       </div>
 
@@ -199,7 +201,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               : 'bg-[#FFFDF7] border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA]'
           }`}
         >
-          Today ({counts.today})
+          {t('tasks.today')} ({counts.today})
         </Link>
 
         <Link
@@ -212,7 +214,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               : 'bg-[#FFFDF7] border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA]'
           }`}
         >
-          Overdue ({counts.overdue})
+          {t('tasks.overdue')} ({counts.overdue})
         </Link>
 
         <Link
@@ -223,7 +225,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               : 'bg-[#FFFDF7] border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA]'
           }`}
         >
-          Upcoming ({counts.upcoming})
+          {t('tasks.upcoming')} ({counts.upcoming})
         </Link>
 
         <Link
@@ -234,7 +236,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               : 'bg-[#FFFDF7] border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA]'
           }`}
         >
-          All Tasks ({counts.total})
+          {t('tasks.allTasks')} ({counts.total})
         </Link>
 
         <Link
@@ -246,7 +248,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
           }`}
         >
           <CalendarIcon className="w-3.5 h-3.5" />
-          <span>Calendar</span>
+          <span>{t('tasks.calendar')}</span>
         </Link>
       </div>
 
@@ -265,7 +267,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                 <input
                   name="search"
                   type="text"
-                  placeholder="Search task, party name, or notes..."
+                  placeholder={t('tasks.searchTasksPlaceholder')}
                   defaultValue={params.search || ''}
                   className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
                 />
@@ -278,13 +280,13 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                   defaultValue={params.type || 'ALL'}
                   className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
                 >
-                  <option value="ALL">All Types</option>
-                  <option value="COLLECT_PAYMENT">Payment Collection</option>
-                  <option value="PAY_SUPPLIER">Supplier Payment</option>
-                  <option value="DELIVERY">Delivery</option>
-                  <option value="PROCUREMENT">Procurement</option>
-                  <option value="PROCESSING">Processing</option>
-                  <option value="OTHER">General</option>
+                  <option value="ALL">{t('tasks.allTypes')}</option>
+                  <option value="COLLECT_PAYMENT">{t('tasks.typePaymentCollection')}</option>
+                  <option value="PAY_SUPPLIER">{t('tasks.typeSupplierPayment')}</option>
+                  <option value="DELIVERY">{t('tasks.typeDeliveryOption')}</option>
+                  <option value="PROCUREMENT">{t('tasks.typeProcurementOption')}</option>
+                  <option value="PROCESSING">{t('tasks.typeProcessingOption')}</option>
+                  <option value="OTHER">{t('tasks.typeGeneral')}</option>
                 </select>
               </div>
 
@@ -295,15 +297,15 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                   className="w-full py-2 bg-[#F7F4EA] hover:bg-[#EBF2E8] border border-[#DDD8C9] hover:border-[#3F6B3A] text-xs font-bold text-[#283128] rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Filter className="w-3.5 h-3.5 text-[#3F6B3A]" />
-                  <span>Filter</span>
+                  <span>{t('tasks.filterBtn')}</span>
                 </button>
                 {(params.search || params.type) && (
                   <Link
                     href={`/tasks?view=${activeView}`}
                     className="px-3 py-2 bg-[#FAF4E6] text-xs font-bold text-[#C8943D] border border-[#E8D5AC] rounded-xl hover:bg-[#F3E7C9] transition-all"
-                    title="Clear Filters"
+                    title={t('tasks.clearBtn')}
                   >
-                    Clear
+                    {t('tasks.clearBtn')}
                   </Link>
                 )}
               </div>
@@ -316,19 +318,19 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               <CheckCircle2 className="w-10 h-10 text-[#3F6B3A] mx-auto opacity-70" />
               <h3 className="text-base font-bold text-[#283128]">
                 {activeView === 'TODAY'
-                  ? 'No tasks for today.'
+                  ? t('tasks.noTasksToday')
                   : activeView === 'OVERDUE'
-                  ? 'No overdue follow-ups.'
+                  ? t('tasks.noOverdueTasks')
                   : activeView === 'UPCOMING'
-                  ? 'No upcoming tasks scheduled.'
-                  : 'No tasks found.'}
+                  ? t('tasks.noUpcomingTasks')
+                  : t('tasks.noTasksFound')}
               </h3>
               <p className="text-xs text-[#65705F] max-w-sm mx-auto">
                 {activeView === 'TODAY'
-                  ? 'All today’s activities are clear. Create a task to schedule a collection, trip, or reminder.'
+                  ? t('tasks.noTasksTodayDesc')
                   : activeView === 'OVERDUE'
-                  ? 'You are completely up to date with your payment collections and operational tasks.'
-                  : 'Tasks will appear here as you create them or save sales/purchases with open balances.'}
+                  ? t('tasks.noOverdueTasksDesc')
+                  : t('tasks.noTasksDefaultDesc')}
               </p>
               <div className="pt-2">
                 <Link
@@ -336,7 +338,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                   className="inline-flex items-center gap-2 px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-all shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Create Task</span>
+                  <span>{t('tasks.createTask')}</span>
                 </Link>
               </div>
             </div>
@@ -352,3 +354,4 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
     </div>
   )
 }
+

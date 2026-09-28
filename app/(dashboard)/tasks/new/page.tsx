@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { getContacts } from '@/modules/contacts/queries'
 import { getPurchases } from '@/modules/procurement/queries'
 import { getSales } from '@/modules/sales/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import NewTaskForm from './new-task-form'
 
 export const dynamic = 'force-dynamic'
@@ -18,6 +19,7 @@ interface NewTaskPageProps {
 }
 
 export default async function NewTaskPage({ searchParams }: NewTaskPageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
 
   const [contacts, purchases, sales] = await Promise.all([
@@ -51,12 +53,13 @@ export default async function NewTaskPage({ searchParams }: NewTaskPageProps) {
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-[#283128]">New Business Task</h1>
+          <h1 className="text-2xl font-bold text-[#283128]">{t('tasks.newBusinessTask')}</h1>
           <p className="text-xs text-[#65705F] mt-0.5">
-            Create payment collections, supplier dues follow-up, or operational items
+            {t('tasks.newTaskSubtitle')}
           </p>
         </div>
       </div>
+
 
       <NewTaskForm
         contacts={contacts}

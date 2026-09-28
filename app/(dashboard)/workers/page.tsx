@@ -16,6 +16,7 @@ import {
   type WorkerType,
   type WorkerListItem,
 } from '@/modules/workforce/queries'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +29,10 @@ interface WorkersPageProps {
 }
 
 export default async function WorkersPage({ searchParams }: WorkersPageProps) {
-  const params = await searchParams
+  const [{ t, locale }, params] = await Promise.all([
+    getTranslations(),
+    searchParams,
+  ])
   const typeParam = params.type as WorkerType | 'ALL' | undefined
   const statusParam = params.status
   const search = params.search || ''
@@ -56,14 +60,14 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
               <HardHat className="w-7 h-7 text-[#3F6B3A]" />
-              <span>Workforce & Laborers</span>
+              <span>{t('workers.workforceLaborers')}</span>
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-[#E8F0E6] text-[#3F6B3A] text-xs font-semibold border border-[#3F6B3A]/20">
-              {summary.totalWorkers} Total
+              {summary.totalWorkers} {t('purchases.totalTh')}
             </span>
           </div>
           <p className="text-sm text-[#65705F] mt-1">
-            Manage daily-wage procurement/processing workers, monthly staff salaries, and payment logs
+            {t('workers.workforceSubtitle')}
           </p>
         </div>
 
@@ -72,14 +76,14 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
             href="/expenses"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#F7F4EA] border border-[#DDD8C9] text-xs font-bold text-[#65705F] transition-colors"
           >
-            <span>Expenses →</span>
+            <span>{t('expenses.title')} →</span>
           </Link>
           <Link
             href="/workers/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-bold text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add New Worker</span>
+            <span>{t('workers.addWorker')}</span>
           </Link>
         </div>
       </div>
@@ -88,41 +92,41 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Total Workers</span>
+            <span>{t('workers.totalWorkers')}</span>
             <UserCheck className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl font-black text-[#283128]">{summary.totalWorkers}</p>
-          <p className="text-[11px] text-[#65705F]">{summary.activeWorkers} currently active</p>
+          <p className="text-[11px] text-[#65705F]">{summary.activeWorkers} {t('workers.currentlyActive')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Daily Workers</span>
+            <span>{t('workers.dailyWorkers')}</span>
             <Clock className="w-4 h-4 text-[#C8943D]" />
           </div>
           <p className="text-2xl font-black text-[#C8943D]">{summary.dailyWorkers}</p>
-          <p className="text-[11px] text-[#65705F]">Paid per day/trip</p>
+          <p className="text-[11px] text-[#65705F]">{t('workers.paidPerDayTrip')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Monthly Staff</span>
+            <span>{t('workers.monthlyStaff')}</span>
             <Calendar className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl font-black text-[#3F6B3A]">{summary.monthlyWorkers}</p>
-          <p className="text-[11px] text-[#65705F]">Fixed monthly salary</p>
+          <p className="text-[11px] text-[#65705F]">{t('workers.fixedMonthlySalary')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-[#65705F] text-[11px] font-bold uppercase tracking-wider">
-            <span>Paid This Month</span>
+            <span>{t('workers.paidThisMonth')}</span>
             <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
           </div>
           <p className="text-2xl font-black text-[#283128]">
             ₹{summary.totalPaidThisMonth.toLocaleString('en-IN')}
           </p>
           <p className="text-[11px] text-[#65705F]">
-            ₹{summary.totalPaidAllTime.toLocaleString('en-IN')} all-time
+            ₹{summary.totalPaidAllTime.toLocaleString('en-IN')} {t('workers.allTime')}
           </p>
         </div>
       </div>
@@ -135,7 +139,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
             type="text"
             name="search"
             defaultValue={search}
-            placeholder="Search worker by name, phone..."
+            placeholder={t('workers.searchPlaceholder')}
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] text-xs text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
           />
           {typeParam && typeParam !== 'ALL' && <input type="hidden" name="type" value={typeParam} />}
@@ -153,7 +157,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              All Types
+              {t('workers.allTypes')}
             </Link>
             <Link
               href={`/workers?${new URLSearchParams({ type: 'DAILY', ...(search ? { search } : {}), ...(statusParam ? { status: statusParam } : {}) }).toString()}`}
@@ -163,7 +167,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Daily
+              {t('workers.daily')}
             </Link>
             <Link
               href={`/workers?${new URLSearchParams({ type: 'MONTHLY', ...(search ? { search } : {}), ...(statusParam ? { status: statusParam } : {}) }).toString()}`}
@@ -173,7 +177,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Monthly
+              {t('workers.monthly')}
             </Link>
           </div>
 
@@ -185,7 +189,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                 activeStatus === 'ALL' ? 'bg-white text-[#283128] shadow-xs' : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              All Status
+              {t('workers.allStatus')}
             </Link>
             <Link
               href={`/workers?${new URLSearchParams({ status: 'ACTIVE', ...(search ? { search } : {}), ...(typeParam && typeParam !== 'ALL' ? { type: typeParam } : {}) }).toString()}`}
@@ -195,7 +199,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Active
+              {t('workers.active')}
             </Link>
             <Link
               href={`/workers?${new URLSearchParams({ status: 'INACTIVE', ...(search ? { search } : {}), ...(typeParam && typeParam !== 'ALL' ? { type: typeParam } : {}) }).toString()}`}
@@ -205,7 +209,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                   : 'text-[#65705F] hover:text-[#283128]'
               }`}
             >
-              Inactive
+              {t('workers.inactive')}
             </Link>
           </div>
         </div>
@@ -215,18 +219,18 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
       {workers.length === 0 ? (
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-12 text-center space-y-3 shadow-xs">
           <HardHat className="w-12 h-12 text-[#65705F]/40 mx-auto" />
-          <h3 className="text-base font-bold text-[#283128]">No workers found</h3>
+          <h3 className="text-base font-bold text-[#283128]">{t('workers.noWorkersFound')}</h3>
           <p className="text-xs text-[#65705F] max-w-sm mx-auto">
             {search
-              ? 'No workers match your search query.'
-              : 'Add your daily laborers and monthly staff to begin logging wage and salary payments.'}
+              ? t('workers.noWorkersSearchMatch')
+              : t('workers.noWorkersPrompt')}
           </p>
           <Link
             href="/workers/new"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold hover:bg-[#345830] transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span>Add First Worker</span>
+            <span>{t('workers.addFirstWorker')}</span>
           </Link>
         </div>
       ) : (
@@ -251,7 +255,7 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                         <span>{w.phone}</span>
                       </a>
                     ) : (
-                      <span className="text-[11px] text-[#65705F]/60">No phone number</span>
+                      <span className="text-[11px] text-[#65705F]/60">{t('workers.noPhoneRecorded')}</span>
                     )}
                   </div>
                   <div className="flex flex-col items-end gap-1">
@@ -262,11 +266,11 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                           : 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]'
                       }`}
                     >
-                      {w.workerType}
+                      {w.workerType === 'DAILY' ? t('workers.daily') : t('workers.monthly')}
                     </span>
                     {!w.active && (
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#F4EFE6] text-[#65705F] border border-[#DDD8C9]">
-                        Inactive
+                        {t('workers.inactive')}
                       </span>
                     )}
                   </div>
@@ -275,22 +279,22 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
                 {/* Rates & Compensation */}
                 <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] text-xs space-y-1">
                   <span className="text-[10px] font-bold text-[#65705F] uppercase tracking-wider block">
-                    Compensation
+                    {t('workers.compensation')}
                   </span>
                   {w.workerType === 'DAILY' ? (
                     <p className="font-extrabold text-[#283128] text-sm">
                       {w.dailyWage ? (
-                        <>₹{w.dailyWage.toLocaleString('en-IN')} <span className="text-xs font-normal text-[#65705F]">/ day worked</span></>
+                        <>₹{w.dailyWage.toLocaleString('en-IN')} <span className="text-xs font-normal text-[#65705F]">{t('workers.dayWorked')}</span></>
                       ) : (
-                        <span className="text-xs text-[#65705F] italic">Rate set per trip/task</span>
+                        <span className="text-xs text-[#65705F] italic">{t('workers.ratePerTripTask')}</span>
                       )}
                     </p>
                   ) : (
                     <p className="font-extrabold text-[#283128] text-sm">
                       {w.monthlySalary ? (
-                        <>₹{w.monthlySalary.toLocaleString('en-IN')} <span className="text-xs font-normal text-[#65705F]">/ month</span></>
+                        <>₹{w.monthlySalary.toLocaleString('en-IN')} <span className="text-xs font-normal text-[#65705F]">{t('workers.monthUnit')}</span></>
                       ) : (
-                        <span className="text-xs text-[#65705F] italic">Salary not specified</span>
+                        <span className="text-xs text-[#65705F] italic">{t('workers.salaryNotSet')}</span>
                       )}
                     </p>
                   )}
@@ -298,7 +302,9 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
 
                 {/* Payment summary */}
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-[#65705F]">Total Paid ({w.paymentsCount} records):</span>
+                  <span className="text-[#65705F]">
+                    {t('workers.totalPaidRecords').replace('{count}', String(w.paymentsCount))}
+                  </span>
                   <span className="font-black text-[#3F6B3A] text-sm">
                     ₹{w.totalPaid.toLocaleString('en-IN')}
                   </span>
@@ -308,14 +314,14 @@ export default async function WorkersPage({ searchParams }: WorkersPageProps) {
               <div className="mt-4 pt-3 border-t border-[#DDD8C9] flex items-center justify-between">
                 <span className="text-[11px] text-[#65705F]">
                   {w.lastPaymentDate
-                    ? `Last paid ${new Date(w.lastPaymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-                    : 'No payments yet'}
+                    ? `${t('workers.lastPaid')} ${new Date(w.lastPaymentDate).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short' })}`
+                    : t('workers.noPaymentsYet')}
                 </span>
                 <Link
                   href={`/workers/${w.id}`}
                   className="inline-flex items-center gap-1 text-xs font-bold text-[#3F6B3A] hover:underline"
                 >
-                  <span>Details & Pay</span>
+                  <span>{t('workers.detailsAndPay')}</span>
                   <ChevronRight className="w-4 h-4" />
                 </Link>
               </div>

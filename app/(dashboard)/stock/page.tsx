@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Warehouse, Wheat, PackageCheck, Layers, MapPin, ArrowUpRight, Tag, TrendingUp, ArrowRightLeft, Sliders } from 'lucide-react'
+import { Warehouse, Wheat, PackageCheck, Layers, MapPin, ArrowUpRight, Tag, TrendingUp, ArrowRightLeft, Sliders, GitMerge } from 'lucide-react'
 import {
   getStockSummary,
   getStorageLocations,
@@ -12,10 +12,12 @@ import {
   MarketPriceItem,
   StockSummaryItem,
 } from '@/modules/inventory/queries'
+import { getAllStockTraceabilitySummary } from '@/modules/inventory/traceability'
 import { requireAuth } from '@/lib/auth'
 import { NewRoomModal } from './new-room-modal'
 import { StockModals } from './stock-modals'
 import { getTranslations } from '@/lib/i18n/server'
+import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,17 +31,22 @@ export default async function StockPage({
   const { t } = await getTranslations()
 
   const { status: statusFilter, tab: activeTab } = await searchParams
-  const [summary, locations, movements, adjustments, marketPrices, valuation] = await Promise.all([
+  const filter = statusFilter || 'ALL'
+  const currentTab = activeTab || 'inventory'
+
+  const [summary, locations, movements, adjustments, marketPrices, valuation, traceabilitySummary] = await Promise.all([
     getStockSummary(),
     getStorageLocations(),
     getStockMovements(30),
     isAdmin ? getStockAdjustments(30) : Promise.resolve([]),
     getMarketPrices(30),
     getInventoryValuation(),
+    currentTab === 'traceability'
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ? getAllStockTraceabilitySummary({ status: filter !== 'ALL' ? (filter as any) : undefined })
+      : Promise.resolve(null),
   ])
 
-  const filter = statusFilter || 'ALL'
-  const currentTab = activeTab || 'inventory'
 
   const filteredStocks = summary.stocks.filter((s: { status: string }) => {
     if (filter === 'RAW') return s.status === 'RAW'
@@ -287,6 +294,17 @@ export default async function StockPage({
               </Link>
             )}
             <Link
+              href="/stock?tab=traceability"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                currentTab === 'traceability'
+                  ? 'bg-white text-[#283128] border border-[#DDD8C9] shadow-xs'
+                  : 'text-[#65705F] hover:text-[#283128]'
+              }`}
+            >
+              <GitMerge className="w-3.5 h-3.5 text-[#3F6B3A]" />
+              {t('stock.traceabilityTab')}
+            </Link>
+            <Link
               href="/stock?tab=prices"
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 currentTab === 'prices'
@@ -299,10 +317,10 @@ export default async function StockPage({
             </Link>
           </div>
 
-          {currentTab === 'inventory' && (
+          {(currentTab === 'inventory' || currentTab === 'traceability') && (
             <div className="flex items-center gap-1.5 bg-[#F7F4EA] p-1 rounded-xl border border-[#E0DBCB] text-xs font-semibold">
               <Link
-                href="/stock?tab=inventory"
+                href={`/stock?tab=${currentTab}`}
                 className={`px-3 py-1 rounded-lg transition-colors ${
                   filter === 'ALL'
                     ? 'bg-white text-[#283128] shadow-xs'
@@ -312,7 +330,7 @@ export default async function StockPage({
                 {t('stock.allLotsFilter')}
               </Link>
               <Link
-                href="/stock?tab=inventory&status=RAW"
+                href={`/stock?tab=${currentTab}&status=RAW`}
                 className={`px-3 py-1 rounded-lg transition-colors ${
                   filter === 'RAW'
                     ? 'bg-white text-[#966B24] shadow-xs'
@@ -322,7 +340,7 @@ export default async function StockPage({
                 {t('stock.rawPodsFilter')}
               </Link>
               <Link
-                href="/stock?tab=inventory&status=PROCESSED"
+                href={`/stock?tab=${currentTab}&status=PROCESSED`}
                 className={`px-3 py-1 rounded-lg transition-colors ${
                   filter === 'PROCESSED'
                     ? 'bg-white text-[#3F6B3A] shadow-xs'
@@ -332,7 +350,7 @@ export default async function StockPage({
                 {t('stock.processedFilter')}
               </Link>
               <Link
-                href="/stock?tab=inventory&status=HUSK"
+                href={`/stock?tab=${currentTab}&status=HUSK`}
                 className={`px-3 py-1 rounded-lg transition-colors ${
                   filter === 'HUSK'
                     ? 'bg-white text-[#8A5A32] shadow-xs'
@@ -366,6 +384,7 @@ export default async function StockPage({
                     <th className="py-3 px-4 text-right">{t('stock.actualWeightTh')} (KG)</th>
                     <th className="py-3 px-4 text-right">{t('stock.derivedBagsTh')}</th>
                     <th className="py-3 px-4">{t('stock.sourceOriginTh')}</th>
+                    <th className="py-3 px-4 text-center">{t('stock.traceStockAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60">
@@ -431,6 +450,16 @@ export default async function StockPage({
                         ) : (
                           <span>—</span>
                         )}
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <Link
+                          href={`/stock/${stock.id}/traceability`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8F2] hover:bg-[#F3EFE3] text-[#3F6B3A] border border-[#DDD8C9] text-xs font-bold transition-colors shadow-xs"
+                          title={t('stock.traceStockAction')}
+                        >
+                          <GitMerge className="w-3 h-3" />
+                          <span>{t('stock.traceStockAction')}</span>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -607,8 +636,152 @@ export default async function StockPage({
             </div>
           )
         )}
+
+        {/* TAB 5: Traceability Overview */}
+        {currentTab === 'traceability' && (
+          !traceabilitySummary || traceabilitySummary.lots.length === 0 ? (
+            <div className="p-12 text-center text-[#65705F] space-y-2">
+              <GitMerge className="w-9 h-9 mx-auto text-[#DDD8C9]" />
+              <p className="text-sm font-semibold">{t('stock.noMovementsRecorded')}</p>
+              <p className="text-xs">{t('stock.traceabilitySubtitle')}</p>
+            </div>
+          ) : (
+            <div className="space-y-6 p-4">
+              {/* Health Metrics Header */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-[#FAF8F2] border border-[#DDD8C9] rounded-xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[#65705F] uppercase tracking-wider">
+                    {t('stock.traceabilityHealth')}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xl font-extrabold text-[#283128]">
+                      {traceabilitySummary.stats.totalLots}
+                    </span>
+                    <span className="text-xs text-[#65705F]">{t('stock.allLotsFilter')}</span>
+                  </div>
+                </div>
+
+                <div className="bg-[#EBF2E8] border border-[#C6DCC3] rounded-xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[#3F6B3A] uppercase tracking-wider">
+                    {t('stock.fullyTraceable')}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xl font-extrabold text-[#3F6B3A]">
+                      {traceabilitySummary.stats.fullyTraceableCount}
+                    </span>
+                    <span className="text-xs text-[#3F6B3A]/80">
+                      ({traceabilitySummary.stats.totalLots > 0
+                        ? Math.round((traceabilitySummary.stats.fullyTraceableCount / traceabilitySummary.stats.totalLots) * 100)
+                        : 0}%)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[#966B24] uppercase tracking-wider">
+                    {t('stock.traceabilityGaps')}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xl font-extrabold text-[#966B24]">
+                      {traceabilitySummary.stats.gapsCount}
+                    </span>
+                    <span className="text-xs text-[#966B24]/80">
+                      {t('stock.unlinkedOrigin')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Lots Table */}
+              <div className="overflow-x-auto border border-[#DDD8C9] rounded-xl">
+                <table className="w-full text-left text-sm text-[#283128]">
+                  <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="py-3 px-4">{t('stock.commodityTh')}</th>
+                      <th className="py-3 px-4">{t('stock.variety')} / {t('stock.qualityGrade')}</th>
+                      <th className="py-3 px-4">{t('stock.sourceOriginTh')}</th>
+                      <th className="py-3 px-4">{t('stock.storageLocation')}</th>
+                      <th className="py-3 px-4 text-right">{t('stock.quantityActualKg')}</th>
+                      <th className="py-3 px-4 text-right">{t('stock.equivalentBags')}</th>
+                      <th className="py-3 px-4">{t('stock.traceabilityHealth')}</th>
+                      <th className="py-3 px-4 text-center">{t('stock.actionsTh')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">
+                    {traceabilitySummary.lots.map((lot) => (
+                      <tr key={lot.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3.5 px-4 font-bold">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              lot.status === 'RAW'
+                                ? 'bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]'
+                                : lot.status === 'PROCESSED'
+                                ? 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
+                                : 'bg-[#E0E7FF] text-[#3730A3] border border-[#C7D2FE]'
+                            }`}
+                          >
+                            {lot.status === 'RAW'
+                              ? t('stock.rawBadge')
+                              : lot.status === 'PROCESSED'
+                              ? t('stock.processedBadge')
+                              : t('stock.huskBadge')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-[#283128]">{lot.variety}</div>
+                          {(lot.quality || lot.sizeGrade) && (
+                            <div className="text-xs text-[#65705F]">
+                              {[lot.quality, lot.sizeGrade].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs">
+                          <div className="font-semibold text-[#283128]">{lot.originSupplierOrMill}</div>
+                          <div className="text-[11px] text-[#65705F]">{lot.originReference}</div>
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-[#283128]">
+                          {lot.storageLocationName}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-[#283128]">
+                          {lot.quantityKg.toLocaleString('en-IN')} kg
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
+                          <div>{lot.equivalentBags.toLocaleString('en-IN')}</div>
+                          <div className="text-[10px] text-[#65705F]/80">
+                            {lot.status === 'RAW' ? '43kg ref' : '50kg ref'}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              lot.health === 'FULLY_TRACEABLE'
+                                ? 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
+                                : 'bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]'
+                            }`}
+                          >
+                            {lot.health === 'FULLY_TRACEABLE'
+                              ? t('stock.fullyTraceable')
+                              : t('stock.traceabilityGaps')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <Link
+                            href={`/stock/${lot.id}/traceability`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3F6B3A] hover:bg-[#345830] text-white text-xs font-bold transition-colors shadow-xs"
+                          >
+                            <GitMerge className="w-3 h-3" />
+                            <span>{t('stock.traceStockAction')}</span>
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        )}
       </div>
     </div>
   )
 }
-

@@ -10,6 +10,7 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { ReportPeriod } from '@/modules/reporting/types'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface ContactOption {
   id: string
@@ -31,14 +32,6 @@ interface ReportFiltersProps {
   locations: LocationOption[]
 }
 
-const periodLabels: { id: ReportPeriod; label: string }[] = [
-  { id: 'THIS_MONTH', label: 'This Month' },
-  { id: 'TODAY', label: 'Today' },
-  { id: 'THIS_WEEK', label: 'This Week' },
-  { id: 'ALL_TIME', label: 'All Time' },
-  { id: 'CUSTOM', label: 'Custom Date' },
-]
-
 export default function ReportFilters({
   currentTab,
   currentPeriod,
@@ -47,6 +40,15 @@ export default function ReportFilters({
   contacts,
   locations,
 }: ReportFiltersProps) {
+  const { t } = useTranslation()
+  const periodLabels: { id: ReportPeriod; label: string }[] = [
+    { id: 'THIS_MONTH', label: t.reports.filterThisMonth },
+    { id: 'TODAY', label: t.reports.filterToday },
+    { id: 'THIS_WEEK', label: t.reports.filterThisWeek },
+    { id: 'ALL_TIME', label: t.reports.filterAllTime },
+    { id: 'CUSTOM', label: t.reports.filterCustomDate },
+  ]
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
@@ -65,6 +67,7 @@ export default function ReportFilters({
   const millType = searchParams.get('millType') || 'ALL'
   const paymentStatus = searchParams.get('paymentStatus') || 'ALL'
   const category = searchParams.get('category') || 'ALL'
+  const status = searchParams.get('status') || 'ALL'
 
   function updateQuery(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString())
@@ -131,7 +134,7 @@ export default function ReportFilters({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
             <span className="text-xs font-bold text-[#65705F] uppercase tracking-wider mr-1 flex items-center gap-1 shrink-0">
               <Calendar className="w-3.5 h-3.5 text-[#3F6B3A]" />
-              <span>Period:</span>
+              <span>{t.common.filter}:</span>
             </span>
             {periodLabels.map((p) => {
               const isActive = currentPeriod === p.id
@@ -165,7 +168,7 @@ export default function ReportFilters({
               }`}
             >
               <Filter className="w-3.5 h-3.5" />
-              <span>Filters</span>
+              <span>{t.common.filter}</span>
               {activeFilterCount > 0 && (
                 <span className="w-4 h-4 rounded-full bg-[#C8943D] text-white text-[10px] flex items-center justify-center font-bold">
                   {activeFilterCount}
@@ -183,7 +186,7 @@ export default function ReportFilters({
               title="Reset Filters"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden sm:inline">{t.reports.resetFilters}</span>
             </button>
           )}
 
@@ -193,7 +196,7 @@ export default function ReportFilters({
             title="Print or Save as PDF"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Print / PDF</span>
+            <span className="hidden sm:inline">{t.reports.printReport}</span>
           </button>
         </div>
       </div>
@@ -202,22 +205,22 @@ export default function ReportFilters({
       {currentPeriod === 'CUSTOM' && currentTab !== 'STOCK' && (
         <div className="pt-3 border-t border-[#DDD8C9] flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-[#65705F]">From:</label>
+            <label className="text-xs font-semibold text-[#65705F]">{t.reports.periodFrom}:</label>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+              className="px-3 py-1.5 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-[#65705F]">To:</label>
+            <label className="text-xs font-semibold text-[#65705F]">{t.reports.periodTo}:</label>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+              className="px-3 py-1.5 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
             />
           </div>
 
@@ -226,7 +229,7 @@ export default function ReportFilters({
             disabled={isPending}
             className="px-3.5 py-1.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
-            Apply Dates
+            {t.common.apply}
           </button>
         </div>
       )}
@@ -326,6 +329,72 @@ export default function ReportFilters({
                   <option value="PAID">Fully Paid</option>
                   <option value="PARTIAL">Partially Paid</option>
                   <option value="UNPAID">Payment Due</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          {/* PURCHASE PROFITABILITY FILTERS */}
+          {currentTab === 'PURCHASE_PROFITABILITY' && (
+            <>
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Supplier / Farmer</label>
+                <select
+                  value={supplierId}
+                  onChange={(e) => updateQuery({ supplierId: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="">All Suppliers</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.contactType})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Procurement Channel</label>
+                <select
+                  value={sourceType}
+                  onChange={(e) => updateQuery({ sourceType: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="ALL">All Channels</option>
+                  <option value="DIRECT_FARMER">Direct Farmer</option>
+                  <option value="BROKER">Via Broker</option>
+                  <option value="OTHER_TRADER">Other Trader</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Stock Type</label>
+                <select
+                  value={stockState}
+                  onChange={(e) => updateQuery({ stockState: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="ALL">All Types</option>
+                  <option value="RAW">Raw Pods (43kg)</option>
+                  <option value="PROCESSED">Cleaned Kernels (50kg)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#65705F] mb-1">Profit &amp; Sale Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => updateQuery({ status: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
+                >
+                  <option value="ALL">All Profit States</option>
+                  <option value="FULLY_SOLD">Fully Sold (Final Profit Realized)</option>
+                  <option value="PARTIALLY_SOLD">Partially Sold (Partial Profit Realized)</option>
+                  <option value="UNSOLD">Unsold (Awaiting Sales)</option>
+                  <option value="PROCESSING_INCOMPLETE">Processing Incomplete (Milling)</option>
+                  <option value="RAW_SOLD">Raw Sold Directly</option>
+                  <option value="ALREADY_PROCESSED_SOLD">Processed Purchase Sold</option>
+                  <option value="NOT_PROCESSED">Not Processed (Raw in Godown)</option>
                 </select>
               </div>
             </>

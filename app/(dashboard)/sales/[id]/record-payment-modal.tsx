@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, IndianRupee, Calendar, Loader2, AlertCircle, X } from 'lucide-react'
 import { recordSalePaymentAction } from '@/modules/sales/actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface RecordPaymentModalProps {
   saleId: string
@@ -18,6 +19,7 @@ export function RecordPaymentModal({
   customerName,
   amountDue,
 }: RecordPaymentModalProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [amount, setAmount] = useState('')
@@ -43,12 +45,12 @@ export function RecordPaymentModal({
 
     const numAmount = parseFloat(amount)
     if (isNaN(numAmount) || numAmount <= 0) {
-      setError('Please enter a valid payment amount greater than 0.')
+      setError(t('sales.invalidAmountError'))
       return
     }
 
     if (numAmount > amountDue) {
-      setError(`Amount cannot exceed the remaining balance due of ₹${amountDue.toLocaleString('en-IN')}.`)
+      setError(t('sales.exceedBalanceError', { amount: amountDue.toLocaleString('en-IN') }))
       return
     }
 
@@ -82,7 +84,7 @@ export function RecordPaymentModal({
         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] text-white text-xs font-bold shadow-xs hover:bg-[#345830] transition-colors cursor-pointer"
       >
         <Plus className="w-4 h-4" />
-        Record Payment
+        {t('sales.recordPaymentBtn')}
       </button>
 
       {isOpen && (
@@ -92,7 +94,7 @@ export function RecordPaymentModal({
               <div>
                 <h3 className="text-base font-bold text-[#283128] flex items-center gap-2">
                   <IndianRupee className="w-4 h-4 text-[#3F6B3A]" />
-                  Record Customer Payment
+                  {t('sales.recordCustomerPayment')}
                 </h3>
                 <p className="text-xs text-[#65705F] mt-0.5">
                   {saleNumber} — {customerName}
@@ -112,7 +114,7 @@ export function RecordPaymentModal({
             <div className="p-3 bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-bold text-[#966B24] uppercase">
-                  Remaining Balance Due
+                  {t('sales.remainingBalanceDue')}
                 </span>
                 <div className="text-lg font-black text-[#283128]">
                   ₹{amountDue.toLocaleString('en-IN')}
@@ -123,7 +125,7 @@ export function RecordPaymentModal({
                 onClick={fillFullBalance}
                 className="text-xs font-bold text-[#3F6B3A] hover:underline cursor-pointer"
               >
-                Pay Full Balance
+                {t('sales.payFullBalance')}
               </button>
             </div>
 
@@ -137,7 +139,7 @@ export function RecordPaymentModal({
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                  Payment Amount Received (₹) *
+                  {t('sales.paymentAmountReceivedLabel')}
                 </label>
                 <input
                   type="number"
@@ -155,7 +157,7 @@ export function RecordPaymentModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                    Payment Date *
+                    {t('sales.paymentDateLabel')}
                   </label>
                   <div className="relative">
                     <input
@@ -171,7 +173,7 @@ export function RecordPaymentModal({
 
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                    Method *
+                    {t('sales.paymentMethodLabel')}
                   </label>
                   <select
                     value={paymentMethod}
@@ -180,22 +182,22 @@ export function RecordPaymentModal({
                     }
                     className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                   >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI / GPay</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                    <option value="CASH">{t('common.cash')}</option>
+                    <option value="UPI">{t('common.upi')}</option>
+                    <option value="BANK_TRANSFER">{t('common.bankTransfer')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
-                  Payment Notes (Optional)
+                  {t('sales.paymentNotesOptional')}
                 </label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Part settlement via PhonePe, UTR #..."
+                  placeholder={t('sales.paymentNotesPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
               </div>
@@ -206,7 +208,7 @@ export function RecordPaymentModal({
                   onClick={() => setIsOpen(false)}
                   className="px-4 py-2 rounded-xl border border-[#DDD8C9] text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA]"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -216,10 +218,10 @@ export function RecordPaymentModal({
                   {loading ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Saving...
+                      {t('common.saving')}
                     </>
                   ) : (
-                    'Record Payment'
+                    t('sales.recordPaymentBtn')
                   )}
                 </button>
               </div>

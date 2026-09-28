@@ -2,6 +2,7 @@ import { getContacts } from '@/modules/contacts/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
 import { getDistinctVarieties, getProcurementTrips } from '@/modules/procurement/queries'
 import { getReferenceBagWeights } from '@/modules/settings/queries'
+import { getTranslations } from '@/lib/i18n/server'
 import NewPurchaseForm from './new-purchase-form'
 import { ShoppingBag, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -17,6 +18,7 @@ interface NewPurchasePageProps {
 }
 
 export default async function NewPurchasePage({ searchParams }: NewPurchasePageProps) {
+  const { t } = await getTranslations()
   const params = await searchParams
   const initialStockState = params.type?.toUpperCase() === 'PROCESSED' ? 'PROCESSED' : 'RAW'
   const initialTripId = params.tripId || undefined
@@ -53,14 +55,14 @@ export default async function NewPurchasePage({ searchParams }: NewPurchasePageP
             <ShoppingBag className="w-6 h-6 text-[#3F6B3A]" />
             <span>
               {initialStockState === 'PROCESSED'
-                ? 'Record Processed Purchase (Kernels)'
-                : 'Record Raw Purchase (Pods)'}
+                ? t.purchases.recordProcessedPurchaseTitle
+                : t.purchases.recordRawPurchaseTitle}
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#65705F]">
             {initialStockState === 'PROCESSED'
-              ? 'Wholesale graded kernel purchase from traders. Settlement on 50 kg reference basis.'
-              : 'Procurement of raw groundnuts in shell from farmers/brokers. Settlement on 43 kg reference basis.'}
+              ? t.purchases.recordProcessedPurchaseSubtitle
+              : t.purchases.recordRawPurchaseSubtitle}
           </p>
         </div>
       </div>

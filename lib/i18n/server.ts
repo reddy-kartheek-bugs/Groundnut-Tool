@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { type Locale, defaultLocale, isValidLocale, LOCALE_COOKIE_NAME } from './config'
 import { translate, messages } from '@/messages'
+import type { TranslationFunction } from './context'
 
 export async function getLocale(): Promise<Locale> {
   try {
@@ -17,9 +18,13 @@ export async function getLocale(): Promise<Locale> {
 
 export async function getTranslations() {
   const locale = await getLocale()
+  const currentMessages = messages[locale] || messages[defaultLocale]
+  const fn = (key: string, params?: Record<string, string | number>) => translate(locale, key, params)
+  const t = Object.assign(fn, currentMessages) as TranslationFunction
+
   return {
-    t: (key: string, params?: Record<string, string | number>) => translate(locale, key, params),
+    t,
     locale,
-    messages: messages[locale],
+    messages: currentMessages,
   }
 }

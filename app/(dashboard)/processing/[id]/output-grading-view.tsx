@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Clock,
   Layers,
+  GitMerge,
 } from 'lucide-react'
 import {
   addProcessingOutputAction,
@@ -36,6 +37,7 @@ type ProcessingDetailProps = {
     processingCost?: number | null
     status: string
     notes?: string | null
+    sourceStockId?: string
     sourceStock: {
       variety: string
       storageLocation: { name: string }
@@ -50,6 +52,7 @@ type ProcessingDetailProps = {
       equivalentBags: number
       storageLocationId: string
       storageLocation: { name: string }
+      stockId?: string | null
     }>
     totalOutputKg: number
     totalOutputBags: number
@@ -181,16 +184,27 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
           </div>
         </div>
 
-        {!isCompleted && (
-          <button
-            onClick={handleCompleteRun}
-            disabled={completeLoading || run.outputs.length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            {completeLoading ? 'Completing Transaction...' : 'Complete & Update Stock'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {run.sourceStockId && (
+            <Link
+              href={`/stock/${run.sourceStockId}/traceability`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DDD8C9] hover:bg-[#FAF8F2] text-[#3F6B3A] text-xs font-bold transition-colors shadow-2xs"
+            >
+              <GitMerge className="w-4 h-4" />
+              <span>Trace Source Raw Lot</span>
+            </Link>
+          )}
+          {!isCompleted && (
+            <button
+              onClick={handleCompleteRun}
+              disabled={completeLoading || run.outputs.length === 0}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              {completeLoading ? 'Completing Transaction...' : 'Complete & Update Stock'}
+            </button>
+          )}
+        </div>
       </div>
 
       {completeError && (
@@ -326,6 +340,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                       <th className="py-3 px-4 text-right">Weight (KG)</th>
                       <th className="py-3 px-4 text-right">Bags (50kg)</th>
                       <th className="py-3 px-4">Storage Room</th>
+                      <th className="py-3 px-4 text-center">Traceability</th>
                       {!isCompleted && <th className="py-3 px-4 text-right">Action</th>}
                     </tr>
                   </thead>
@@ -357,6 +372,21 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                         </td>
                         <td className="py-3.5 px-4 text-xs font-medium text-[#283128]">
                           {out.storageLocation.name}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          {out.stockId ? (
+                            <Link
+                              href={`/stock/${out.stockId}/traceability`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8F2] hover:bg-[#F3EFE3] text-[#3F6B3A] border border-[#DDD8C9] text-xs font-bold transition-colors shadow-2xs"
+                            >
+                              <GitMerge className="w-3 h-3" />
+                              <span>Trace Lot</span>
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-[#65705F]">
+                              {isCompleted ? 'Generated' : 'Pending'}
+                            </span>
+                          )}
                         </td>
                         {!isCompleted && (
                           <td className="py-3.5 px-4 text-right">

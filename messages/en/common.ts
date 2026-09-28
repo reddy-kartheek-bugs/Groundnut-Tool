@@ -103,4 +103,10 @@ export const common = {
   dismiss: 'Dismiss',
   iosInstallGuide: 'To install on iPhone or iPad: tap Share, then select "Add to Home Screen".',
   installed: 'Installed',
+  emailAddress: 'Email Address',
+  password: 'Password',
+  signInToApp: 'Sign In to App',
+  loggingIn: 'Logging in...',
+  groundnutPlatformSubtitle: 'Groundnut Trading & Operations Platform',
+  loginErrorPrefix: 'Error:',
 }

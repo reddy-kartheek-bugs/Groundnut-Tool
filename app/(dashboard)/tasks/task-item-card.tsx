@@ -20,12 +20,14 @@ import {
 } from 'lucide-react'
 import { TaskItem } from '@/modules/tasks/queries'
 import { updateTaskStatusAction, deleteTaskAction } from '@/modules/tasks/actions'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface TaskItemCardProps {
   task: TaskItem
 }
 
 export default function TaskItemCard({ task }: TaskItemCardProps) {
+  const { t, locale } = useTranslation()
   const [isPending, startTransition] = useTransition()
   const [isDone, setIsDone] = useState(task.status === 'DONE')
   const [currentStatus, setCurrentStatus] = useState(task.status)
@@ -58,7 +60,7 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
 
   const handleDelete = () => {
     setShowMenu(false)
-    if (confirm('Are you sure you want to delete this task?')) {
+    if (confirm(t('tasks.confirmDeleteTask'))) {
       startTransition(async () => {
         await deleteTaskAction(task.id)
       })
@@ -83,17 +85,17 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
   const getTypeBadge = (type: string) => {
     switch (type) {
       case 'COLLECT_PAYMENT':
-        return { label: 'Collection', bg: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]' }
+        return { label: t('tasks.typeCollectPayment'), bg: 'bg-[#EBF2E8] text-[#3F6B3A] border-[#C6DCC3]' }
       case 'PAY_SUPPLIER':
-        return { label: 'Pay Supplier', bg: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]' }
+        return { label: t('tasks.typePaySupplier'), bg: 'bg-[#FAF4E6] text-[#C8943D] border-[#E8D5AC]' }
       case 'DELIVERY':
-        return { label: 'Delivery', bg: 'bg-[#F0F4F8] text-[#3B6B9B] border-[#D2E0EE]' }
+        return { label: t('tasks.typeDelivery'), bg: 'bg-[#F0F4F8] text-[#3B6B9B] border-[#D2E0EE]' }
       case 'PROCUREMENT':
-        return { label: 'Procurement', bg: 'bg-[#FAF4E6] text-[#8A5A32] border-[#DDD8C9]' }
+        return { label: t('tasks.typeProcurement'), bg: 'bg-[#FAF4E6] text-[#8A5A32] border-[#DDD8C9]' }
       case 'PROCESSING':
-        return { label: 'Processing', bg: 'bg-[#F4EBF7] text-[#7A4287] border-[#E4D1E8]' }
+        return { label: t('tasks.typeProcessing'), bg: 'bg-[#F4EBF7] text-[#7A4287] border-[#E4D1E8]' }
       default:
-        return { label: 'General', bg: 'bg-[#F7F4EA] text-[#65705F] border-[#DDD8C9]' }
+        return { label: t('tasks.typeGeneral'), bg: 'bg-[#F7F4EA] text-[#65705F] border-[#DDD8C9]' }
     }
   }
 
@@ -105,7 +107,14 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
     LOW: 'bg-[#F7F4EA] text-[#65705F] border-[#DDD8C9]',
   }[task.priority] || 'bg-[#F7F4EA] text-[#65705F] border-[#DDD8C9]'
 
-  const dueDateFormatted = new Date(task.dueDate).toLocaleDateString('en-IN', {
+  const priorityLabel = {
+    HIGH: t('tasks.priorityHigh'),
+    MEDIUM: t('tasks.priorityMedium'),
+    LOW: t('tasks.priorityLow'),
+  }[task.priority] || task.priority
+
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
+  const dueDateFormatted = new Date(task.dueDate).toLocaleDateString(dateLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -133,7 +142,7 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
                 ? 'bg-[#3F6B3A] border-[#3F6B3A] text-white'
                 : 'border-[#DDD8C9] hover:border-[#3F6B3A] bg-white text-transparent'
             }`}
-            title={isDone ? 'Mark as Pending' : 'Mark as Done'}
+            title={isDone ? t('tasks.markAsPending') : t('tasks.markAsDone')}
           >
             {isPending ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3F6B3A]" />
@@ -166,13 +175,13 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${priorityClasses}`}
               >
-                {task.priority}
+                {priorityLabel}
               </span>
 
               {/* In Progress pill */}
               {currentStatus === 'IN_PROGRESS' && !isDone && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC]">
-                  In Progress
+                  {t('tasks.inProgress')}
                 </span>
               )}
             </div>
@@ -202,10 +211,10 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
                   <Clock className="w-3.5 h-3.5 text-[#65705F]" />
                 )}
                 {task.isToday && !isDone
-                  ? 'Due Today'
+                  ? t('tasks.dueTodayBadge')
                   : task.isOverdue && !isDone
-                  ? `Overdue (${dueDateFormatted})`
-                  : `Due: ${dueDateFormatted}`}
+                  ? t('tasks.overdueFormatted', { date: dueDateFormatted })
+                  : t('tasks.dueFormatted', { date: dueDateFormatted })}
               </span>
 
               {/* Related Contact */}
@@ -229,7 +238,7 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
                   <span>{task.relatedPurchase.purchaseNumber}</span>
                   {task.relatedPurchase.amountDue > 0 && (
                     <span className="text-[#B94A4A]">
-                      (₹{task.relatedPurchase.amountDue.toLocaleString('en-IN')} due)
+                      (₹{task.relatedPurchase.amountDue.toLocaleString('en-IN')} {t('tasks.duePill')})
                     </span>
                   )}
                 </Link>
@@ -245,13 +254,13 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
                   <span>{task.relatedSale.saleNumber}</span>
                   {task.relatedSale.amountDue > 0 && (
                     <span className="text-[#3F6B3A]">
-                      (₹{task.relatedSale.amountDue.toLocaleString('en-IN')} to receive)
+                      (₹{task.relatedSale.amountDue.toLocaleString('en-IN')} {t('tasks.toReceivePill')})
                     </span>
                   )}
                   {task.relatedSale.hasReturns && (
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] inline-flex items-center gap-0.5">
                       <RotateCcw className="w-2.5 h-2.5" />
-                      <span>-₹{task.relatedSale.deductedAmount.toLocaleString('en-IN')} ret.</span>
+                      <span>-₹{task.relatedSale.deductedAmount.toLocaleString('en-IN')} {t('tasks.returnedDeductionPill')}</span>
                     </span>
                   )}
                 </Link>
@@ -265,7 +274,7 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
           <Link
             href={`/tasks/${task.id}`}
             className="p-1.5 text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-lg transition-colors"
-            title="View Details"
+            title={t('tasks.viewDetails')}
           >
             <ChevronRight className="w-4 h-4" />
           </Link>
@@ -285,25 +294,25 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
                   <button
                     type="button"
                     onClick={handleSetInProgress}
-                    className="w-full text-left px-3 py-2 text-[#C8943D] hover:bg-[#FAF4E6] font-semibold"
+                    className="w-full text-left px-3 py-2 text-[#C8943D] hover:bg-[#FAF4E6] font-semibold cursor-pointer"
                   >
-                    Set In Progress
+                    {t('tasks.setInProgress')}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleToggleDone}
-                  className="w-full text-left px-3 py-2 text-[#3F6B3A] hover:bg-[#EBF2E8] font-semibold"
+                  className="w-full text-left px-3 py-2 text-[#3F6B3A] hover:bg-[#EBF2E8] font-semibold cursor-pointer"
                 >
-                  {isDone ? 'Mark as Pending' : 'Mark as Done'}
+                  {isDone ? t('tasks.markAsPending') : t('tasks.markAsDone')}
                 </button>
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="w-full text-left px-3 py-2 text-[#B94A4A] hover:bg-[#FDF2F2] font-semibold flex items-center gap-1.5"
+                  className="w-full text-left px-3 py-2 text-[#B94A4A] hover:bg-[#FDF2F2] font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Delete Task
+                  {t('tasks.deleteTask')}
                 </button>
               </div>
             )}
@@ -313,3 +322,4 @@ export default function TaskItemCard({ task }: TaskItemCardProps) {
     </div>
   )
 }
+
