@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRightLeft, Sliders, TrendingUp, X, AlertCircle } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRightLeft, Sliders, TrendingUp, X, AlertCircle, ExternalLink } from 'lucide-react'
 import {
   recordStockMovementAction,
   adjustStockAction,
@@ -58,7 +59,8 @@ export function StockModals({
   // Market price form state
   const [priceVariety, setPriceVariety] = useState(stocks[0]?.variety || '')
   const [priceQuality, setPriceQuality] = useState(stocks[0]?.quality || 'Grade A')
-  const [priceState, setPriceState] = useState<'RAW' | 'PROCESSED'>('PROCESSED')
+  const [priceSizeGrade, setPriceSizeGrade] = useState(stocks[0]?.sizeGrade || '')
+  const [priceState, setPriceState] = useState<'RAW' | 'PROCESSED' | 'HUSK'>('PROCESSED')
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0])
@@ -113,6 +115,7 @@ export function StockModals({
       setMinPrice('')
       setMaxPrice('')
       setPriceNotes('')
+      setPriceSizeGrade('')
     }
   }
 
@@ -150,17 +153,27 @@ export function StockModals({
 
       {/* Enter Market Price Button (ADMIN ONLY) */}
       {isAdmin && (
-        <button
-          type="button"
-          onClick={() => {
-            setError(null)
-            setPriceOpen(true)
-          }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] text-[#966B24] hover:bg-[#F5EAD2] font-semibold text-xs transition-colors shadow-2xs cursor-pointer"
-        >
-          <TrendingUp className="w-3.5 h-3.5 text-[#966B24]" />
-          Update Market Price
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setError(null)
+              setPriceOpen(true)
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] text-[#966B24] hover:bg-[#F5EAD2] font-semibold text-xs transition-colors shadow-2xs cursor-pointer"
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-[#966B24]" />
+            Update Market Price
+          </button>
+          <Link
+            href="/stock/market-prices"
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white border border-[#DDD8C9] text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] font-semibold text-xs transition-colors shadow-2xs"
+            title="Open Market Prices Manager (History & Filters)"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#3F6B3A]" />
+            <span className="hidden sm:inline">Prices Manager</span>
+          </Link>
+        </div>
       )}
 
       {/* MOVE STOCK MODAL */}
@@ -445,12 +458,13 @@ export function StockModals({
                   <select
                     name="stockState"
                     value={priceState}
-                    onChange={(e) => setPriceState(e.target.value as 'RAW' | 'PROCESSED')}
+                    onChange={(e) => setPriceState(e.target.value as 'RAW' | 'PROCESSED' | 'HUSK')}
                     required
                     className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
                   >
-                    <option value="PROCESSED">Processed Kernels</option>
-                    <option value="RAW">Raw Pods</option>
+                    <option value="PROCESSED">Processed Kernels (50kg)</option>
+                    <option value="RAW">Raw Pods (43kg)</option>
+                    <option value="HUSK">Husk By-Product (50kg)</option>
                   </select>
                 </div>
 
@@ -487,18 +501,31 @@ export function StockModals({
 
                 <div>
                   <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Quality Spec *
+                    Quality Spec
                   </label>
                   <input
                     type="text"
                     name="quality"
-                    required
                     value={priceQuality}
                     onChange={(e) => setPriceQuality(e.target.value)}
                     placeholder="e.g. Grade A, Bold, Kernels"
                     className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  Size Grade (Optional)
+                </label>
+                <input
+                  type="text"
+                  name="sizeGrade"
+                  value={priceSizeGrade}
+                  onChange={(e) => setPriceSizeGrade(e.target.value)}
+                  placeholder="e.g. Large, Medium, Small/Wrinkled, 50/60"
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">

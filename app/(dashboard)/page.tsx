@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { getPayablesSummary } from '@/modules/finance/queries'
-import { getStockSummary } from '@/modules/inventory/queries'
+import { getStockSummary, getInventoryValuation } from '@/modules/inventory/queries'
 import { getPaymentFollowUpSummary } from '@/modules/finance/follow-up-queries'
 import {
   getTaskCounts,
@@ -39,11 +39,12 @@ export default async function DashboardPage() {
   await requireAdmin()
   const { t, locale } = await getTranslations()
 
-  const [receivables, payables, stock, taskCounts] = await Promise.all([
+  const [receivables, payables, stock, taskCounts, valuation] = await Promise.all([
     getCustomerReceivablesSummary(),
     getPayablesSummary(),
     getStockSummary(),
     getTaskCounts(),
+    getInventoryValuation(),
   ])
 
   const [
@@ -660,6 +661,92 @@ export default async function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* 3b. UNSOLD INVENTORY ESTIMATED VALUATION (Market Price Benchmark) */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#DDD8C9] gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] flex items-center justify-center text-[#C8943D]">
+              <Tag className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[#C8943D] uppercase tracking-wider block">
+                  {t('stock.unsoldValuationRange')}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
+                  Unsold Valuation • Not Realized Profit
+                </span>
+              </div>
+              <span className="text-[11px] text-[#65705F]">
+                {t('stock.marketPricesSubtitle')}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/stock/market-prices"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF4E6] hover:bg-[#F3E7C9] text-[#C8943D] border border-[#E8D5AC] font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
+            >
+              <span>{t('stock.marketPricesManagement')}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
+            <span className="text-[11px] font-bold text-[#65705F] uppercase block">
+              Estimated Market Value Range
+            </span>
+            <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+              ₹{valuation.totalMinValuation.toLocaleString('en-IN')} – ₹{valuation.totalMaxValuation.toLocaleString('en-IN')}
+            </p>
+            <p className="text-[11px] text-[#65705F] mt-1">
+              Midpoint: <span className="font-bold text-[#283128]">~₹{valuation.totalAvgValuation.toLocaleString('en-IN')}</span>
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
+            <span className="text-[11px] font-bold text-[#65705F] uppercase block">
+              Valued Stock Volume
+            </span>
+            <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+              {valuation.valuedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} Bags
+            </p>
+            <p className="text-[11px] text-[#65705F] mt-1">
+              Across <span className="font-bold text-[#283128]">{valuation.valuedLotsCount} lot(s)</span> with market prices
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9]">
+            <span className="text-[11px] font-bold text-[#65705F] uppercase block">
+              Unvalued Stock Lots
+            </span>
+            <p className={`text-xl sm:text-2xl font-extrabold mt-1 ${valuation.unvaluedLotsCount > 0 ? 'text-[#8A5A32]' : 'text-[#65705F]'}`}>
+              {valuation.unvaluedLotsCount} Lot(s)
+            </p>
+            <p className="text-[11px] text-[#65705F] mt-1">
+              {valuation.unvaluedLotsCount > 0 ? (
+                <span className="text-[#8A5A32] font-semibold">{valuation.unvaluedBags.toLocaleString('en-IN', { maximumFractionDigits: 1 })} bags missing prices</span>
+              ) : (
+                <span className="text-[#3F6B3A] font-semibold">100% stock priced</span>
+              )}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] flex flex-col justify-between">
+            <span className="text-[11px] font-bold text-[#65705F] uppercase block">
+              Profit Separation Guarantee
+            </span>
+            <p className="text-[11px] text-[#65705F] mt-1 leading-relaxed">
+              Unsold stock valuation is an operational benchmark. Realized profit and customer receivables remain strictly based on signed sales and cash collections.
+            </p>
+          </div>
+        </div>
+      </div>
+
 
       {/* 4. TODAY'S OPERATIONS & DAILY FOLLOW-UPS (Main Grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

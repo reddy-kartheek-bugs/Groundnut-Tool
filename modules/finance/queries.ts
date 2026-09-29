@@ -435,12 +435,17 @@ export async function getPayablesSummary(options?: { search?: string }) {
       const mNameLower = item.millName.toLowerCase()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const paidExpenses = processingExpenses.filter((e: any) => {
-        const desc = (e.description || '').toLowerCase()
         const note = (e.notes || '').toLowerCase()
+        if (item.contactId && note.includes(`[mill_contact_id:${item.contactId.toLowerCase()}]`)) {
+          return true
+        }
+        if (note.includes(`[mill:${mNameLower}]`)) {
+          return true
+        }
+        const desc = (e.description || '').toLowerCase()
         return (
-          desc.includes(mNameLower) ||
-          note.includes(`[mill:${mNameLower}]`) ||
-          note.includes(mNameLower)
+          desc === `milling fee payment - ${mNameLower}` ||
+          desc.startsWith(`milling fee payment - ${mNameLower} (`)
         )
       })
 

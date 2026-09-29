@@ -403,13 +403,13 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
       totalSales: number
       totalReceived: number
       totalDue: number
+      customerCredit: number
       salesCount: number
       lastSaleDate: Date | null
       lastPaymentDate: Date | null
     }
   >()
 
-  let overallReceivable = 0
   let overallSales = 0
   let overallReceived = 0
 
@@ -417,11 +417,9 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
     const cust = sale.customer
     const total = Number(sale.totalAmount)
     const paid = Number(sale.amountPaid)
-    const due = Number(sale.amountDue)
 
     overallSales += total
     overallReceived += paid
-    overallReceivable += due
 
     const existing = customerMap.get(cust.id)
     const lastPayDate =
@@ -436,7 +434,6 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
     if (existing) {
       existing.totalSales += total
       existing.totalReceived += paid
-      existing.totalDue += due
       existing.salesCount += 1
       if (!existing.lastSaleDate || sale.saleDate > existing.lastSaleDate) {
         existing.lastSaleDate = sale.saleDate
@@ -455,12 +452,23 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
         },
         totalSales: total,
         totalReceived: paid,
-        totalDue: due,
+        totalDue: 0,
+        customerCredit: 0,
         salesCount: 1,
         lastSaleDate: sale.saleDate,
         lastPaymentDate: lastPayDate,
       })
     }
+  }
+
+  let overallReceivable = 0
+  let overallCustomerCredit = 0
+
+  for (const entry of customerMap.values()) {
+    entry.totalDue = Math.max(0, Math.round((entry.totalSales - entry.totalReceived) * 100) / 100)
+    entry.customerCredit = Math.max(0, Math.round((entry.totalReceived - entry.totalSales) * 100) / 100)
+    overallReceivable += entry.totalDue
+    overallCustomerCredit += entry.customerCredit
   }
 
   let debtorList = Array.from(customerMap.values())
@@ -479,6 +487,7 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
 
   return {
     totalReceivable: Math.round(overallReceivable * 100) / 100,
+    totalCustomerCredit: Math.round(overallCustomerCredit * 100) / 100,
     totalSalesValue: Math.round(overallSales * 100) / 100,
     totalReceivedValue: Math.round(overallReceived * 100) / 100,
     activeDebtorsCount: debtorList.length,
@@ -516,8 +525,8 @@ export async function getCustomersWithSales() {
     const totalSalesAmount = (c.sales || []).reduce((acc: number, s: any) => acc + Number(s.totalAmount), 0)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const totalAmountPaid = (c.sales || []).reduce((acc: number, s: any) => acc + Number(s.amountPaid), 0)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const totalAmountDue = (c.sales || []).reduce((acc: number, s: any) => acc + Number(s.amountDue), 0)
+    const totalAmountDue = Math.max(0, Math.round((totalSalesAmount - totalAmountPaid) * 100) / 100)
+    const customerCredit = Math.max(0, Math.round((totalAmountPaid - totalSalesAmount) * 100) / 100)
 
     return {
       id: c.id,
@@ -528,7 +537,8 @@ export async function getCustomersWithSales() {
       salesCount: (c.sales || []).length,
       totalSalesAmount: Math.round(totalSalesAmount * 100) / 100,
       totalAmountPaid: Math.round(totalAmountPaid * 100) / 100,
-      totalAmountDue: Math.round(totalAmountDue * 100) / 100,
+      totalAmountDue,
+      customerCredit,
     }
   })
 }

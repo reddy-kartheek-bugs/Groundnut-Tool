@@ -458,6 +458,16 @@ export async function allocateSupplierPaymentAction(
           throw new Error('This supplier has no outstanding balances to allocate payment against.')
         }
 
+        const totalOutstandingDue = outstandingPurchases.reduce(
+          (sum, p) => sum + Number(p.amountDue),
+          0
+        )
+        if (amount > totalOutstandingDue) {
+          throw new Error(
+            `Payment amount (₹${amount.toLocaleString('en-IN')}) exceeds total outstanding balance (₹${totalOutstandingDue.toLocaleString('en-IN')}). Overpayments must not be partially discarded.`
+          )
+        }
+
         let remainingToAllocate = amount
         for (const purchase of outstandingPurchases) {
           if (remainingToAllocate <= 0) break
@@ -493,6 +503,12 @@ export async function allocateSupplierPaymentAction(
           })
 
           remainingToAllocate = Math.round((remainingToAllocate - allocAmount) * 100) / 100
+        }
+
+        if (remainingToAllocate > 0.01) {
+          throw new Error(
+            `Payment could not be fully allocated. Remaining unallocated: ₹${remainingToAllocate.toLocaleString('en-IN')}.`
+          )
         }
       }
     })

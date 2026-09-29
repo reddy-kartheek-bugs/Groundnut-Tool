@@ -1110,7 +1110,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       {currentTab === 'STOCK' && stockData && (
         <div className="space-y-6">
           {/* Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Raw Groundnuts (Pods)</span>
               <p className="text-2xl sm:text-3xl font-extrabold text-[#283128] mt-1">
@@ -1150,6 +1150,28 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
               </p>
               <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2">
                 <span>{stockData.totals.totalActiveLots} distinct stock lots</span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8943D]">Est. Market Valuation</span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
+                  Unsold Only
+                </span>
+              </div>
+              <p className="text-lg sm:text-xl font-extrabold text-[#283128] mt-1 truncate">
+                {stockData.totals.totalMinValuation && stockData.totals.totalMaxValuation ? (
+                  `₹${(stockData.totals.totalMinValuation / 100000).toFixed(2)}L – ₹${(stockData.totals.totalMaxValuation / 100000).toFixed(2)}L`
+                ) : (
+                  'Price Pending'
+                )}
+              </p>
+              <div className="mt-2 text-xs text-[#65705F] border-t border-[#DDD8C9] pt-2 flex items-center justify-between">
+                <span>Priced Lots</span>
+                <span className="font-bold text-[#3F6B3A]">
+                  {stockData.totals.valuedLotsCount || 0} / {stockData.totals.totalActiveLots} lots
+                </span>
               </div>
             </div>
           </div>
@@ -1210,6 +1232,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       <th className="p-3">Quality / Size Grade</th>
                       <th className="p-3 text-right">Physical Quantity</th>
                       <th className="p-3 text-right">Equivalent Bags</th>
+                      <th className="p-3 text-right">Market Price / Bag</th>
+                      <th className="p-3 text-right">Estimated Value (₹)</th>
                       <th className="p-3">Traceability / Source</th>
                       <th className="p-3 text-right">Updated</th>
                     </tr>
@@ -1237,6 +1261,20 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                         <td className="p-3 text-right font-bold text-[#C8943D]">
                           {item.equivalentBags} {item.status === 'RAW' ? '(43kg)' : '(50kg)'}
                         </td>
+                        <td className="p-3 text-right font-medium text-[#283128] whitespace-nowrap">
+                          {item.marketPriceRange ? (
+                            <span>₹{item.marketPriceRange.min.toLocaleString('en-IN')} – ₹{item.marketPriceRange.max.toLocaleString('en-IN')}</span>
+                          ) : (
+                            <span className="text-[11px] text-[#8A5A32] italic">Unavailable</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#283128] whitespace-nowrap">
+                          {item.estimatedValuation ? (
+                            <span>₹{item.estimatedValuation.min.toLocaleString('en-IN')} – ₹{item.estimatedValuation.max.toLocaleString('en-IN')}</span>
+                          ) : (
+                            <span className="text-[#8A5A32]">—</span>
+                          )}
+                        </td>
                         <td className="p-3 text-[#65705F] max-w-xs truncate" title={item.sourceInfo}>
                           {item.sourceInfo}
                         </td>
@@ -1252,6 +1290,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       <td className="p-3 text-right text-[#3F6B3A]">{formatWeight(stockData.totals.totalCombinedKg)}</td>
                       <td className="p-3 text-right text-[#C8943D]">
                         {(stockData.totals.totalRawBags + stockData.totals.totalProcessedBags).toLocaleString('en-IN')}
+                      </td>
+                      <td className="p-3 text-right text-[11px] text-[#65705F]">Est. Range:</td>
+                      <td className="p-3 text-right text-[#3F6B3A] whitespace-nowrap">
+                        {stockData.totals.totalMinValuation && stockData.totals.totalMaxValuation ? (
+                          <span>₹{stockData.totals.totalMinValuation.toLocaleString('en-IN')} – ₹{stockData.totals.totalMaxValuation.toLocaleString('en-IN')}</span>
+                        ) : '—'}
                       </td>
                       <td colSpan={2}></td>
                     </tr>

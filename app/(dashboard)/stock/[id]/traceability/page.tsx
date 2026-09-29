@@ -13,8 +13,14 @@ import {
   Clock,
   MapPin,
   Scale,
+  TrendingUp,
 } from 'lucide-react'
 import { getStockLotTraceability } from '@/modules/inventory/traceability'
+import {
+  findApplicableMarketPrice,
+  calculateLotValuation,
+  getMarketPrices,
+} from '@/modules/inventory/valuation'
 import { getTranslations } from '@/lib/i18n/server'
 import { requireAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -43,7 +49,10 @@ export default async function StockLotTraceabilityPage({ params }: StockTraceabi
   await requireAuth()
   const { id } = await params
   const { t, locale } = await getTranslations()
-  const data = await getStockLotTraceability(id)
+  const [data, marketPrices] = await Promise.all([
+    getStockLotTraceability(id),
+    getMarketPrices(100),
+  ])
 
   if (!data) {
     notFound()
@@ -51,6 +60,20 @@ export default async function StockLotTraceabilityPage({ params }: StockTraceabi
 
   const { stock, origin, movements, downstreamProcessings, sales, reconciliation, status, traceabilityGaps } = data
   const isTelugu = locale === 'te'
+
+  const applicablePrice = findApplicableMarketPrice(marketPrices, {
+    stockState: stock.status,
+    variety: stock.variety,
+    quality: stock.quality,
+    sizeGrade: stock.sizeGrade,
+  })
+
+  const lotValuation = calculateLotValuation({
+    quantityKg: stock.quantityKg,
+    equivalentBags: stock.equivalentBags,
+    stockState: stock.status,
+    marketPrice: applicablePrice,
+  })
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
@@ -126,7 +149,7 @@ export default async function StockLotTraceabilityPage({ params }: StockTraceabi
       </div>
 
       {/* Overview Metric Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
           <span className="text-[11px] font-bold text-[#65705F] uppercase tracking-wider">
             {t('stock.actualWeightTh')}
@@ -177,6 +200,35 @@ export default async function StockLotTraceabilityPage({ params }: StockTraceabi
               ? `${reconciliation.consumedInProcessingKg.toLocaleString('en-IN')} kg milled`
               : `${reconciliation.soldInSalesKg.toLocaleString('en-IN')} kg sold`}
           </p>
+        </div>
+
+        <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs space-y-1">
+          <span className="text-[11px] font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5 text-[#966B24]" />
+            <span>{t('stock.estimatedValuationTh')}</span>
+          </span>
+          {lotValuation.hasPrice && lotValuation.minValuation !== null ? (
+            <div>
+              <p className="text-base sm:text-lg font-black text-[#966B24] tracking-tight">
+                ₹{lotValuation.minValuation.toLocaleString('en-IN')} – ₹{lotValuation.maxValuation?.toLocaleString('en-IN')}
+              </p>
+              <p className="text-[10px] text-[#65705F]">
+                Rate: ₹{lotValuation.minRatePerBag}–{lotValuation.maxRatePerBag}/bag
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-xs font-semibold text-gray-400 italic">
+                {t('stock.marketPriceUnavailable')}
+              </p>
+              <Link
+                href="/stock/market-prices"
+                className="text-[11px] font-semibold text-[#3F6B3A] hover:underline block mt-0.5"
+              >
+                + Set market rate
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 

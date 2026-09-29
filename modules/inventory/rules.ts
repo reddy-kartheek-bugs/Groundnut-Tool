@@ -34,15 +34,29 @@ export const adjustStockSchema = z.object({
 
 export type AdjustStockInput = z.infer<typeof adjustStockSchema>
 
-export const marketPriceSchema = z.object({
-  variety: z.string().min(1, 'Variety is required'),
-  quality: z.string().min(1, 'Quality is required'),
-  stockState: z.enum(['RAW', 'PROCESSED']),
-  minPricePerBag: z.coerce.number().positive('Min price must be greater than 0'),
-  maxPricePerBag: z.coerce.number().positive('Max price must be greater than 0'),
-  effectiveDate: z.string().min(1, 'Effective date is required'),
-  notes: z.string().optional(),
-})
+export const marketPriceSchema = z
+  .object({
+    variety: z.string().min(1, 'Variety is required').max(100),
+    quality: z.string().optional().nullable().transform((val) => (val?.trim() ? val.trim() : null)),
+    sizeGrade: z.string().optional().nullable().transform((val) => (val?.trim() ? val.trim() : null)),
+    stockState: z.enum(['RAW', 'PROCESSED', 'HUSK']),
+    minPricePerBag: z.coerce.number().positive('Min price must be greater than 0'),
+    maxPricePerBag: z.coerce.number().positive('Max price must be greater than 0'),
+    effectiveDate: z.string().min(1, 'Effective date is required'),
+    notes: z.string().optional().nullable().transform((val) => (val?.trim() ? val.trim() : null)),
+  })
+  .refine((data) => data.minPricePerBag <= data.maxPricePerBag, {
+    message: 'Maximum price per bag cannot be less than minimum price per bag.',
+    path: ['maxPricePerBag'],
+  })
 
 export type MarketPriceInput = z.infer<typeof marketPriceSchema>
+
+export const updateMarketPriceSchema = marketPriceSchema.and(
+  z.object({
+    id: z.string().min(1, 'Price record ID is required'),
+  })
+)
+
+export type UpdateMarketPriceInput = z.infer<typeof updateMarketPriceSchema>
 

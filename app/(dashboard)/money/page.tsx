@@ -381,6 +381,7 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
 
                       <RecordMillPaymentModal
                         millName={m.millName}
+                        contactId={m.contactId || undefined}
                         amountDue={m.amountDue}
                         triggerText={m.amountDue > 0 ? t('money.payMillBtn') : t('money.recordAdditionalPayment')}
                       />

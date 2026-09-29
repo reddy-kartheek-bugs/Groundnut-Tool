@@ -215,15 +215,22 @@ export async function recordMillPaymentAction(
   }
 
   const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+  const contactIdRaw = ((formData.get('contactId') as string) || '').trim()
+  let resolvedContactId: string | null = contactIdRaw || null
 
   try {
     let runNumber = ''
     if (processingId) {
       const run = await db.processing.findUnique({
         where: { id: processingId },
-        select: { processingNumber: true },
+        select: { processingNumber: true, externalMillContactId: true },
       })
-      if (run) runNumber = run.processingNumber
+      if (run) {
+        runNumber = run.processingNumber
+        if (!resolvedContactId && run.externalMillContactId) {
+          resolvedContactId = run.externalMillContactId
+        }
+      }
     }
 
     const description = runNumber
@@ -232,6 +239,7 @@ export async function recordMillPaymentAction(
 
     const notePayload = [
       `[MILL:${millName}]`,
+      resolvedContactId ? `[MILL_CONTACT_ID:${resolvedContactId}]` : null,
       runNumber ? `[RUN:${runNumber}]` : null,
       processingId ? `[PROCESSING_ID:${processingId}]` : null,
       notes || null,

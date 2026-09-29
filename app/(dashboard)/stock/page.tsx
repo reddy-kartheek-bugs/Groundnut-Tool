@@ -47,6 +47,8 @@ export default async function StockPage({
   ])
 
 
+  const valuationByStockId = new Map(valuation.items.map((item) => [item.stockId, item]))
+
   const filteredStocks = summary.stocks.filter((s: { status: string }) => {
     if (filter === 'RAW') return s.status === 'RAW'
     if (filter === 'PROCESSED') return s.status === 'PROCESSED'
@@ -167,8 +169,16 @@ export default async function StockPage({
                 <div className="text-lg font-black text-[#283128] tracking-tight">
                   ₹{valuation.totalMinValuation.toLocaleString('en-IN')} – ₹{valuation.totalMaxValuation.toLocaleString('en-IN')}
                 </div>
-                <div className="text-xs text-[#65705F] mt-1">
-                  {t('stock.basedOnAdminPrices', { count: valuation.valuedBags })}
+                <div className="text-xs text-[#65705F] mt-1 flex items-center justify-between flex-wrap gap-1">
+                  <span>{t('stock.basedOnAdminPrices', { count: valuation.valuedBags })}</span>
+                  {valuation.unvaluedLotsCount > 0 && isAdmin && (
+                    <Link
+                      href="/stock/market-prices"
+                      className="text-[#C8943D] hover:underline font-bold text-[11px]"
+                    >
+                      {valuation.unvaluedLotsCount} unvalued lot(s) →
+                    </Link>
+                  )}
                 </div>
               </>
             ) : (
@@ -177,6 +187,15 @@ export default async function StockPage({
                 <div className="text-xs text-[#966B24] mt-1">
                   {t('stock.pendingPricesAdminTip')}
                 </div>
+                {isAdmin && (
+                  <Link
+                    href="/stock/market-prices"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#C8943D] hover:underline mt-2"
+                  >
+                    <span>Set Market Prices</span>
+                    <span>→</span>
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -382,86 +401,126 @@ export default async function StockPage({
                     <th className="py-3 px-4">{t('stock.storageLocationTh')}</th>
                     <th className="py-3 px-4 text-right">{t('stock.actualWeightTh')} (KG)</th>
                     <th className="py-3 px-4 text-right">{t('stock.derivedBagsTh')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.marketPriceRangeTh')}</th>
+                    <th className="py-3 px-4 text-right">{t('stock.estimatedValuationTh')}</th>
                     <th className="py-3 px-4">{t('stock.sourceOriginTh')}</th>
                     <th className="py-3 px-4 text-center">{t('stock.traceStockAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD8C9]/60">
-                  {filteredStocks.map((stock: StockSummaryItem) => (
-                    <tr key={stock.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        {stock.status === 'RAW' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC] text-xs font-bold">
-                            <Wheat className="w-3.5 h-3.5" />
-                            RAW
-                          </span>
-                        ) : stock.status === 'HUSK' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC] text-xs font-bold">
-                            <Layers className="w-3.5 h-3.5" />
-                            HUSK
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] text-xs font-bold">
-                            <PackageCheck className="w-3.5 h-3.5" />
-                            PROCESSED
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#283128]">{stock.variety}</div>
-                        {(stock.quality || stock.sizeGrade) && (
-                          <div className="text-xs text-[#65705F]">
-                            {[stock.quality, stock.sizeGrade].filter(Boolean).join(' • ')}
+                  {filteredStocks.map((stock: StockSummaryItem) => {
+                    const lotVal = valuationByStockId.get(stock.id)
+                    return (
+                      <tr key={stock.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {stock.status === 'RAW' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC] text-xs font-bold">
+                              <Wheat className="w-3.5 h-3.5" />
+                              RAW
+                            </span>
+                          ) : stock.status === 'HUSK' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC] text-xs font-bold">
+                              <Layers className="w-3.5 h-3.5" />
+                              HUSK
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] text-xs font-bold">
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              PROCESSED
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-[#283128]">{stock.variety}</div>
+                          {(stock.quality || stock.sizeGrade) && (
+                            <div className="text-xs text-[#65705F]">
+                              {[stock.quality, stock.sizeGrade].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-[#283128]">
+                          {stock.storageLocation.name}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black text-[#283128]">
+                          {stock.quantityKg.toLocaleString('en-IN')} kg
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
+                          <div>{stock.equivalentBags.toLocaleString('en-IN')}</div>
+                          <div className="text-[10px] text-[#65705F]/80 font-normal">
+                            {stock.status === 'RAW' ? '43kg ref' : '50kg ref'}
                           </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-[#283128]">
-                        {stock.storageLocation.name}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-black text-[#283128]">
-                        {stock.quantityKg.toLocaleString('en-IN')} kg
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
-                        <div>{stock.equivalentBags.toLocaleString('en-IN')}</div>
-                        <div className="text-[10px] text-[#65705F]/80 font-normal">
-                          {stock.status === 'RAW' ? '43kg ref' : '50kg ref'}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#65705F]">
-                        {stock.sourcePurchase ? (
+                        </td>
+
+                        {/* Market Price Range */}
+                        <td className="py-3.5 px-4 text-right font-medium text-[#8A5A32]">
+                          {lotVal?.hasPrice && lotVal.minRatePerBag !== null ? (
+                            <div>
+                              <div className="font-semibold text-xs">
+                                ₹{lotVal.minRatePerBag.toLocaleString('en-IN')} – ₹{lotVal.maxRatePerBag?.toLocaleString('en-IN')}
+                              </div>
+                              <div className="text-[10px] text-[#65705F]">
+                                /bag (₹{lotVal.minRatePerKg}–{lotVal.maxRatePerKg}/kg)
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-gray-400 italic text-[11px]">
+                              {t('stock.marketPriceUnavailable')}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Estimated Market Valuation */}
+                        <td className="py-3.5 px-4 text-right font-black text-[#283128]">
+                          {lotVal?.hasPrice && lotVal.minValuation !== null ? (
+                            <div>
+                              <div className="text-xs text-[#966B24]">
+                                ₹{lotVal.minValuation.toLocaleString('en-IN')} – ₹{lotVal.maxValuation?.toLocaleString('en-IN')}
+                              </div>
+                              <div className="text-[10px] text-[#65705F] font-normal">
+                                (avg: ₹{lotVal.avgValuation?.toLocaleString('en-IN')})
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-gray-400 italic font-normal">—</span>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4 text-xs text-[#65705F]">
+                          {stock.sourcePurchase ? (
+                            <Link
+                              href={`/purchases/${stock.sourcePurchaseId || ''}`}
+                              className="inline-flex items-center gap-1 text-[#3F6B3A] font-semibold hover:underline"
+                            >
+                              {stock.sourcePurchase.purchaseNumber} ({stock.sourcePurchase.supplier?.name || 'Supplier'})
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          ) : stock.sourceProcessingOutput ? (
+                            <Link
+                              href={`/processing/${stock.sourceProcessingOutput.processingId}`}
+                              className="inline-flex items-center gap-1 text-[#C8943D] font-semibold hover:underline"
+                            >
+                              {stock.sourceProcessingOutput.processing?.processingNumber || 'Run'} (Milled)
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          ) : stock.notes ? (
+                            <span>{stock.notes}</span>
+                          ) : (
+                            <span>—</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
                           <Link
-                            href={`/purchases/${stock.sourcePurchaseId || ''}`}
-                            className="inline-flex items-center gap-1 text-[#3F6B3A] font-semibold hover:underline"
+                            href={`/stock/${stock.id}/traceability`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8F2] hover:bg-[#F3EFE3] text-[#3F6B3A] border border-[#DDD8C9] text-xs font-bold transition-colors shadow-xs"
+                            title={t('stock.traceStockAction')}
                           >
-                            {stock.sourcePurchase.purchaseNumber} ({stock.sourcePurchase.supplier?.name || 'Supplier'})
-                            <ArrowUpRight className="w-3 h-3" />
+                            <GitMerge className="w-3 h-3" />
+                            <span>{t('stock.traceStockAction')}</span>
                           </Link>
-                        ) : stock.sourceProcessingOutput ? (
-                          <Link
-                            href={`/processing/${stock.sourceProcessingOutput.processingId}`}
-                            className="inline-flex items-center gap-1 text-[#C8943D] font-semibold hover:underline"
-                          >
-                            {stock.sourceProcessingOutput.processing?.processingNumber || 'Run'} (Milled)
-                            <ArrowUpRight className="w-3 h-3" />
-                          </Link>
-                        ) : stock.notes ? (
-                          <span>{stock.notes}</span>
-                        ) : (
-                          <span>—</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <Link
-                          href={`/stock/${stock.id}/traceability`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8F2] hover:bg-[#F3EFE3] text-[#3F6B3A] border border-[#DDD8C9] text-xs font-bold transition-colors shadow-xs"
-                          title={t('stock.traceStockAction')}
-                        >
-                          <GitMerge className="w-3 h-3" />
-                          <span>{t('stock.traceStockAction')}</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -581,59 +640,81 @@ export default async function StockPage({
 
         {/* TAB 4: Market Prices History */}
         {currentTab === 'prices' && (
-          marketPrices.length === 0 ? (
-            <div className="p-12 text-center text-[#65705F] space-y-2">
-              <TrendingUp className="w-9 h-9 mx-auto text-[#DDD8C9]" />
-              <p className="text-sm font-semibold">{t('stock.noMarketPricesRecorded')}</p>
-              <p className="text-xs">{t('stock.adminMarketPriceNoteTip')}</p>
+          <div className="space-y-4 p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC]">
+              <div className="flex items-center gap-2.5">
+                <TrendingUp className="w-5 h-5 text-[#966B24] shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-[#283128]">{t('stock.marketPricesManagement')}</p>
+                  <p className="text-[11px] text-[#65705F]">{t('stock.marketPricesSubtitle')}</p>
+                </div>
+              </div>
+              <Link
+                href="/stock/market-prices"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl shadow-xs transition-colors shrink-0"
+              >
+                <span>{t('stock.marketPricesManagement')} →</span>
+              </Link>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-[#283128]">
-                <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
-                  <tr>
-                    <th className="py-3 px-4">{t('stock.effectiveDateTh')}</th>
-                    <th className="py-3 px-4">{t('stock.commodityTh')}</th>
-                    <th className="py-3 px-4">{t('stock.variety')}</th>
-                    <th className="py-3 px-4">{t('stock.qualityGrade')}</th>
-                    <th className="py-3 px-4 text-right">{t('stock.minPriceBagTh')} – {t('stock.maxPriceBagTh')}</th>
-                    <th className="py-3 px-4">{t('stock.updatedByTh')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">
-                  {marketPrices.map((p: MarketPriceItem) => (
-                    <tr key={p.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
-                      <td className="py-3 px-4 whitespace-nowrap text-[#65705F]">
-                        {new Date(p.effectiveDate).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-3 px-4 font-bold">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] ${
-                          p.stockState === 'RAW'
-                            ? 'bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]'
-                            : 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
-                        }`}>
-                          {p.stockState === 'RAW' ? 'Raw Pods (43kg)' : 'Processed (50kg)'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-bold text-[#283128]">{p.variety}</td>
-                      <td className="py-3 px-4 text-[#283128]">{p.quality}</td>
-                      <td className="py-3 px-4 text-right font-black text-[#283128]">
-                        ₹{p.minPricePerBag.toLocaleString('en-IN')} – ₹{p.maxPricePerBag.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3 px-4 text-[#65705F]">
-                        <span className="font-semibold text-[#283128]">{p.userName || 'Admin'}</span>
-                        {p.notes ? <span className="block text-[11px]">{p.notes}</span> : null}
-                      </td>
+
+            {marketPrices.length === 0 ? (
+              <div className="p-12 text-center text-[#65705F] space-y-2">
+                <TrendingUp className="w-9 h-9 mx-auto text-[#DDD8C9]" />
+                <p className="text-sm font-semibold">{t('stock.noMarketPricesRecorded')}</p>
+                <p className="text-xs">{t('stock.adminMarketPriceNoteTip')}</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-[#DDD8C9] rounded-xl overflow-hidden">
+                <table className="w-full text-left text-sm text-[#283128]">
+                  <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="py-3 px-4">{t('stock.effectiveDateTh')}</th>
+                      <th className="py-3 px-4">{t('stock.commodityTh')}</th>
+                      <th className="py-3 px-4">{t('stock.variety')}</th>
+                      <th className="py-3 px-4">{t('stock.qualityGrade')}</th>
+                      <th className="py-3 px-4">{t('stock.sizeGradeTh')}</th>
+                      <th className="py-3 px-4 text-right">{t('stock.minPriceBagTh')} – {t('stock.maxPriceBagTh')}</th>
+                      <th className="py-3 px-4">{t('stock.updatedByTh')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60 text-xs">
+                    {marketPrices.map((p: MarketPriceItem) => (
+                      <tr key={p.id} className="hover:bg-[#F7F4EA]/40 transition-colors">
+                        <td className="py-3 px-4 whitespace-nowrap text-[#65705F]">
+                          {new Date(p.effectiveDate).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-3 px-4 font-bold">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] ${
+                            p.stockState === 'RAW'
+                              ? 'bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC]'
+                              : p.stockState === 'HUSK'
+                                ? 'bg-[#F2EDE4] text-[#8A5A32] border border-[#D6C7B2]'
+                                : 'bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]'
+                          }`}>
+                            {p.stockState === 'RAW' ? 'Raw Pods (43kg)' : p.stockState === 'HUSK' ? 'Husk (50kg)' : 'Processed (50kg)'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-bold text-[#283128]">{p.variety}</td>
+                        <td className="py-3 px-4 text-[#283128]">{p.quality || '—'}</td>
+                        <td className="py-3 px-4 text-[#283128]">{p.sizeGrade || '—'}</td>
+                        <td className="py-3 px-4 text-right font-black text-[#283128]">
+                          ₹{p.minPricePerBag.toLocaleString('en-IN')} – ₹{p.maxPricePerBag.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-4 text-[#65705F]">
+                          <span className="font-semibold text-[#283128]">{p.userName || 'Admin'}</span>
+                          {p.notes ? <span className="block text-[11px]">{p.notes}</span> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         )}
 
         {/* TAB 5: Traceability Overview */}

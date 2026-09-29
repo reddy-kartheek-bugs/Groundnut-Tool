@@ -34,6 +34,20 @@ export async function createContactAction(
     }
   }
 
+  if (validated.data.phone) {
+    const existing = await db.contact.findFirst({
+      where: { phone: validated.data.phone },
+      select: { name: true, contactType: true },
+    })
+    if (existing) {
+      return {
+        fieldErrors: {
+          phone: [`A contact with phone ${validated.data.phone} already exists (${existing.name} - ${existing.contactType}).`],
+        },
+      }
+    }
+  }
+
   try {
     await db.contact.create({
       data: {
@@ -132,6 +146,24 @@ export async function quickCreateContactAction(data: {
   }
 
   try {
+    if (validated.data.phone) {
+      const existing = await db.contact.findFirst({
+        where: { phone: validated.data.phone },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          location: true,
+          contactType: true,
+        },
+      })
+      if (existing) {
+        return {
+          success: true,
+          contact: existing,
+        }
+      }
+    }
     const contact = await db.contact.create({
       data: {
         name: validated.data.name,

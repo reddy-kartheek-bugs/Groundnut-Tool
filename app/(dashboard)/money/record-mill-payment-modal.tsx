@@ -8,6 +8,7 @@ interface RecordMillPaymentModalProps {
   millName: string
   amountDue: number
   processingId?: string
+  contactId?: string
   triggerText?: string
   triggerClassName?: string
 }
@@ -16,6 +17,7 @@ export function RecordMillPaymentModal({
   millName,
   amountDue,
   processingId,
+  contactId,
   triggerText = 'Record Payment',
   triggerClassName,
 }: RecordMillPaymentModalProps) {
@@ -40,6 +42,9 @@ export function RecordMillPaymentModal({
     formData.append('notes', notes)
     if (processingId) {
       formData.append('processingId', processingId)
+    }
+    if (contactId) {
+      formData.append('contactId', contactId)
     }
 
     try {

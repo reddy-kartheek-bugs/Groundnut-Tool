@@ -6,6 +6,12 @@ import {
   SourceType,
   StockState,
 } from '@prisma/client'
+import {
+  findApplicableMarketPrice,
+  calculateLotValuation,
+  getMarketPrices,
+  type MarketPriceItem,
+} from '@/modules/inventory/valuation'
 
 export type PurchaseProfitStatus =
   | 'FULLY_SOLD'
@@ -92,6 +98,8 @@ export interface RemainingStockItem {
   maxEstimatedValue: number
   avgEstimatedValue: number
   effectiveDate: Date | null
+  marketPriceId?: string | null
+  marketPriceNotes?: string | null
 }
 
 export interface PurchaseProfitabilityData {
@@ -264,12 +272,7 @@ export async function getPurchaseProfitability(
 
   // Fetch current market prices for unsold inventory valuation
   const now = new Date()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const marketPriceDelegate = (db as any).marketPrice
-  const marketPrices = await marketPriceDelegate.findMany({
-    where: { effectiveDate: { lte: now } },
-    orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
-  })
+  const marketPrices: MarketPriceItem[] = await getMarketPrices(200)
 
   // 1. Purchase Summary
   const purchaseCost = Number(purchase.totalAmount)
@@ -378,18 +381,20 @@ export async function getPurchaseProfitability(
     const remainingKg = Number(rawStock.quantityKg)
     const remainingBags = Number(rawStock.equivalentBags)
     if (remainingKg > 0.05) {
-      // Find market price
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const match = (marketPrices as any[]).find(
-        (p) =>
-          p.variety.toLowerCase() === rawStock.variety.toLowerCase() &&
-          p.stockState === rawStock.status
-      )
-      const minRate = match ? Number(match.minPricePerBag) : null
-      const maxRate = match ? Number(match.maxPricePerBag) : null
-      const minEst = minRate !== null ? remainingBags * minRate : 0
-      const maxEst = maxRate !== null ? remainingBags * maxRate : 0
-      const avgEst = (minEst + maxEst) / 2
+      // Find authoritative market price
+      const match = findApplicableMarketPrice(marketPrices, {
+        stockState: rawStock.status,
+        variety: rawStock.variety,
+        quality: rawStock.quality,
+        sizeGrade: rawStock.sizeGrade,
+        asOfDate: now,
+      })
+      const val = calculateLotValuation({
+        quantityKg: remainingKg,
+        equivalentBags: remainingBags,
+        stockState: rawStock.status,
+        marketPrice: match,
+      })
 
       remainingStockItems.push({
         stockId: rawStock.id,
@@ -400,13 +405,15 @@ export async function getPurchaseProfitability(
         quantityKg: remainingKg,
         equivalentBags: remainingBags,
         storageLocationName: rawStock.storageLocation.name,
-        hasMarketPrice: !!match,
-        minRatePerBag: minRate,
-        maxRatePerBag: maxRate,
-        minEstimatedValue: Math.round(minEst * 100) / 100,
-        maxEstimatedValue: Math.round(maxEst * 100) / 100,
-        avgEstimatedValue: Math.round(avgEst * 100) / 100,
+        hasMarketPrice: val.hasPrice,
+        minRatePerBag: val.minRatePerBag,
+        maxRatePerBag: val.maxRatePerBag,
+        minEstimatedValue: val.minValuation || 0,
+        maxEstimatedValue: val.maxValuation || 0,
+        avgEstimatedValue: val.avgValuation || 0,
         effectiveDate: match ? match.effectiveDate : null,
+        marketPriceId: match ? match.id : null,
+        marketPriceNotes: match?.notes || null,
       })
     }
 
@@ -460,22 +467,20 @@ export async function getPurchaseProfitability(
           outputRemainingBags += outRemBags
 
           if (outRemKg > 0.05) {
-            // Find market price for processed kernel or husk
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const match = (marketPrices as any[]).find(
-              (p) =>
-                p.variety.toLowerCase() === outStock.variety.toLowerCase() &&
-                p.stockState === outStock.status &&
-                (outStock.status === 'HUSK' ||
-                  !outStock.quality ||
-                  p.quality.toLowerCase() === outStock.quality.toLowerCase())
-            )
-
-            const minRate = match ? Number(match.minPricePerBag) : null
-            const maxRate = match ? Number(match.maxPricePerBag) : null
-            const minEst = minRate !== null ? outRemBags * minRate : 0
-            const maxEst = maxRate !== null ? outRemBags * maxRate : 0
-            const avgEst = (minEst + maxEst) / 2
+            // Find authoritative market price for processed kernel or husk
+            const match = findApplicableMarketPrice(marketPrices, {
+              stockState: outStock.status,
+              variety: outStock.variety,
+              quality: outStock.quality,
+              sizeGrade: outStock.sizeGrade,
+              asOfDate: now,
+            })
+            const val = calculateLotValuation({
+              quantityKg: outRemKg,
+              equivalentBags: outRemBags,
+              stockState: outStock.status,
+              marketPrice: match,
+            })
 
             remainingStockItems.push({
               stockId: outStock.id,
@@ -486,13 +491,15 @@ export async function getPurchaseProfitability(
               quantityKg: outRemKg,
               equivalentBags: outRemBags,
               storageLocationName: outStock.storageLocation?.name || out.storageLocation.name,
-              hasMarketPrice: !!match,
-              minRatePerBag: minRate,
-              maxRatePerBag: maxRate,
-              minEstimatedValue: Math.round(minEst * 100) / 100,
-              maxEstimatedValue: Math.round(maxEst * 100) / 100,
-              avgEstimatedValue: Math.round(avgEst * 100) / 100,
+              hasMarketPrice: val.hasPrice,
+              minRatePerBag: val.minRatePerBag,
+              maxRatePerBag: val.maxRatePerBag,
+              minEstimatedValue: val.minValuation || 0,
+              maxEstimatedValue: val.maxValuation || 0,
+              avgEstimatedValue: val.avgValuation || 0,
               effectiveDate: match ? match.effectiveDate : null,
+              marketPriceId: match ? match.id : null,
+              marketPriceNotes: match?.notes || null,
             })
           }
 

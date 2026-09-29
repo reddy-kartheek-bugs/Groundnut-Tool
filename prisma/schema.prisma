@@ -600,7 +600,8 @@ model SalesReturn {
 model MarketPrice {
   id             String     @id @default(cuid())
   variety        String
-  quality        String
+  quality        String?
+  sizeGrade      String?    @map("size_grade")
   stockState     StockState @default(PROCESSED) @map("stock_state")
   minPricePerBag Decimal    @map("min_price_per_bag") @db.Decimal(10, 2)
   maxPricePerBag Decimal    @map("max_price_per_bag") @db.Decimal(10, 2)
@@ -609,8 +610,9 @@ model MarketPrice {
   userId         String?    @map("user_id")
   userName       String?    @map("user_name")
   createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at")
 
-  @@index([variety, quality, stockState, effectiveDate])
+  @@index([variety, quality, sizeGrade, stockState, effectiveDate])
   @@index([effectiveDate])
   @@map("market_prices")
 }

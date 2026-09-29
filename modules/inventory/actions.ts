@@ -8,6 +8,7 @@ import {
   recordStockMovementSchema,
   adjustStockSchema,
   marketPriceSchema,
+  updateMarketPriceSchema,
   calculateEquivalentBags,
 } from './rules'
 import { getReferenceBagWeights } from '../settings/queries'
@@ -307,7 +308,8 @@ export async function recordMarketPriceAction(
   const rawData = {
     variety: (formData.get('variety') as string) || '',
     quality: (formData.get('quality') as string) || '',
-    stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'PROCESSED',
+    sizeGrade: (formData.get('sizeGrade') as string) || '',
+    stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED' | 'HUSK') || 'PROCESSED',
     minPricePerBag: formData.get('minPricePerBag'),
     maxPricePerBag: formData.get('maxPricePerBag'),
     effectiveDate: (formData.get('effectiveDate') as string) || '',
@@ -320,30 +322,118 @@ export async function recordMarketPriceAction(
   }
 
   const data = validated.data
-  if (data.maxPricePerBag < data.minPricePerBag) {
-    return { error: 'Maximum price per bag cannot be less than minimum price per bag.' }
-  }
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (db as any).marketPrice.create({
+    await db.marketPrice.create({
       data: {
         variety: data.variety.trim(),
-        quality: data.quality.trim(),
+        quality: data.quality,
+        sizeGrade: data.sizeGrade,
         stockState: data.stockState,
         minPricePerBag: data.minPricePerBag,
         maxPricePerBag: data.maxPricePerBag,
         effectiveDate: new Date(data.effectiveDate),
-        notes: data.notes?.trim() || null,
+        notes: data.notes,
         userId: session.userId,
         userName: session.name || session.email,
       },
     })
 
     revalidatePath('/stock')
+    revalidatePath('/stock/market-prices')
+    revalidatePath('/reports')
+    revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to record market price.'
+    return { error: message }
+  }
+}
+
+export async function updateMarketPriceAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const session = await requireAdmin()
+
+  const rawData = {
+    id: (formData.get('id') as string) || '',
+    variety: (formData.get('variety') as string) || '',
+    quality: (formData.get('quality') as string) || '',
+    sizeGrade: (formData.get('sizeGrade') as string) || '',
+    stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED' | 'HUSK') || 'PROCESSED',
+    minPricePerBag: formData.get('minPricePerBag'),
+    maxPricePerBag: formData.get('maxPricePerBag'),
+    effectiveDate: (formData.get('effectiveDate') as string) || '',
+    notes: (formData.get('notes') as string) || '',
+  }
+
+  const validated = updateMarketPriceSchema.safeParse(rawData)
+  if (!validated.success) {
+    return { fieldErrors: validated.error.flatten().fieldErrors }
+  }
+
+  const data = validated.data
+
+  try {
+    const existing = await db.marketPrice.findUnique({
+      where: { id: data.id },
+    })
+
+    if (!existing) {
+      return { error: 'Market price record not found.' }
+    }
+
+    await db.marketPrice.update({
+      where: { id: data.id },
+      data: {
+        variety: data.variety.trim(),
+        quality: data.quality,
+        sizeGrade: data.sizeGrade,
+        stockState: data.stockState,
+        minPricePerBag: data.minPricePerBag,
+        maxPricePerBag: data.maxPricePerBag,
+        effectiveDate: new Date(data.effectiveDate),
+        notes: data.notes,
+        userId: session.userId,
+        userName: session.name || session.email,
+      },
+    })
+
+    revalidatePath('/stock')
+    revalidatePath('/stock/market-prices')
+    revalidatePath('/reports')
+    revalidatePath('/')
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update market price.'
+    return { error: message }
+  }
+}
+
+export async function deleteMarketPriceAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAdmin()
+
+  const id = formData.get('id') as string
+  if (!id) {
+    return { error: 'Price record ID is required.' }
+  }
+
+  try {
+    await db.marketPrice.delete({
+      where: { id },
+    })
+
+    revalidatePath('/stock')
+    revalidatePath('/stock/market-prices')
+    revalidatePath('/reports')
+    revalidatePath('/')
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to delete market price.'
     return { error: message }
   }
 }

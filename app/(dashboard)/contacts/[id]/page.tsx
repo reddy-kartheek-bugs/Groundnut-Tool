@@ -80,7 +80,9 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
   const totalPurchaseDue = purchases.reduce((acc, p) => acc + Number(p.amountDue), 0)
 
   const totalSalesAmount = sales.reduce((acc, s) => acc + Number(s.totalAmount), 0)
-  const totalSalesDue = sales.reduce((acc, s) => acc + Number(s.amountDue), 0)
+  const totalSalesPaid = sales.reduce((acc, s) => acc + Number(s.amountPaid || 0), 0)
+  const totalSalesDue = Math.max(0, Math.round((totalSalesAmount - totalSalesPaid) * 100) / 100)
+  const customerCreditBalance = Math.max(0, Math.round((totalSalesPaid - totalSalesAmount) * 100) / 100)
 
   const totalProcessingCost = processings.reduce((acc, pr) => acc + Number(pr.processingCost || 0), 0)
 
@@ -290,7 +292,22 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
                 </div>
               )}
 
-              {totalPurchaseDue === 0 && totalSalesDue === 0 && (
+              {customerCreditBalance > 0 && (
+                <div className="p-3 bg-[#FAF4E6] rounded-xl border border-[#D9AD55] flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-[#8C6418]" />
+                    <div>
+                      <p className="text-xs font-bold text-[#8C6418]">Customer Credit / Advance</p>
+                      <p className="text-[10px] text-[#65705F]">Excess paid or returns available</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-black text-[#8C6418]">
+                    ₹{customerCreditBalance.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+
+              {totalPurchaseDue === 0 && totalSalesDue === 0 && customerCreditBalance === 0 && (
                 <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-4 h-4 text-[#65705F]" />

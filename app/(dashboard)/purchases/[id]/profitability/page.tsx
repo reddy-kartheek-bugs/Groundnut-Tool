@@ -1015,8 +1015,8 @@ export default async function PurchaseProfitabilityPage({ params }: PurchaseProf
                   <th className="py-2 px-3 text-right">{isTelugu ? 'మిగిలిన నిల్వ (KG)' : 'Remaining (KG)'}</th>
                   <th className="py-2 px-3 text-right">{isTelugu ? 'సమాన బస్తాలు' : 'Bags'}</th>
                   <th className="py-2 px-3">{isTelugu ? 'నిల్వ ఉన్న గోదాము' : 'Godown Location'}</th>
-                  <th className="py-2 px-3 text-right">{isTelugu ? 'మార్కెట్ ధర పరిధి (రూ./బస్తా)' : 'Market Rate Range'}</th>
-                  <th className="py-2 px-3 text-right">{isTelugu ? 'అంచనా విలువ (సగటు)' : 'Estimated Avg Value'}</th>
+                  <th className="py-2 px-3 text-right">{isTelugu ? 'మార్కెట్ ధర పరిధి (రూ./బస్తా)' : 'Market Price Range / Bag'}</th>
+                  <th className="py-2 px-3 text-right">{isTelugu ? 'అంచనా మార్కెట్ విలువ' : 'Estimated Market Value'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60 bg-[#FFFDF7]">
@@ -1042,14 +1042,37 @@ export default async function PurchaseProfitabilityPage({ params }: PurchaseProf
                     </td>
                     <td className="py-2 px-3 text-right font-semibold text-[#8A5A32]">
                       {item.hasMarketPrice ? (
-                        <>₹{item.minRatePerBag?.toLocaleString('en-IN')} – ₹{item.maxRatePerBag?.toLocaleString('en-IN')}</>
+                        <div>
+                          <div>
+                            ₹{item.minRatePerBag?.toLocaleString('en-IN')} – ₹{item.maxRatePerBag?.toLocaleString('en-IN')}
+                          </div>
+                          {item.effectiveDate && (
+                            <span className="text-[10px] text-[#65705F] block font-normal">
+                              {isTelugu ? 'అమలు తేదీ: ' : 'Effective: '}
+                              {new Date(item.effectiveDate).toLocaleDateString(isTelugu ? 'te-IN' : 'en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          )}
+                        </div>
                       ) : (
-                        <span className="text-gray-400 italic">{isTelugu ? 'రేటు నమోదు కాలేదు' : 'No rate recorded'}</span>
+                        <span className="text-gray-400 italic">
+                          {isTelugu ? 'మార్కెట్ ధర అందుబాటులో లేదు' : 'Market price unavailable'}
+                        </span>
                       )}
                     </td>
                     <td className="py-2 px-3 text-right font-black text-[#C8943D]">
-                      {item.avgEstimatedValue > 0 ? (
-                        `₹${item.avgEstimatedValue.toLocaleString('en-IN')}`
+                      {item.hasMarketPrice && item.minEstimatedValue > 0 ? (
+                        <div>
+                          <div>
+                            ₹{item.minEstimatedValue.toLocaleString('en-IN')} – ₹{item.maxEstimatedValue.toLocaleString('en-IN')}
+                          </div>
+                          <span className="text-[10px] text-[#65705F] block font-normal">
+                            ({isTelugu ? 'సగటు: ' : 'avg: '}₹{item.avgEstimatedValue.toLocaleString('en-IN')})
+                          </span>
+                        </div>
                       ) : (
                         <span className="text-gray-400 italic">—</span>
                       )}

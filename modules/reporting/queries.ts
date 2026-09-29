@@ -23,6 +23,11 @@ import {
 } from './types'
 import { resolveDateRange } from './rules'
 import { Prisma, SourceType, StockState, MillType, PaymentStatus, ProcessingStatus, ExpenseCategory } from '@prisma/client'
+import {
+  getMarketPrices,
+  findApplicableMarketPrice,
+  calculateLotValuation,
+} from '@/modules/inventory/valuation'
 
 /**
  * 1. PROFIT & OPERATIONAL MARGIN REPORT
@@ -609,29 +614,37 @@ export async function getStockReport(filters: StockReportFilters = {}): Promise<
     where.variety = filters.variety
   }
 
-  const stocks = await db.stock.findMany({
-    where,
-    include: {
-      storageLocation: { select: { id: true, name: true } },
-      sourcePurchase: {
-        select: {
-          purchaseNumber: true,
-          supplier: { select: { name: true } },
+  const [stocks, marketPrices] = await Promise.all([
+    db.stock.findMany({
+      where,
+      include: {
+        storageLocation: { select: { id: true, name: true } },
+        sourcePurchase: {
+          select: {
+            purchaseNumber: true,
+            supplier: { select: { name: true } },
+          },
+        },
+        sourceProcessingOutput: {
+          select: {
+            processing: { select: { processingNumber: true } },
+          },
         },
       },
-      sourceProcessingOutput: {
-        select: {
-          processing: { select: { processingNumber: true } },
-        },
-      },
-    },
-    orderBy: [{ status: 'asc' }, { variety: 'asc' }],
-  })
+      orderBy: [{ status: 'asc' }, { variety: 'asc' }],
+    }),
+    getMarketPrices(200),
+  ])
 
   let totalRawKg = 0
   let totalRawBags = 0
   let totalProcessedKg = 0
   let totalProcessedBags = 0
+  let totalMinValuation = 0
+  let totalMaxValuation = 0
+  let totalAvgValuation = 0
+  let valuedLotsCount = 0
+  let unvaluedLotsCount = 0
 
   const locationMap = new Map<string, StockLocationBreakdown>()
 
@@ -645,6 +658,28 @@ export async function getStockReport(filters: StockReportFilters = {}): Promise<
     } else {
       totalProcessedKg += kg
       totalProcessedBags += bags
+    }
+
+    const applicablePrice = findApplicableMarketPrice(marketPrices, {
+      stockState: s.status,
+      variety: s.variety,
+      quality: s.quality,
+      sizeGrade: s.sizeGrade,
+    })
+    const lotValuation = calculateLotValuation({
+      marketPrice: applicablePrice,
+      quantityKg: kg,
+      equivalentBags: bags,
+      stockState: s.status,
+    })
+
+    if (lotValuation.hasPrice && lotValuation.minValuation !== null && lotValuation.maxValuation !== null) {
+      totalMinValuation += lotValuation.minValuation
+      totalMaxValuation += lotValuation.maxValuation
+      totalAvgValuation += lotValuation.avgValuation || 0
+      valuedLotsCount++
+    } else {
+      unvaluedLotsCount++
     }
 
     const locId = s.storageLocationId
@@ -689,6 +724,14 @@ export async function getStockReport(filters: StockReportFilters = {}): Promise<
       equivalentBags: Math.round(bags * 100) / 100,
       sourceInfo,
       lastUpdated: s.updatedAt,
+      marketPriceRange:
+        lotValuation.hasPrice && lotValuation.minRatePerBag !== null && lotValuation.maxRatePerBag !== null
+          ? { min: lotValuation.minRatePerBag, max: lotValuation.maxRatePerBag }
+          : null,
+      estimatedValuation:
+        lotValuation.hasPrice && lotValuation.minValuation !== null && lotValuation.maxValuation !== null
+          ? { min: lotValuation.minValuation, max: lotValuation.maxValuation, avg: lotValuation.avgValuation || 0 }
+          : null,
     }
   })
 
@@ -701,6 +744,11 @@ export async function getStockReport(filters: StockReportFilters = {}): Promise<
       totalCombinedKg: Math.round((totalRawKg + totalProcessedKg) * 1000) / 1000,
       totalActiveLots: stocks.length,
       locationsCount: locationMap.size,
+      totalMinValuation: Math.round(totalMinValuation),
+      totalMaxValuation: Math.round(totalMaxValuation),
+      totalAvgValuation: Math.round(totalAvgValuation),
+      valuedLotsCount,
+      unvaluedLotsCount,
     },
     locationBreakdown: Array.from(locationMap.values()).sort((a, b) => b.totalKg - a.totalKg),
     stockItems: stockRows,

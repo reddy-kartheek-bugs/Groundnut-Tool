@@ -266,6 +266,8 @@ export interface StockItemRow {
   equivalentBags: number
   sourceInfo: string
   lastUpdated: Date
+  marketPriceRange?: { min: number; max: number } | null
+  estimatedValuation?: { min: number; max: number; avg: number } | null
 }
 
 export interface StockReportData {
@@ -277,6 +279,11 @@ export interface StockReportData {
     totalCombinedKg: number
     totalActiveLots: number
     locationsCount: number
+    totalMinValuation?: number
+    totalMaxValuation?: number
+    totalAvgValuation?: number
+    valuedLotsCount?: number
+    unvaluedLotsCount?: number
   }
   locationBreakdown: StockLocationBreakdown[]
   stockItems: StockItemRow[]
