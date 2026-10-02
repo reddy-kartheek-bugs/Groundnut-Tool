@@ -143,3 +143,54 @@ self.addEventListener('fetch', (event) => {
 
   // Default: pass through to network
 })
+
+// --- Push Notification Event Listeners ---
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+
+  let data = {}
+  try {
+    data = event.data.json()
+  } catch (e) {
+    data = { body: event.data.text() }
+  }
+
+  const title = data.title || 'Groundnut Tool Alert'
+  const options = {
+    body: data.body || data.message || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || data.eventKey || 'farmsaas-alert',
+    renotify: true,
+    data: {
+      url: data.url || '/alerts',
+      timestamp: Date.now(),
+    },
+  }
+
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+
+  const targetUrl = event.notification.data?.url || '/alerts'
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      // If a window is already open at target origin, focus it and navigate
+      for (const client of windowClients) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          if (client.url !== targetUrl && 'navigate' in client) {
+            client.navigate(targetUrl)
+          }
+          return client.focus()
+        }
+      }
+      // If no window is open, open a new window
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl)
+      }
+    })
+  )
+})

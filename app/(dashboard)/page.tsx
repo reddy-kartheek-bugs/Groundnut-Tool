@@ -18,6 +18,7 @@ import {
   CalendarClock,
   Receipt,
   Scale,
+  Bell,
 } from 'lucide-react'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { getPayablesSummary } from '@/modules/finance/queries'
@@ -32,19 +33,28 @@ import {
 import { completeTaskAction } from '@/modules/tasks/actions'
 import { requireAdmin } from '@/lib/auth'
 import { getTranslations } from '@/lib/i18n/server'
+import { getAlertSummary } from '@/modules/alerts/queries'
+import { syncUserAlerts } from '@/modules/alerts/engine'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
-  await requireAdmin()
+  const session = await requireAdmin()
   const { t, locale } = await getTranslations()
 
-  const [receivables, payables, stock, taskCounts, valuation] = await Promise.all([
+  try {
+    await syncUserAlerts(session.userId)
+  } catch {
+    // Non-blocking sync
+  }
+
+  const [receivables, payables, stock, taskCounts, valuation, alertSummary] = await Promise.all([
     getCustomerReceivablesSummary(),
     getPayablesSummary(),
     getStockSummary(),
     getTaskCounts(),
     getInventoryValuation(),
+    getAlertSummary(session.userId),
   ])
 
   const [
@@ -124,6 +134,14 @@ export default async function DashboardPage() {
             <Scale className="w-4 h-4 text-[#3F6B3A]" />
             <span>{t('purchases.tabProfitability')}</span>
           </Link>
+
+          <Link
+            href="/purchases/trips"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-[#FFFDF7] text-[#3F6B3A] hover:bg-[#F7F4EA] border border-[#DDD8C9] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xs active:scale-95 cursor-pointer"
+          >
+            <Truck className="w-4 h-4 text-[#3F6B3A]" />
+            <span>{t('purchases.tabTrips')}</span>
+          </Link>
         </div>
       </div>
 
@@ -159,6 +177,24 @@ export default async function DashboardPage() {
               <CheckCircle2 className="w-4 h-4" />
               <span>{t('dashboard.zeroOverdue')}</span>
             </div>
+          )}
+
+          {/* Active Business Alerts Pill */}
+          {alertSummary.unreadCount > 0 && (
+            <Link
+              href="/alerts"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                alertSummary.urgentCount > 0
+                  ? 'bg-red-50 border border-red-200 text-red-800 hover:bg-red-100'
+                  : 'bg-[#FAF4E6] border border-[#E8D5AC] text-[#C8943D] hover:bg-[#F3E7C9]'
+              }`}
+            >
+              <Bell className="w-4 h-4" />
+              <span>
+                {alertSummary.unreadCount} {t('navigation.alerts')}
+                {alertSummary.urgentCount > 0 ? ` (${alertSummary.urgentCount} ${t('alerts.priorities.URGENT')})` : ''}
+              </span>
+            </Link>
           )}
 
           {/* Today Tasks Pill */}

@@ -136,7 +136,7 @@ Do not redesign workflows without confirmation.
 
 ## Feature Scope
 
-Phases 1 through 7 are complete.
+Phases 1 through 8 are complete (including Phase 8: Advanced Reports & Exports).
 
 Do not restart or rewrite completed phases without identifying a real defect.
 

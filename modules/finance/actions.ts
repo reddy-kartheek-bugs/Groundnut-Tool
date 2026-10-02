@@ -36,6 +36,7 @@ export async function createExpenseAction(
     reference: (formData.get('reference') as string) || null,
     notes: (formData.get('notes') as string) || null,
     procurementTripId: (formData.get('procurementTripId') as string) || null,
+    workerId: (formData.get('workerId') as string) || null,
   }
 
   const validated = createExpenseSchema.safeParse(rawData)
@@ -68,6 +69,7 @@ export async function createExpenseAction(
           paymentMethod: data.paymentMethod || 'CASH',
           notes: data.notes || null,
           procurementTripId: data.procurementTripId || null,
+          workerId: data.workerId || null,
         },
       })
       createdExpenseId = expense.id

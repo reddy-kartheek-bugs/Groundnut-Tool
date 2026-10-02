@@ -120,6 +120,10 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
+  alerts                 BusinessAlert[]
+  pushSubscriptions      PushSubscription[]
+  notificationPreference NotificationPreference?
+
   @@map("users")
 }
 
@@ -168,16 +172,18 @@ model StorageLocation {
 }
 
 model ProcurementTrip {
-  id          String           @id @default(cuid())
-  tripNumber  String           @unique @map("trip_number")
-  tripDate    DateTime         @default(now()) @map("trip_date")
-  village     String
-  vehicle     String?
-  driver      String?
-  status      ProcessingStatus @default(COMPLETED)
-  notes       String?
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
+  id             String           @id @default(cuid())
+  tripNumber     String           @unique @map("trip_number")
+  tripDate       DateTime         @default(now()) @map("trip_date")
+  village        String
+  vehicle        String?
+  driver         String?
+  fuelIncluded   Boolean          @default(false) @map("fuel_included")
+  driverIncluded Boolean          @default(false) @map("driver_included")
+  status         ProcessingStatus @default(COMPLETED)
+  notes          String?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
 
   purchases Purchase[]
   expenses  Expense[]
@@ -448,6 +454,7 @@ model Worker {
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
   payments WorkerPayment[]
+  expenses Expense[]
 
   @@map("workers")
 }
@@ -481,6 +488,8 @@ model Expense {
   paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
   procurementTripId String?          @map("procurement_trip_id")
   procurementTrip   ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
+  workerId          String?          @map("worker_id")
+  worker            Worker?          @relation(fields: [workerId], references: [id], onDelete: SetNull)
   dueDate           DateTime?        @map("due_date")
   nextFollowUpDate  DateTime?        @map("next_follow_up_date")
   notes             String?
@@ -494,6 +503,7 @@ model Expense {
   @@index([category])
   @@index([paymentStatus])
   @@index([procurementTripId])
+  @@index([workerId])
   @@index([dueDate])
   @@index([nextFollowUpDate])
   @@map("expenses")
@@ -616,5 +626,74 @@ model MarketPrice {
   @@index([effectiveDate])
   @@map("market_prices")
 }
+
+enum AlertCategory {
+  PAYMENT
+  TASK
+  STOCK
+  PROCESSING
+  BUSINESS
+}
+
+enum AlertPriority {
+  INFO
+  IMPORTANT
+  URGENT
+}
+
+model BusinessAlert {
+  id         String        @id @default(cuid())
+  userId     String        @map("user_id")
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   AlertCategory @default(BUSINESS)
+  priority   AlertPriority @default(INFO)
+  title      String
+  message    String
+  link       String?
+  entityType String?       @map("entity_type")
+  entityId   String?       @map("entity_id")
+  eventKey   String        @map("event_key")
+  isRead     Boolean       @default(false) @map("is_read")
+  readAt     DateTime?     @map("read_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  @@unique([userId, eventKey])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([category])
+  @@map("business_alerts")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model NotificationPreference {
+  id                String   @id @default(cuid())
+  userId            String   @unique @map("user_id")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentsEnabled   Boolean  @default(true) @map("payments_enabled")
+  tasksEnabled      Boolean  @default(true) @map("tasks_enabled")
+  stockEnabled      Boolean  @default(true) @map("stock_enabled")
+  processingEnabled Boolean  @default(true) @map("processing_enabled")
+  businessEnabled   Boolean  @default(true) @map("business_enabled")
+  pushEnabled       Boolean  @default(true) @map("push_enabled")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("notification_preferences")
+}
+
 
 

@@ -138,6 +138,7 @@ export interface PurchaseProfitabilityData {
     purchasesCount: number
     totalTripExpenses: number
     isSolePurchase: boolean
+    allocationUnavailable: boolean
     allocatedCost: number
     allocationNote: string
     expenses: Array<{
@@ -287,6 +288,7 @@ export async function getPurchaseProfitability(
   let purchasesCount = 0
   let totalTripExpenses = 0
   let isSolePurchase = false
+  let allocationUnavailable = false
   let allocatedProcurementCost = 0
   let allocationNote = 'No procurement trip linked to this purchase.'
   const tripExpensesList: Array<{ id: string; category: string; description: string; amount: number }> = []
@@ -312,20 +314,14 @@ export async function getPurchaseProfitability(
 
     if (purchasesCount === 1) {
       isSolePurchase = true
+      allocationUnavailable = false
       allocatedProcurementCost = totalTripExpenses
       allocationNote = `Direct procurement trip operating expenses (sole purchase in Trip ${trip.tripNumber}).`
     } else if (purchasesCount > 1) {
       isSolePurchase = false
-      const totalTripBags = trip.purchases.reduce((acc, p) => acc + Number(p.equivalentBags), 0)
-      if (totalTripBags > 0) {
-        // Proportional allocation based on equivalent bags as defined in confirmed landed trip cost rule
-        const share = (purchaseBags / totalTripBags) * totalTripExpenses
-        allocatedProcurementCost = Math.round(share * 100) / 100
-        allocationNote = `Proportional share of Trip ${trip.tripNumber} operating expenses (${purchaseBags.toFixed(1)} / ${totalTripBags.toFixed(1)} bags). Total trip expenses: ₹${totalTripExpenses.toLocaleString('en-IN')}.`
-      } else {
-        allocatedProcurementCost = 0
-        allocationNote = `Trip ${trip.tripNumber} contains ${purchasesCount} purchases with 0 recorded bag weight.`
-      }
+      allocationUnavailable = true
+      allocatedProcurementCost = 0
+      allocationNote = `Purchase-level allocation unavailable (trip contains ${purchasesCount} purchases; total trip operating expenses: ₹${totalTripExpenses.toLocaleString('en-IN')} tracked at trip level).`
     }
   }
 
@@ -778,6 +774,7 @@ export async function getPurchaseProfitability(
       purchasesCount,
       totalTripExpenses: Math.round(totalTripExpenses * 100) / 100,
       isSolePurchase,
+      allocationUnavailable,
       allocatedCost: allocatedProcurementCost,
       allocationNote,
       expenses: tripExpensesList,

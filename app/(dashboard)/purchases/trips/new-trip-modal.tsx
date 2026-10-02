@@ -114,6 +114,28 @@ export function NewTripModal() {
                 </div>
               </div>
 
+              <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl p-3 space-y-2">
+                <span className="font-extrabold text-[#65705F] uppercase text-[10px] block">
+                  Vehicle Rental Inclusions (Prevent Cost Duplication)
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-[#283128]">
+                  <input
+                    type="checkbox"
+                    name="fuelIncluded"
+                    className="rounded border-[#DDD8C9] text-[#3F6B3A] focus:ring-[#3F6B3A] w-4 h-4"
+                  />
+                  <span>Vehicle hire rental <strong>includes fuel / diesel</strong></span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-[#283128]">
+                  <input
+                    type="checkbox"
+                    name="driverIncluded"
+                    className="rounded border-[#DDD8C9] text-[#3F6B3A] focus:ring-[#3F6B3A] w-4 h-4"
+                  />
+                  <span>Vehicle hire rental <strong>includes driver wage / bhatta</strong></span>
+                </label>
+              </div>
+
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
                   Trip Notes / Planning Remarks

@@ -141,8 +141,25 @@ export const createProcurementTripSchema = z.object({
   village: z.string().min(1, 'Village / Location is required'),
   vehicle: z.string().optional().nullable(),
   driver: z.string().optional().nullable(),
+  fuelIncluded: z.boolean().default(false),
+  driverIncluded: z.boolean().default(false),
   status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).default('COMPLETED'),
   notes: z.string().optional().nullable(),
 })
 
 export type CreateProcurementTripInput = z.infer<typeof createProcurementTripSchema>
+
+export const updateProcurementTripSchema = z.object({
+  tripId: z.string().min(1, 'Trip ID is required'),
+  tripDate: z.string().min(1, 'Trip date is required'),
+  village: z.string().min(1, 'Village / Location is required'),
+  vehicle: z.string().optional().nullable(),
+  driver: z.string().optional().nullable(),
+  fuelIncluded: z.boolean().default(false),
+  driverIncluded: z.boolean().default(false),
+  status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).default('COMPLETED'),
+  notes: z.string().optional().nullable(),
+})
+
+export type UpdateProcurementTripInput = z.infer<typeof updateProcurementTripSchema>
+

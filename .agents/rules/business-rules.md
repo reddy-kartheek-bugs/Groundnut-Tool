@@ -72,8 +72,7 @@ Each supplier transaction remains separate.
 
 - Farmer Profile: Aggregates historical volume, average purchase rates, 100g sample cracking yield, quality breakdown, and village history per farmer contact.
 - Village Intelligence: Aggregates volume, rates, quality distribution, and 100g sample yield across sourcing origins. Missing village data is explicitly tracked under "Unknown / Not recorded".
-- 100g Raw Pod Sample: Pod cracking test recording sample pod weight (g), kernel weight extracted (g), and derived kernel percentage `(kernelWeightGrams / sampleWeightGrams) * 100`. Missing sample data is explicitly marked as "No sample recorded". No AI or subjective rankings ("best/worst") are permitted.
-- Procurement Trips: Coordinates multi-farmer sourcing runs and links related operating expenses (transport freight, loading hamali, fuel, driver bhatta) to calculate all-in landed trip costs and landed cost per bag.
+- Procurement Trips & Cost Analysis: Coordinates multi-farmer sourcing runs, segregates groundnut purchase price from trip operating costs, tracks vehicle rental inclusions (`fuelIncluded`, `driverIncluded`), links loading workers (hamali), derives Cost/KG and Cost/43kg Ref Bag, tracks liabilities for unpaid expenses in Money/To Pay, and strictly prevents artificial cost allocations across multi-purchase trips (evaluated at trip level; single-purchase trips allocate 100%).
 
 ## Processing
 
@@ -214,6 +213,28 @@ Payments against expenses are additive historical records in an `ExpensePayment`
 The Money / To Pay dashboard and reports track operating expense payables alongside trade payables, allowing partial or full payment recordings.
 
 Accrual P&L tracks total expenses incurred, while Cashflow / Realized Profit tracks actual cash paid for operating expenses.
+
+## Push Notifications & Business Alerts
+
+Dual-layer notification architecture: In-App Business Alerts center (`/alerts`) and PWA Web Push notifications.
+
+In-app alerts are primary and must continue functioning even if push permission is denied or unsupported.
+
+Strict alert deduplication is enforced via `[userId, eventKey]` unique constraints.
+
+Alert sources:
+- Customer receivables due today / overdue (authoritative follow-ups)
+- Supplier payables due today / overdue (authoritative follow-ups)
+- Expenses due today / overdue (strictly outstanding amount)
+- Tasks due today / overdue (authoritative task queries)
+- Stock alerts only when configured in `SystemSetting` (`LOW_STOCK_THRESHOLD_BAGS`); no fabricated thresholds
+- Processing runs planned / pending
+
+Role segregation:
+- ADMIN receives financial and operational alerts.
+- DATA_ENTRY receives operational alerts only, strictly excluding sensitive monetary balances.
+
+Multi-device push subscriptions are supported per user, with automatic purging of stale 404/410 subscriptions.
 
 ## Absolute Rule
 

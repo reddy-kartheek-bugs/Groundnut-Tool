@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import {
   BarChart3,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Receipt,
   ArrowRight,
+  Truck,
 } from 'lucide-react'
 import { db } from '@/lib/db'
 import { formatCurrency, formatWeight, cn } from '@/lib/utils'
@@ -25,8 +27,37 @@ import {
   getStockReport,
   getProcessingReport,
   getExpensesReport,
+  getProcurementTripCostReport,
+  getSupplierReport,
+  getVillageProcurementReport,
+  getCustomerReceivablesReport,
+  getRawStockReport,
+  getProcessedStockReport,
+  getStockMovementReport,
+  getProcessingOutputReport,
+  getPayablesReport,
+  getPurchasePaymentReport,
+  getSalesPaymentReport,
+  getUnsoldStockValuationReport,
 } from '@/modules/reporting/queries'
 import { getPurchaseProfitabilityReport } from '@/modules/procurement/profitability'
+import { getAllStockTraceabilitySummary } from '@/modules/inventory/traceability'
+import { SupplierReportView } from './components/supplier-report-view'
+import { VillageReportView } from './components/village-report-view'
+import { CustomerReceivablesView } from './components/customer-receivables-view'
+import {
+  RawStockView,
+  ProcessedStockView,
+  StockMovementView,
+  StockTraceabilityView,
+  UnsoldStockValuationView,
+} from './components/stock-reports-view'
+import { ProcessingOutputView } from './components/processing-output-view'
+import {
+  PayablesView,
+  PurchasePaymentsView,
+  SalesPaymentsView,
+} from './components/finance-reports-view'
 import ReportFilters from './report-filters'
 import { requireAdmin } from '@/lib/auth'
 import { getTranslations } from '@/lib/i18n/server'
@@ -36,6 +67,7 @@ export const dynamic = 'force-dynamic'
 interface ReportsPageProps {
   searchParams: Promise<{
     tab?: string
+    cat?: string
     period?: string
     startDate?: string
     endDate?: string
@@ -49,6 +81,13 @@ interface ReportsPageProps {
     category?: string
     status?: string
     village?: string
+    vehicle?: string
+    driver?: string
+    variety?: string
+    quality?: string
+    paymentMethod?: string
+    payableType?: string
+    search?: string
   }>
 }
 
@@ -64,7 +103,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
   const params = await searchParams
   const currentTab = params.tab || 'PROFIT'
-  const currentPeriod = (params.period as ReportPeriod) || 'THIS_MONTH'
+  const currentPeriod = (params.period as ReportPeriod) || 'ALL_TIME'
   const startDate = params.startDate
   const endDate = params.endDate
 
@@ -88,6 +127,19 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   let processingData = null
   let expensesData = null
   let purchaseProfitabilityData = null
+  let tripCostData = null
+  let supplierData = null
+  let villageData = null
+  let customerReceivablesData = null
+  let rawStockData = null
+  let processedStockData = null
+  let stockMovementData = null
+  let stockTraceabilityData = null
+  let processingOutputData = null
+  let payablesData = null
+  let purchasePaymentData = null
+  let salesPaymentData = null
+  let unsoldValuationData = null
 
   if (currentTab === 'PURCHASE_PROFITABILITY') {
     purchaseProfitabilityData = await getPurchaseProfitabilityReport({
@@ -102,11 +154,41 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       status: params.status as any,
     })
+  } else if (currentTab === 'TRIP_COSTS') {
+    tripCostData = await getProcurementTripCostReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      village: params.village,
+      vehicle: params.vehicle,
+      driver: params.driver,
+    })
+  } else if (currentTab === 'SUPPLIERS') {
+    supplierData = await getSupplierReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      village: params.village,
+      supplierId: params.supplierId,
+    })
+  } else if (currentTab === 'VILLAGES') {
+    villageData = await getVillageProcurementReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+    })
   } else if (currentTab === 'SALES') {
     salesData = await getSalesReport({
       period: currentPeriod,
       startDate,
       endDate,
+      customerId: params.customerId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      paymentStatus: params.paymentStatus as any,
+      quality: params.quality,
+    })
+  } else if (currentTab === 'CUSTOMER_RECEIVABLES') {
+    customerReceivablesData = await getCustomerReceivablesReport({
       customerId: params.customerId,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       paymentStatus: params.paymentStatus as any,
@@ -124,6 +206,27 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       paymentStatus: params.paymentStatus as any,
     })
+  } else if (currentTab === 'RAW_STOCK') {
+    rawStockData = await getRawStockReport({
+      storageLocationId: params.storageLocationId,
+      variety: params.variety,
+    })
+  } else if (currentTab === 'PROCESSED_STOCK') {
+    processedStockData = await getProcessedStockReport({
+      storageLocationId: params.storageLocationId,
+      variety: params.variety,
+      quality: params.quality,
+    })
+  } else if (currentTab === 'STOCK_MOVEMENT') {
+    stockMovementData = await getStockMovementReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      storageLocationId: params.storageLocationId,
+      variety: params.variety,
+    })
+  } else if (currentTab === 'STOCK_TRACEABILITY') {
+    stockTraceabilityData = await getAllStockTraceabilitySummary()
   } else if (currentTab === 'STOCK') {
     stockData = await getStockReport({
       storageLocationId: params.storageLocationId,
@@ -137,6 +240,17 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       endDate,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       millType: params.millType as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      status: params.status as any,
+    })
+  } else if (currentTab === 'PROCESSING_OUTPUT') {
+    processingOutputData = await getProcessingOutputReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      millType: params.millType as any,
+      variety: params.variety,
     })
   } else if (currentTab === 'EXPENSES') {
     expensesData = await getExpensesReport({
@@ -148,6 +262,34 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       paymentStatus: params.paymentStatus as any,
     })
+  } else if (currentTab === 'PAYABLES') {
+    payablesData = await getPayablesReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      type: params.payableType as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      paymentStatus: params.paymentStatus as any,
+    })
+  } else if (currentTab === 'PURCHASE_PAYMENTS') {
+    purchasePaymentData = await getPurchasePaymentReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      supplierId: params.supplierId,
+      paymentMethod: params.paymentMethod,
+    })
+  } else if (currentTab === 'SALES_PAYMENTS') {
+    salesPaymentData = await getSalesPaymentReport({
+      period: currentPeriod,
+      startDate,
+      endDate,
+      customerId: params.customerId,
+      paymentMethod: params.paymentMethod,
+    })
+  } else if (currentTab === 'UNSOLD_VALUATION') {
+    unsoldValuationData = await getUnsoldStockValuationReport()
   } else {
     // Default to PROFIT
     profitData = await getProfitReport({
@@ -157,15 +299,75 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     })
   }
 
-  const navTabs = [
-    { id: 'PROFIT', label: t.reports.tabOverviewMargin, icon: TrendingUp },
-    { id: 'PURCHASE_PROFITABILITY', label: t.reports.tabPurchaseProfitability, icon: Scale },
-    { id: 'SALES', label: t.reports.tabSalesReport, icon: Tag },
-    { id: 'PURCHASES', label: t.reports.tabProcurementReport, icon: ShoppingBag },
-    { id: 'STOCK', label: t.reports.tabStock, icon: Warehouse },
-    { id: 'PROCESSING', label: t.reports.tabMillingReport, icon: Cog },
-    { id: 'EXPENSES', label: t.reports.tabExpensesPayables, icon: Receipt },
+  // 6 Primary Domain Categories
+  const categories = [
+    {
+      id: 'PROCUREMENT',
+      label: t.reports.catProcurement,
+      defaultTab: 'PURCHASES',
+      tabs: [
+        { id: 'PURCHASES', label: t.reports.repPurchases },
+        { id: 'TRIP_COSTS', label: t.reports.repTripCosts },
+        { id: 'SUPPLIERS', label: t.reports.repSuppliers },
+        { id: 'VILLAGES', label: t.reports.repVillages },
+      ],
+    },
+    {
+      id: 'SALES',
+      label: t.reports.catSales,
+      defaultTab: 'SALES',
+      tabs: [
+        { id: 'SALES', label: t.reports.repSales },
+        { id: 'CUSTOMER_RECEIVABLES', label: t.reports.repCustomerReceivables },
+      ],
+    },
+    {
+      id: 'STOCK',
+      label: t.reports.catStock,
+      defaultTab: 'RAW_STOCK',
+      tabs: [
+        { id: 'RAW_STOCK', label: t.reports.repRawStock },
+        { id: 'PROCESSED_STOCK', label: t.reports.repProcessedStock },
+        { id: 'STOCK_MOVEMENT', label: t.reports.repStockMovement },
+        { id: 'STOCK_TRACEABILITY', label: t.reports.repStockTraceability },
+        { id: 'STOCK', label: t.reports.tabStock },
+      ],
+    },
+    {
+      id: 'PROCESSING',
+      label: t.reports.catProcessing,
+      defaultTab: 'PROCESSING',
+      tabs: [
+        { id: 'PROCESSING', label: t.reports.repProcessing },
+        { id: 'PROCESSING_OUTPUT', label: t.reports.repProcessingOutput },
+      ],
+    },
+    {
+      id: 'FINANCE',
+      label: t.reports.catFinance,
+      defaultTab: 'PROFIT',
+      tabs: [
+        { id: 'PROFIT', label: t.reports.repProfit },
+        { id: 'PAYABLES', label: t.reports.repPayables },
+        { id: 'EXPENSES', label: t.reports.repExpenses },
+        { id: 'PURCHASE_PAYMENTS', label: t.reports.repPurchasePayments },
+        { id: 'SALES_PAYMENTS', label: t.reports.repSalesPayments },
+      ],
+    },
+    {
+      id: 'INSIGHTS',
+      label: t.reports.catInsights,
+      defaultTab: 'PURCHASE_PROFITABILITY',
+      tabs: [
+        { id: 'PURCHASE_PROFITABILITY', label: t.reports.repPurchaseProfitability },
+        { id: 'UNSOLD_VALUATION', label: t.reports.repUnsoldValuation },
+      ],
+    },
   ]
+
+  const activeCategory =
+    categories.find((cat) => cat.tabs.some((tb) => tb.id === currentTab)) ||
+    categories.find((cat) => cat.id === 'FINANCE')!
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
@@ -190,22 +392,40 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         </div>
       </div>
 
-      {/* Tabs Switcher Navigation */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#DDD8C9] scrollbar-none print:hidden">
-        {navTabs.map((tab) => {
-          const Icon = tab.icon
+      {/* Category Level Chips */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none print:hidden">
+        {categories.map((cat) => {
+          const isCatActive = activeCategory.id === cat.id
+          return (
+            <Link
+              key={cat.id}
+              href={`/reports?tab=${cat.defaultTab}&period=${currentPeriod}${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`}
+              className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border ${
+                isCatActive
+                  ? 'bg-[#3F6B3A] text-white border-[#3F6B3A] shadow-xs'
+                  : 'bg-[#FFFDF7] text-[#65705F] border-[#DDD8C9] hover:bg-[#F7F4EA] hover:text-[#283128]'
+              }`}
+            >
+              {cat.label}
+            </Link>
+          )
+        })}
+      </div>
+
+      {/* Sub-report Tabs within Active Category */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#DDD8C9] scrollbar-none print:hidden">
+        {activeCategory.tabs.map((tab) => {
           const isActive = currentTab === tab.id
           return (
             <Link
               key={tab.id}
               href={`/reports?tab=${tab.id}&period=${currentPeriod}${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border-b-2 -mb-[2px] ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-t-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border-b-2 -mb-[2px] ${
                 isActive
                   ? 'border-[#3F6B3A] text-[#3F6B3A] bg-[#FFFDF7]'
                   : 'border-transparent text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA]'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-[#3F6B3A]' : 'text-[#65705F]'}`} />
               <span>{tab.label}</span>
             </Link>
           )
@@ -213,14 +433,16 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       </div>
 
       {/* Filter Toolbar (Chips, Custom Date, Dropdowns, Print) */}
-      <ReportFilters
-        currentTab={currentTab}
-        currentPeriod={currentPeriod}
-        currentStartDate={startDate}
-        currentEndDate={endDate}
-        contacts={contacts}
-        locations={locations}
-      />
+      <Suspense fallback={<div className="h-16 bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl animate-pulse" />}>
+        <ReportFilters
+          currentTab={currentTab}
+          currentPeriod={currentPeriod}
+          currentStartDate={startDate}
+          currentEndDate={endDate}
+          contacts={contacts}
+          locations={locations}
+        />
+      </Suspense>
 
       {/* ACTIVE TAB 1: PROFIT & OPERATIONAL MARGIN */}
       {currentTab === 'PROFIT' && profitData && (
@@ -587,6 +809,211 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
                       </tr>
                     ))}
                   </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE TAB: PROCUREMENT TRIP COST ANALYSIS REPORT */}
+      {currentTab === 'TRIP_COSTS' && tripCostData && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Trips Evaluated</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {tripCostData.totals.tripsCount}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">{tripCostData.totals.totalPurchasesCount} purchases</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F]">Sourced Volume</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatWeight(tripCostData.totals.totalWeightKg)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">
+                {tripCostData.totals.totalReferenceBags.toLocaleString('en-IN')} bags (43kg ref)
+              </p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A5A32]">Total Purchase Value</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#8A5A32] mt-1">
+                {formatCurrency(tripCostData.totals.totalPurchaseValue)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Raw groundnut cost</p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#283128]">Trip Operating Costs</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#283128] mt-1">
+                {formatCurrency(tripCostData.totals.totalTripCost)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">
+                Hire, fuel, driver, labour
+              </p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#3F6B3A]">Trip Cost / KG</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#3F6B3A] mt-1">
+                ₹{tripCostData.totals.overallCostPerKg}
+                <span className="text-xs font-semibold text-[#65705F]"> / KG</span>
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">
+                ₹{Math.round(tripCostData.totals.overallCostPerKg * 43)} / 43kg bag
+              </p>
+            </div>
+
+            <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#B94A4A]">Unsettled Liabilities</span>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#B94A4A] mt-1">
+                {formatCurrency(tripCostData.totals.totalOutstandingDue)}
+              </p>
+              <p className="text-xs text-[#65705F] mt-1">Due in Money / To Pay</p>
+            </div>
+          </div>
+
+          {/* Business Policy Banner */}
+          <div className="bg-[#FAF4E6]/60 border border-[#E8D5AC] rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-[#65705F]">
+            <Info className="w-4 h-4 text-[#C8943D] shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-[#283128]">Procurement Trip Cost Analysis Principles: </span>
+              Shows the real operational overheads incurred to source groundnuts directly from villages (vehicle hire, fuel, driver bhatta, and hamali loading labour). Groundnut purchase price is strictly segregated from operating transport expenses. In trips with multiple farmer purchases, trip overheads are shown at the trip level rather than through artificial cost-allocation formulas. Unpaid operating expenses are tracked as liabilities in Money / To Pay.
+            </div>
+          </div>
+
+          {/* Detailed Trips Table */}
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DDD8C9] pb-3 mb-4">
+              <div>
+                <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
+                  Procurement Trips &amp; Transport Analysis ({tripCostData.trips.length})
+                </h2>
+                <p className="text-xs text-[#65705F] mt-0.5">
+                  Period: {tripCostData.dateRange.label}
+                </p>
+              </div>
+              <Link
+                href="/purchases/trips"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3F6B3A] bg-[#FAF4E6] border border-[#DDD8C9] rounded-xl hover:bg-[#F3E7C9] transition-colors"
+              >
+                <span>Manage Trips</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {tripCostData.trips.length === 0 ? (
+              <div className="text-center py-12 text-[#65705F]">
+                <Truck className="w-10 h-10 text-[#DDD8C9] mx-auto mb-3" />
+                <p className="font-bold text-[#283128]">No procurement trips found</p>
+                <p className="text-xs mt-1">Try selecting a different date range or clearing village/vehicle filters.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#FAF4E6] text-[#65705F] font-bold uppercase text-[10px] tracking-wider border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="p-3">Trip # &amp; Date</th>
+                      <th className="p-3">Village</th>
+                      <th className="p-3">Vehicle &amp; Driver</th>
+                      <th className="p-3 text-right">Volume (KG / 43kg Bags)</th>
+                      <th className="p-3 text-right">Purchase Value</th>
+                      <th className="p-3 text-right">Vehicle Cost</th>
+                      <th className="p-3 text-right">Labour Hamali</th>
+                      <th className="p-3 text-right">Other Costs</th>
+                      <th className="p-3 text-right font-extrabold text-[#283128]">Total Trip Cost</th>
+                      <th className="p-3 text-right text-[#3F6B3A]">Cost / KG</th>
+                      <th className="p-3 text-right text-[#B94A4A]">Outstanding Due</th>
+                      <th className="p-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60">
+                    {tripCostData.trips.map((r) => (
+                      <tr key={r.id} className="hover:bg-[#FAF4E6]/20 transition-colors">
+                        <td className="p-3 font-mono font-bold text-[#3F6B3A] whitespace-nowrap">
+                          <Link href={`/purchases/trips/${r.id}`} className="hover:underline">
+                            {r.tripNumber}
+                          </Link>
+                          <span className="block text-[11px] font-normal text-[#65705F]">
+                            {new Date(r.tripDate).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        </td>
+                        <td className="p-3 font-bold text-[#283128] whitespace-nowrap">
+                          {r.village}
+                        </td>
+                        <td className="p-3 text-[#65705F]">
+                          <span className="font-semibold text-[#283128] block">{r.vehicle || '—'}</span>
+                          <span className="text-[11px] text-[#65705F]">Driver: {r.driver || '—'}</span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <span className="font-bold text-[#283128] block">
+                            {r.totalWeightKg.toLocaleString('en-IN')} KG
+                          </span>
+                          <span className="text-[11px] text-[#65705F]">
+                            {r.totalReferenceBags} bags (43kg)
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-semibold text-[#8A5A32]">
+                          {formatCurrency(r.totalPurchaseValue)}
+                        </td>
+                        <td className="p-3 text-right font-medium text-[#283128]">
+                          {r.vehicleCost > 0 ? formatCurrency(r.vehicleCost) : '—'}
+                        </td>
+                        <td className="p-3 text-right font-medium text-[#283128]">
+                          {r.workerCost > 0 ? formatCurrency(r.workerCost) : '—'}
+                        </td>
+                        <td className="p-3 text-right font-medium text-[#65705F]">
+                          {r.otherCost > 0 ? formatCurrency(r.otherCost) : '—'}
+                        </td>
+                        <td className="p-3 text-right font-extrabold text-[#283128] whitespace-nowrap">
+                          {formatCurrency(r.totalTripCost)}
+                        </td>
+                        <td className="p-3 text-right font-black text-[#3F6B3A] whitespace-nowrap">
+                          ₹{r.costPerKg}
+                          <span className="text-[10px] font-normal text-[#65705F] block">
+                            ₹{Math.round(r.costPerKg * 43)}/bag
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-bold text-[#B94A4A] whitespace-nowrap">
+                          {r.outstandingDue > 0 ? formatCurrency(r.outstandingDue) : '—'}
+                        </td>
+                        <td className="p-3 text-center">
+                          <Link
+                            href={`/purchases/trips/${r.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FAF4E6] text-[#3F6B3A] border border-[#DDD8C9] hover:bg-[#F3E7C9] transition-all"
+                          >
+                            <span>View</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FAF4E6] font-extrabold text-[#283128] border-t-2 border-[#DDD8C9]">
+                      <td colSpan={3} className="p-3">TOTAL ({tripCostData.totals.tripsCount} trips)</td>
+                      <td className="p-3 text-right">
+                        <span>{formatWeight(tripCostData.totals.totalWeightKg)}</span>
+                        <span className="block text-[10px] text-[#65705F] font-normal">{tripCostData.totals.totalReferenceBags} bags (43kg)</span>
+                      </td>
+                      <td className="p-3 text-right text-[#8A5A32]">{formatCurrency(tripCostData.totals.totalPurchaseValue)}</td>
+                      <td className="p-3 text-right">{formatCurrency(tripCostData.totals.totalVehicleCost)}</td>
+                      <td className="p-3 text-right">{formatCurrency(tripCostData.totals.totalWorkerCost)}</td>
+                      <td className="p-3 text-right text-[#65705F]">{formatCurrency(tripCostData.totals.totalOtherCost)}</td>
+                      <td className="p-3 text-right text-[#283128]">{formatCurrency(tripCostData.totals.totalTripCost)}</td>
+                      <td className="p-3 text-right text-[#3F6B3A]">₹{tripCostData.totals.overallCostPerKg}/kg</td>
+                      <td className="p-3 text-right text-[#B94A4A]">{formatCurrency(tripCostData.totals.totalOutstandingDue)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
@@ -1776,6 +2203,66 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
             </div>
           )}
         </div>
+      )}
+
+      {/* SUPPLIER REPORT VIEW */}
+      {currentTab === 'SUPPLIERS' && supplierData && (
+        <SupplierReportView data={supplierData} dateLocale={dateLocale} />
+      )}
+
+      {/* VILLAGE REPORT VIEW */}
+      {currentTab === 'VILLAGES' && villageData && (
+        <VillageReportView data={villageData} dateLocale={dateLocale} />
+      )}
+
+      {/* CUSTOMER RECEIVABLES VIEW */}
+      {currentTab === 'CUSTOMER_RECEIVABLES' && customerReceivablesData && (
+        <CustomerReceivablesView data={customerReceivablesData} dateLocale={dateLocale} />
+      )}
+
+      {/* RAW STOCK VIEW */}
+      {currentTab === 'RAW_STOCK' && rawStockData && (
+        <RawStockView data={rawStockData} />
+      )}
+
+      {/* PROCESSED STOCK VIEW */}
+      {currentTab === 'PROCESSED_STOCK' && processedStockData && (
+        <ProcessedStockView data={processedStockData} />
+      )}
+
+      {/* STOCK MOVEMENT VIEW */}
+      {currentTab === 'STOCK_MOVEMENT' && stockMovementData && (
+        <StockMovementView data={stockMovementData} />
+      )}
+
+      {/* STOCK TRACEABILITY VIEW */}
+      {currentTab === 'STOCK_TRACEABILITY' && stockTraceabilityData && (
+        <StockTraceabilityView data={stockTraceabilityData} />
+      )}
+
+      {/* PROCESSING OUTPUT VIEW */}
+      {currentTab === 'PROCESSING_OUTPUT' && processingOutputData && (
+        <ProcessingOutputView data={processingOutputData} dateLocale={dateLocale} />
+      )}
+
+      {/* PAYABLES VIEW */}
+      {currentTab === 'PAYABLES' && payablesData && (
+        <PayablesView data={payablesData} />
+      )}
+
+      {/* PURCHASE PAYMENTS VIEW */}
+      {currentTab === 'PURCHASE_PAYMENTS' && purchasePaymentData && (
+        <PurchasePaymentsView data={purchasePaymentData} />
+      )}
+
+      {/* SALES PAYMENTS VIEW */}
+      {currentTab === 'SALES_PAYMENTS' && salesPaymentData && (
+        <SalesPaymentsView data={salesPaymentData} />
+      )}
+
+      {/* UNSOLD STOCK VALUATION VIEW */}
+      {currentTab === 'UNSOLD_VALUATION' && unsoldValuationData && (
+        <UnsoldStockValuationView data={unsoldValuationData} />
       )}
     </div>
   )

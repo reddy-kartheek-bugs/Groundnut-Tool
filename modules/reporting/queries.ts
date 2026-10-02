@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import {
+  ReportPeriod,
   ProfitReportFilters,
   ProfitReportData,
   SalesReportFilters,
@@ -20,13 +21,42 @@ import {
   PurchasesSourceBreakdown,
   PurchasesStateBreakdown,
   StockLocationBreakdown,
+  TripCostReportFilters,
+  TripCostReportData,
+  TripCostReportRow,
+  SupplierReportFilters,
+  SupplierReportData,
+  SupplierReportRow,
+  VillageReportFilters,
+  VillageProcurementReportData,
+  VillageProcurementReportRow,
+  CustomerReceivablesReportFilters,
+  CustomerReceivablesReportData,
+  CustomerReceivablesReportRow,
+  RawStockReportData,
+  RawStockReportRow,
+  ProcessedStockReportData,
+  ProcessedStockReportRow,
+  StockMovementReportData,
+  StockMovementReportRow,
+  ProcessingOutputReportData,
+  ProcessingOutputReportRow,
+  PayablesReportData,
+  PayablesReportRow,
+  PurchasePaymentReportData,
+  PurchasePaymentReportRow,
+  SalesPaymentReportData,
+  SalesPaymentReportRow,
+  UnsoldStockValuationReportData,
+  UnsoldStockValuationReportRow,
 } from './types'
 import { resolveDateRange } from './rules'
-import { Prisma, SourceType, StockState, MillType, PaymentStatus, ProcessingStatus, ExpenseCategory } from '@prisma/client'
+import { Prisma, SourceType, StockState, MillType, PaymentStatus, ProcessingStatus, ExpenseCategory, PaymentMethod } from '@prisma/client'
 import {
   getMarketPrices,
   findApplicableMarketPrice,
   calculateLotValuation,
+  getInventoryValuation,
 } from '@/modules/inventory/valuation'
 
 /**
@@ -186,7 +216,7 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
   ].filter((item) => item.amount > 0)
 
   return {
-    period: filters.period || 'THIS_MONTH',
+    period: filters.period || 'ALL_TIME',
     dateRange,
     sales: {
       grossRevenue: Math.round(grossSalesRevenue),
@@ -422,7 +452,7 @@ export async function getSalesReport(filters: SalesReportFilters = {}): Promise<
   })
 
   return {
-    period: filters.period || 'THIS_MONTH',
+    period: filters.period || 'ALL_TIME',
     dateRange,
     totals: {
       salesCount: sales.length,
@@ -578,7 +608,7 @@ export async function getPurchasesReport(filters: PurchasesReportFilters = {}): 
   })
 
   return {
-    period: filters.period || 'THIS_MONTH',
+    period: filters.period || 'ALL_TIME',
     dateRange,
     totals: {
       purchasesCount: purchases.length,
@@ -873,7 +903,7 @@ export async function getProcessingReport(filters: ProcessingReportFilters = {})
   })
 
   return {
-    period: filters.period || 'THIS_MONTH',
+    period: filters.period || 'ALL_TIME',
     dateRange,
     totals: {
       runsCount: runs.length,
@@ -1049,7 +1079,7 @@ interface RawRecentPayment extends RawExpensePayment {
   }))
 
   return {
-    period: filters.period || 'THIS_MONTH',
+    period: filters.period || 'ALL_TIME',
     dateRange,
     totals: {
       expensesCount: expenses.length,
@@ -1065,3 +1095,1225 @@ interface RawRecentPayment extends RawExpensePayment {
     recentPayments,
   }
 }
+
+/**
+ * 8. PROCUREMENT TRIP COST REPORT
+ * Factual unit-cost and logistics expense ledger for field procurement runs.
+ * Columns: Date, Village, Trip, KG, Purchase Value, Vehicle Cost, Worker Cost, Other Cost, Total Trip Cost, Cost/KG, Outstanding.
+ */
+export async function getProcurementTripCostReport(
+  filters: TripCostReportFilters = {}
+): Promise<TripCostReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const where: Prisma.ProcurementTripWhereInput = {}
+
+  if (dateRange.start && dateRange.end) {
+    where.tripDate = { gte: dateRange.start, lte: dateRange.end }
+  }
+
+  if (filters.village && filters.village.trim() !== '') {
+    where.village = { contains: filters.village.trim(), mode: 'insensitive' }
+  }
+
+  const trips = await db.procurementTrip.findMany({
+    where,
+    include: {
+      purchases: {
+        select: {
+          totalWeightKg: true,
+          equivalentBags: true,
+          totalAmount: true,
+        },
+      },
+      expenses: {
+        select: {
+          category: true,
+          description: true,
+          notes: true,
+          amount: true,
+          amountPaid: true,
+          amountDue: true,
+        },
+      },
+    },
+    orderBy: { tripDate: 'desc' },
+  })
+
+  let sumPurchasesCount = 0
+  let sumWeightKg = 0
+  let sumReferenceBags = 0
+  let sumPurchaseValue = 0
+  let sumVehicleCost = 0
+  let sumWorkerCost = 0
+  let sumOtherCost = 0
+  let sumTripCost = 0
+  let sumOutstandingDue = 0
+
+  const rows: TripCostReportRow[] = trips.map((trip) => {
+    let weightKg = 0
+    let refBags = 0
+    let purchaseVal = 0
+
+    for (const p of trip.purchases) {
+      weightKg += Number(p.totalWeightKg)
+      refBags += Number(p.equivalentBags)
+      purchaseVal += Number(p.totalAmount)
+    }
+
+    let vehicleCost = 0
+    let workerCost = 0
+    let otherCost = 0
+    let tripCost = 0
+    let due = 0
+
+    for (const exp of trip.expenses) {
+      const amt = Number(exp.amount)
+      due += Number(exp.amountDue)
+      tripCost += amt
+
+      const cat = exp.category.toUpperCase()
+      const text = `${(exp.description || '').toLowerCase()} ${(exp.notes || '').toLowerCase()}`
+
+      if (cat === 'LABOUR' && !text.includes('driver')) {
+        workerCost += amt
+      } else if (cat === 'TRANSPORT' || cat === 'FUEL' || text.includes('vehicle') || text.includes('lorry')) {
+        vehicleCost += amt
+      } else {
+        otherCost += amt
+      }
+    }
+
+    const costPerKg = weightKg > 0 ? Math.round((tripCost / weightKg) * 100) / 100 : 0
+
+    sumPurchasesCount += trip.purchases.length
+    sumWeightKg += weightKg
+    sumReferenceBags += refBags
+    sumPurchaseValue += purchaseVal
+    sumVehicleCost += vehicleCost
+    sumWorkerCost += workerCost
+    sumOtherCost += otherCost
+    sumTripCost += tripCost
+    sumOutstandingDue += due
+
+    return {
+      id: trip.id,
+      tripNumber: trip.tripNumber,
+      tripDate: trip.tripDate,
+      village: trip.village,
+      vehicle: trip.vehicle,
+      driver: trip.driver,
+      totalWeightKg: Math.round(weightKg * 100) / 100,
+      totalReferenceBags: Math.round(refBags * 100) / 100,
+      totalPurchaseValue: Math.round(purchaseVal * 100) / 100,
+      vehicleCost: Math.round(vehicleCost * 100) / 100,
+      workerCost: Math.round(workerCost * 100) / 100,
+      otherCost: Math.round(otherCost * 100) / 100,
+      totalTripCost: Math.round(tripCost * 100) / 100,
+      costPerKg,
+      outstandingDue: Math.round(due * 100) / 100,
+    }
+  })
+
+  const overallCostPerKg = sumWeightKg > 0 ? Math.round((sumTripCost / sumWeightKg) * 100) / 100 : 0
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      tripsCount: trips.length,
+      totalPurchasesCount: sumPurchasesCount,
+      totalWeightKg: Math.round(sumWeightKg * 100) / 100,
+      totalReferenceBags: Math.round(sumReferenceBags * 100) / 100,
+      totalPurchaseValue: Math.round(sumPurchaseValue * 100) / 100,
+      totalVehicleCost: Math.round(sumVehicleCost * 100) / 100,
+      totalWorkerCost: Math.round(sumWorkerCost * 100) / 100,
+      totalOtherCost: Math.round(sumOtherCost * 100) / 100,
+      totalTripCost: Math.round(sumTripCost * 100) / 100,
+      totalOutstandingDue: Math.round(sumOutstandingDue * 100) / 100,
+      overallCostPerKg,
+    },
+    trips: rows,
+  }
+}
+
+/**
+ * 8. SUPPLIER / FARMER REPORT
+ */
+export async function getSupplierReport(filters: SupplierReportFilters = {}): Promise<SupplierReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const where: Prisma.PurchaseWhereInput = {
+    ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+    ...(filters.supplierId ? { supplierId: filters.supplierId } : {}),
+    ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
+  }
+
+  const purchases = await db.purchase.findMany({
+    where,
+    include: {
+      supplier: { select: { id: true, name: true, contactType: true, phone: true } },
+    },
+    orderBy: { purchaseDate: 'desc' },
+  })
+
+  const supplierMap = new Map<string, {
+    supplierId: string
+    supplierName: string
+    contactType: string
+    phone: string | null
+    village: string
+    purchasesCount: number
+    totalWeightKg: number
+    totalReferenceBags: number
+    totalAmount: number
+    amountPaid: number
+    amountDue: number
+    sampleTestedCount: number
+    kernelPercentageSum: number
+    lastPurchaseDate: Date | null
+  }>()
+
+  let sumPurchases = 0
+  let sumWeightKg = 0
+  let sumBags = 0
+  let sumAmount = 0
+  let sumPaid = 0
+  let sumDue = 0
+
+  for (const p of purchases) {
+    const sId = p.supplierId
+    const kg = Number(p.totalWeightKg)
+    const bags = Number(p.equivalentBags)
+    const amt = Number(p.totalAmount)
+    const paid = Number(p.amountPaid)
+    const due = Number(p.amountDue)
+
+    sumPurchases += 1
+    sumWeightKg += kg
+    sumBags += bags
+    sumAmount += amt
+    sumPaid += paid
+    sumDue += due
+
+    let entry = supplierMap.get(sId)
+    if (!entry) {
+      entry = {
+        supplierId: sId,
+        supplierName: p.supplier?.name || 'Unknown',
+        contactType: p.supplier?.contactType || 'FARMER',
+        phone: p.supplier?.phone || null,
+        village: p.village || 'Unknown',
+        purchasesCount: 0,
+        totalWeightKg: 0,
+        totalReferenceBags: 0,
+        totalAmount: 0,
+        amountPaid: 0,
+        amountDue: 0,
+        sampleTestedCount: 0,
+        kernelPercentageSum: 0,
+        lastPurchaseDate: p.purchaseDate,
+      }
+      supplierMap.set(sId, entry)
+    }
+
+    entry.purchasesCount += 1
+    entry.totalWeightKg += kg
+    entry.totalReferenceBags += bags
+    entry.totalAmount += amt
+    entry.amountPaid += paid
+    entry.amountDue += due
+    if (p.sampleTested && p.kernelPercentage !== null) {
+      entry.sampleTestedCount += 1
+      entry.kernelPercentageSum += Number(p.kernelPercentage)
+    }
+    if (!entry.lastPurchaseDate || p.purchaseDate > entry.lastPurchaseDate) {
+      entry.lastPurchaseDate = p.purchaseDate
+    }
+  }
+
+  const suppliers: SupplierReportRow[] = Array.from(supplierMap.values()).map((s) => ({
+    supplierId: s.supplierId,
+    supplierName: s.supplierName,
+    contactType: s.contactType,
+    phone: s.phone,
+    village: s.village,
+    purchasesCount: s.purchasesCount,
+    totalWeightKg: Math.round(s.totalWeightKg * 100) / 100,
+    totalReferenceBags: Math.round(s.totalReferenceBags * 100) / 100,
+    totalAmount: Math.round(s.totalAmount * 100) / 100,
+    amountPaid: Math.round(s.amountPaid * 100) / 100,
+    amountDue: Math.round(s.amountDue * 100) / 100,
+    averageRatePerBag: s.totalReferenceBags > 0 ? Math.round((s.totalAmount / s.totalReferenceBags) * 100) / 100 : 0,
+    sampleTestedCount: s.sampleTestedCount,
+    averageKernelPercentage: s.sampleTestedCount > 0 ? Math.round((s.kernelPercentageSum / s.sampleTestedCount) * 10) / 10 : null,
+    lastPurchaseDate: s.lastPurchaseDate,
+  })).sort((a, b) => b.totalAmount - a.totalAmount)
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      suppliersCount: suppliers.length,
+      totalPurchases: sumPurchases,
+      totalWeightKg: Math.round(sumWeightKg * 100) / 100,
+      totalReferenceBags: Math.round(sumBags * 100) / 100,
+      totalAmount: Math.round(sumAmount * 100) / 100,
+      amountPaid: Math.round(sumPaid * 100) / 100,
+      amountDue: Math.round(sumDue * 100) / 100,
+    },
+    suppliers,
+  }
+}
+
+/**
+ * 9. VILLAGE PROCUREMENT REPORT
+ */
+export async function getVillageProcurementReport(filters: VillageReportFilters = {}): Promise<VillageProcurementReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const purchaseWhere: Prisma.PurchaseWhereInput = {
+    ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+    ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
+  }
+
+  const [purchases, trips] = await Promise.all([
+    db.purchase.findMany({
+      where: purchaseWhere,
+      select: {
+        supplierId: true,
+        village: true,
+        totalWeightKg: true,
+        equivalentBags: true,
+        totalAmount: true,
+        sampleTested: true,
+        kernelPercentage: true,
+      },
+    }),
+    db.procurementTrip.findMany({
+      where: {
+        ...(dateFilter ? { tripDate: dateFilter } : {}),
+        ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
+      },
+      include: {
+        expenses: { select: { amount: true } },
+      },
+    }),
+  ])
+
+  const tripMap = new Map<string, { count: number; cost: number }>()
+  for (const t of trips) {
+    const v = t.village?.trim() || 'Unknown / Not recorded'
+    const expTotal = t.expenses.reduce((sum, e) => sum + Number(e.amount), 0)
+    const existing = tripMap.get(v) || { count: 0, cost: 0 }
+    tripMap.set(v, { count: existing.count + 1, cost: existing.cost + expTotal })
+  }
+
+  const villageMap = new Map<string, {
+    village: string
+    suppliers: Set<string>
+    purchasesCount: number
+    totalWeightKg: number
+    totalReferenceBags: number
+    totalPurchaseValue: number
+    sampleTestedCount: number
+    kernelPercentageSum: number
+  }>()
+
+  let sumPurchases = 0
+  let sumWeightKg = 0
+  let sumBags = 0
+  let sumAmount = 0
+
+  for (const p of purchases) {
+    const v = p.village?.trim() || 'Unknown / Not recorded'
+    const kg = Number(p.totalWeightKg)
+    const bags = Number(p.equivalentBags)
+    const amt = Number(p.totalAmount)
+
+    sumPurchases += 1
+    sumWeightKg += kg
+    sumBags += bags
+    sumAmount += amt
+
+    let entry = villageMap.get(v)
+    if (!entry) {
+      entry = {
+        village: v,
+        suppliers: new Set(),
+        purchasesCount: 0,
+        totalWeightKg: 0,
+        totalReferenceBags: 0,
+        totalPurchaseValue: 0,
+        sampleTestedCount: 0,
+        kernelPercentageSum: 0,
+      }
+      villageMap.set(v, entry)
+    }
+
+    entry.suppliers.add(p.supplierId)
+    entry.purchasesCount += 1
+    entry.totalWeightKg += kg
+    entry.totalReferenceBags += bags
+    entry.totalPurchaseValue += amt
+    if (p.sampleTested && p.kernelPercentage !== null) {
+      entry.sampleTestedCount += 1
+      entry.kernelPercentageSum += Number(p.kernelPercentage)
+    }
+  }
+
+  const allVillages = new Set([...villageMap.keys(), ...tripMap.keys()])
+  let totalTrips = 0
+  let totalTripCost = 0
+  const uniqueSuppliers = new Set<string>()
+
+  const villages: VillageProcurementReportRow[] = Array.from(allVillages).map((v) => {
+    const pData = villageMap.get(v)
+    const tData = tripMap.get(v) || { count: 0, cost: 0 }
+    totalTrips += tData.count
+    totalTripCost += tData.cost
+    if (pData) {
+      pData.suppliers.forEach((s) => uniqueSuppliers.add(s))
+    }
+
+    const weightKg = pData ? pData.totalWeightKg : 0
+    const bags = pData ? pData.totalReferenceBags : 0
+    const purchaseVal = pData ? pData.totalPurchaseValue : 0
+
+    return {
+      village: v,
+      suppliersCount: pData ? pData.suppliers.size : 0,
+      purchasesCount: pData ? pData.purchasesCount : 0,
+      totalWeightKg: Math.round(weightKg * 100) / 100,
+      totalReferenceBags: Math.round(bags * 100) / 100,
+      totalPurchaseValue: Math.round(purchaseVal * 100) / 100,
+      averageRatePerBag: bags > 0 ? Math.round((purchaseVal / bags) * 100) / 100 : 0,
+      tripsCount: tData.count,
+      totalTripOperatingCost: Math.round(tData.cost * 100) / 100,
+      averageSampleKernelPercentage: pData && pData.sampleTestedCount > 0
+        ? Math.round((pData.kernelPercentageSum / pData.sampleTestedCount) * 10) / 10
+        : null,
+    }
+  }).sort((a, b) => b.totalPurchaseValue - a.totalPurchaseValue)
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      villagesCount: villages.length,
+      suppliersCount: uniqueSuppliers.size,
+      purchasesCount: sumPurchases,
+      totalWeightKg: Math.round(sumWeightKg * 100) / 100,
+      totalReferenceBags: Math.round(sumBags * 100) / 100,
+      totalPurchaseValue: Math.round(sumAmount * 100) / 100,
+      tripsCount: totalTrips,
+      totalTripOperatingCost: Math.round(totalTripCost * 100) / 100,
+    },
+    villages,
+  }
+}
+
+/**
+ * 10. CUSTOMER RECEIVABLES REPORT
+ */
+export async function getCustomerReceivablesReport(filters: CustomerReceivablesReportFilters = {}): Promise<CustomerReceivablesReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const saleModel = (db as any).sale
+  const sales = await saleModel.findMany({
+    where: {
+      ...(dateFilter ? { saleDate: dateFilter } : {}),
+      ...(filters.customerId ? { customerId: filters.customerId } : {}),
+      ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
+    },
+    include: {
+      customer: { select: { id: true, name: true, phone: true, location: true } },
+      items: { select: { quantityKg: true, equivalentBags: true } },
+      returns: { select: { quantityKg: true, equivalentBags: true, deductedAmount: true } },
+      payments: { select: { paymentDate: true, amount: true }, orderBy: { paymentDate: 'desc' } },
+    },
+    orderBy: { saleDate: 'desc' },
+  })
+
+  const customerMap = new Map<string, {
+    customerId: string
+    customerName: string
+    phone: string | null
+    village: string | null
+    salesCount: number
+    totalWeightKg: number
+    totalBags: number
+    grossAmount: number
+    returnedAmount: number
+    netAmount: number
+    amountPaid: number
+    amountDue: number
+    overdueAmount: number
+    lastSaleDate: Date | null
+    lastPaymentDate: Date | null
+  }>()
+
+  let sumGross = 0
+  let sumReturned = 0
+  let sumNet = 0
+  let sumPaid = 0
+  let sumDue = 0
+  let sumOverdue = 0
+  let sumKg = 0
+  let sumBags = 0
+
+  const now = new Date()
+
+  for (const s of sales) {
+    const cId = s.customerId
+    const net = Number(s.totalAmount)
+    const paid = Number(s.amountPaid)
+    const due = Number(s.amountDue)
+    const retDeduction = (s.returns || []).reduce((sum: number, ret: { deductedAmount?: unknown }) => sum + Number(ret.deductedAmount || 0), 0)
+    const gross = net + retDeduction
+
+    const grossKg = (s.items || []).reduce((sum: number, i: { quantityKg?: unknown }) => sum + Number(i.quantityKg || 0), 0)
+    const retKg = (s.returns || []).reduce((sum: number, r: { quantityKg?: unknown }) => sum + Number(r.quantityKg || 0), 0)
+    const netKg = Math.max(0, grossKg - retKg)
+
+    const grossBags = (s.items || []).reduce((sum: number, i: { equivalentBags?: unknown }) => sum + Number(i.equivalentBags || 0), 0)
+    const retBags = (s.returns || []).reduce((sum: number, r: { equivalentBags?: unknown }) => sum + Number(r.equivalentBags || 0), 0)
+    const netBags = Math.max(0, grossBags - retBags)
+
+    const saleAgeDays = Math.floor((now.getTime() - new Date(s.saleDate).getTime()) / (1000 * 60 * 60 * 24))
+    const isOverdue = due > 0 && saleAgeDays > 30
+    const overdue = isOverdue ? due : 0
+
+    sumGross += gross
+    sumReturned += retDeduction
+    sumNet += net
+    sumPaid += paid
+    sumDue += due
+    sumOverdue += overdue
+    sumKg += netKg
+    sumBags += netBags
+
+    let entry = customerMap.get(cId)
+    if (!entry) {
+      entry = {
+        customerId: cId,
+        customerName: s.customer?.name || 'Unknown',
+        phone: s.customer?.phone || null,
+        village: s.customer?.location || null,
+        salesCount: 0,
+        totalWeightKg: 0,
+        totalBags: 0,
+        grossAmount: 0,
+        returnedAmount: 0,
+        netAmount: 0,
+        amountPaid: 0,
+        amountDue: 0,
+        overdueAmount: 0,
+        lastSaleDate: s.saleDate,
+        lastPaymentDate: s.payments && s.payments.length > 0 ? s.payments[0].paymentDate : null,
+      }
+      customerMap.set(cId, entry)
+    }
+
+    entry.salesCount += 1
+    entry.totalWeightKg += netKg
+    entry.totalBags += netBags
+    entry.grossAmount += gross
+    entry.returnedAmount += retDeduction
+    entry.netAmount += net
+    entry.amountPaid += paid
+    entry.amountDue += due
+    entry.overdueAmount += overdue
+
+    if (!entry.lastSaleDate || s.saleDate > entry.lastSaleDate) {
+      entry.lastSaleDate = s.saleDate
+    }
+    if (s.payments && s.payments.length > 0) {
+      const pDate = s.payments[0].paymentDate
+      if (!entry.lastPaymentDate || pDate > entry.lastPaymentDate) {
+        entry.lastPaymentDate = pDate
+      }
+    }
+  }
+
+  const customers: CustomerReceivablesReportRow[] = Array.from(customerMap.values()).map((c) => ({
+    customerId: c.customerId,
+    customerName: c.customerName,
+    phone: c.phone,
+    village: c.village,
+    salesCount: c.salesCount,
+    totalWeightKg: Math.round(c.totalWeightKg * 100) / 100,
+    totalBags: Math.round(c.totalBags * 100) / 100,
+    grossAmount: Math.round(c.grossAmount * 100) / 100,
+    returnedAmount: Math.round(c.returnedAmount * 100) / 100,
+    netAmount: Math.round(c.netAmount * 100) / 100,
+    amountPaid: Math.round(c.amountPaid * 100) / 100,
+    amountDue: Math.round(c.amountDue * 100) / 100,
+    overdueAmount: Math.round(c.overdueAmount * 100) / 100,
+    paymentStatus: c.amountDue <= 0 ? PaymentStatus.PAID : c.amountPaid > 0 ? PaymentStatus.PARTIAL : PaymentStatus.UNPAID,
+    lastSaleDate: c.lastSaleDate,
+    lastPaymentDate: c.lastPaymentDate,
+  })).sort((a, b) => b.amountDue - a.amountDue)
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      customersCount: customers.length,
+      totalSalesCount: sales.length,
+      totalWeightKg: Math.round(sumKg * 100) / 100,
+      totalBags: Math.round(sumBags * 100) / 100,
+      grossAmount: Math.round(sumGross * 100) / 100,
+      returnedAmount: Math.round(sumReturned * 100) / 100,
+      netAmount: Math.round(sumNet * 100) / 100,
+      amountPaid: Math.round(sumPaid * 100) / 100,
+      amountDue: Math.round(sumDue * 100) / 100,
+      overdueAmount: Math.round(sumOverdue * 100) / 100,
+    },
+    customers,
+  }
+}
+
+/**
+ * 11. RAW STOCK REPORT
+ */
+export async function getRawStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string } = {}): Promise<RawStockReportData> {
+  const marketPrices = await getMarketPrices()
+
+  const stocks = await db.stock.findMany({
+    where: {
+      status: 'RAW',
+      quantityKg: { gt: 0 },
+      ...(filters.storageLocationId ? { storageLocationId: filters.storageLocationId } : {}),
+      ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
+      ...(filters.quality ? { quality: { contains: filters.quality, mode: 'insensitive' } } : {}),
+    },
+    include: {
+      storageLocation: { select: { id: true, name: true } },
+      sourcePurchase: {
+        select: {
+          id: true,
+          purchaseNumber: true,
+          village: true,
+          supplier: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+
+  let sumKg = 0
+  let sumBags = 0
+  let totalMinVal = 0
+  let totalMaxVal = 0
+  let totalAvgVal = 0
+
+  const lots: RawStockReportRow[] = stocks.map((s) => {
+    const kg = Number(s.quantityKg)
+    const bags = Number(s.equivalentBags)
+    sumKg += kg
+    sumBags += bags
+
+    const applicablePrice = findApplicableMarketPrice(marketPrices, {
+      stockState: s.status,
+      variety: s.variety,
+      quality: s.quality,
+      sizeGrade: s.sizeGrade,
+    })
+    const lotVal = calculateLotValuation({
+      quantityKg: kg,
+      equivalentBags: bags,
+      stockState: s.status,
+      marketPrice: applicablePrice,
+    })
+
+    if (lotVal.hasPrice && lotVal.minValuation !== null) {
+      totalMinVal += lotVal.minValuation
+      totalMaxVal += (lotVal.maxValuation || lotVal.minValuation)
+      totalAvgVal += (lotVal.avgValuation || lotVal.minValuation)
+    }
+
+    return {
+      id: s.id,
+      storageLocationId: s.storageLocationId,
+      storageLocationName: s.storageLocation?.name || 'Unknown',
+      variety: s.variety,
+      quality: s.quality,
+      quantityKg: Math.round(kg * 100) / 100,
+      equivalentBags: Math.round(bags * 100) / 100,
+      sourcePurchaseId: s.sourcePurchaseId,
+      sourcePurchaseNumber: s.sourcePurchase?.purchaseNumber || null,
+      supplierName: s.sourcePurchase?.supplier?.name || null,
+      village: s.sourcePurchase?.village || null,
+      processingStatus: 'In Godown Storage',
+      marketPriceRange: lotVal.hasPrice && lotVal.minRatePerBag !== null ? { min: lotVal.minRatePerBag, max: lotVal.maxRatePerBag || lotVal.minRatePerBag } : null,
+      estimatedValuation: lotVal.hasPrice && lotVal.minValuation !== null ? { min: lotVal.minValuation, max: lotVal.maxValuation || lotVal.minValuation, avg: lotVal.avgValuation || lotVal.minValuation } : null,
+      lastUpdated: s.updatedAt,
+    }
+  })
+
+  return {
+    totals: {
+      lotsCount: lots.length,
+      totalKg: Math.round(sumKg * 100) / 100,
+      totalBags: Math.round(sumBags * 100) / 100,
+      totalMinValuation: Math.round(totalMinVal * 100) / 100,
+      totalMaxValuation: Math.round(totalMaxVal * 100) / 100,
+      totalAvgValuation: Math.round(totalAvgVal * 100) / 100,
+    },
+    lots,
+  }
+}
+
+/**
+ * 12. PROCESSED STOCK REPORT
+ */
+export async function getProcessedStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string; sizeGrade?: string } = {}): Promise<ProcessedStockReportData> {
+  const marketPrices = await getMarketPrices()
+
+  const stocks = await db.stock.findMany({
+    where: {
+      status: 'PROCESSED',
+      quantityKg: { gt: 0 },
+      ...(filters.storageLocationId ? { storageLocationId: filters.storageLocationId } : {}),
+      ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
+      ...(filters.quality ? { quality: { contains: filters.quality, mode: 'insensitive' } } : {}),
+      ...(filters.sizeGrade ? { sizeGrade: { contains: filters.sizeGrade, mode: 'insensitive' } } : {}),
+    },
+    include: {
+      storageLocation: { select: { id: true, name: true } },
+      sourceProcessingOutput: {
+        select: {
+          id: true,
+          processing: {
+            select: {
+              processingNumber: true,
+              sourceStock: {
+                select: {
+                  sourcePurchase: {
+                    select: {
+                      purchaseNumber: true,
+                      supplier: { select: { name: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+
+  let sumKg = 0
+  let sumBags = 0
+  let totalMinVal = 0
+  let totalMaxVal = 0
+  let totalAvgVal = 0
+
+  const lots: ProcessedStockReportRow[] = stocks.map((s) => {
+    const kg = Number(s.quantityKg)
+    const bags = Number(s.equivalentBags)
+    sumKg += kg
+    sumBags += bags
+
+    const applicablePrice = findApplicableMarketPrice(marketPrices, {
+      stockState: s.status,
+      variety: s.variety,
+      quality: s.quality,
+      sizeGrade: s.sizeGrade,
+    })
+    const lotVal = calculateLotValuation({
+      quantityKg: kg,
+      equivalentBags: bags,
+      stockState: s.status,
+      marketPrice: applicablePrice,
+    })
+
+    if (lotVal.hasPrice && lotVal.minValuation !== null) {
+      totalMinVal += lotVal.minValuation
+      totalMaxVal += (lotVal.maxValuation || lotVal.minValuation)
+      totalAvgVal += (lotVal.avgValuation || lotVal.minValuation)
+    }
+
+    const run = s.sourceProcessingOutput?.processing
+    const originalPurchase = run?.sourceStock?.sourcePurchase
+
+    return {
+      id: s.id,
+      storageLocationId: s.storageLocationId,
+      storageLocationName: s.storageLocation?.name || 'Unknown',
+      variety: s.variety,
+      quality: s.quality,
+      sizeGrade: s.sizeGrade,
+      quantityKg: Math.round(kg * 100) / 100,
+      equivalentBags: Math.round(bags * 100) / 100,
+      sourceProcessingRunNumber: run?.processingNumber || null,
+      originalPurchaseNumber: originalPurchase?.purchaseNumber || null,
+      originalSupplierName: originalPurchase?.supplier?.name || null,
+      marketPriceRange: lotVal.hasPrice && lotVal.minRatePerBag !== null ? { min: lotVal.minRatePerBag, max: lotVal.maxRatePerBag || lotVal.minRatePerBag } : null,
+      estimatedValuation: lotVal.hasPrice && lotVal.minValuation !== null ? { min: lotVal.minValuation, max: lotVal.maxValuation || lotVal.minValuation, avg: lotVal.avgValuation || lotVal.minValuation } : null,
+      lastUpdated: s.updatedAt,
+    }
+  })
+
+  return {
+    totals: {
+      lotsCount: lots.length,
+      totalKg: Math.round(sumKg * 100) / 100,
+      totalBags: Math.round(sumBags * 100) / 100,
+      totalMinValuation: Math.round(totalMinVal * 100) / 100,
+      totalMaxValuation: Math.round(totalMaxVal * 100) / 100,
+      totalAvgValuation: Math.round(totalAvgVal * 100) / 100,
+    },
+    lots,
+  }
+}
+
+/**
+ * 13. STOCK MOVEMENT REPORT
+ */
+export async function getStockMovementReport(filters: { storageLocationId?: string; variety?: string; status?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<StockMovementReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const delegate = (db as any).stockMovement
+  const movements = await delegate.findMany({
+    where: {
+      ...(dateFilter ? { movementDate: dateFilter } : {}),
+      ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
+      ...(filters.status && filters.status !== 'ALL' ? { status: filters.status } : {}),
+      ...(filters.storageLocationId ? {
+        OR: [
+          { sourceLocationId: filters.storageLocationId },
+          { destinationLocationId: filters.storageLocationId },
+        ],
+      } : {}),
+    },
+    include: {
+      sourceLocation: { select: { id: true, name: true } },
+      destinationLocation: { select: { id: true, name: true } },
+    },
+    orderBy: { movementDate: 'desc' },
+    take: 200,
+  })
+
+  let sumKg = 0
+  let sumBags = 0
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: StockMovementReportRow[] = movements.map((m: any) => {
+    const kg = Number(m.quantityKg)
+    const bags = Number(m.equivalentBags)
+    sumKg += kg
+    sumBags += bags
+
+    return {
+      id: m.id,
+      movementDate: m.movementDate,
+      variety: m.variety,
+      quality: m.quality,
+      sizeGrade: m.sizeGrade,
+      status: m.status,
+      quantityKg: Math.round(kg * 100) / 100,
+      equivalentBags: Math.round(bags * 100) / 100,
+      sourceLocationName: m.sourceLocation?.name || 'Unknown Godown',
+      destinationLocationName: m.destinationLocation?.name || 'Unknown Godown',
+      userName: m.userName || 'System User',
+      reason: m.reason,
+    }
+  })
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      movementsCount: rows.length,
+      totalKgMoved: Math.round(sumKg * 100) / 100,
+      totalBagsMoved: Math.round(sumBags * 100) / 100,
+    },
+    movements: rows,
+  }
+}
+
+/**
+ * 14. PROCESSING OUTPUT REPORT
+ */
+export async function getProcessingOutputReport(filters: { millType?: MillType | 'ALL'; variety?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<ProcessingOutputReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const outputs = await db.processingOutput.findMany({
+    where: {
+      processing: {
+        ...(dateFilter ? { processingDate: dateFilter } : {}),
+        ...(filters.millType && filters.millType !== 'ALL' ? { millType: filters.millType } : {}),
+      },
+      ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
+    },
+    include: {
+      processing: {
+        select: {
+          id: true,
+          processingNumber: true,
+          processingDate: true,
+          millType: true,
+          sourceStock: {
+            select: {
+              variety: true,
+              sourcePurchase: {
+                select: {
+                  purchaseNumber: true,
+                  supplier: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+  })
+
+  let sumKernelKg = 0
+  let sumHuskKg = 0
+  let sumCombinedKg = 0
+  let sumBags = 0
+
+  const rows: ProcessingOutputReportRow[] = outputs.map((out) => {
+    const kg = Number(out.quantityKg)
+    const bags = Number(out.equivalentBags)
+    const isKernel = out.outputType === 'KERNEL'
+
+    if (isKernel) {
+      sumKernelKg += kg
+    } else {
+      sumHuskKg += kg
+    }
+    sumCombinedKg += kg
+    sumBags += bags
+
+    const sourcePurchase = out.processing?.sourceStock?.sourcePurchase
+
+    return {
+      id: out.id,
+      outputDate: out.processing?.processingDate || new Date(),
+      processingId: out.processingId,
+      processingNumber: out.processing?.processingNumber || 'Run',
+      millType: out.processing?.millType || MillType.OWN_MILL,
+      outputType: out.outputType,
+      variety: out.processing?.sourceStock?.variety || 'Standard',
+      quality: out.quality,
+      sizeGrade: out.sizeGrade,
+      quantityKg: Math.round(kg * 100) / 100,
+      equivalentBags: Math.round(bags * 100) / 100,
+      sourcePurchaseNumber: sourcePurchase?.purchaseNumber || null,
+      sourceSupplierName: sourcePurchase?.supplier?.name || null,
+    }
+  })
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      outputsCount: rows.length,
+      totalKernelKg: Math.round(sumKernelKg * 100) / 100,
+      totalHuskKg: Math.round(sumHuskKg * 100) / 100,
+      totalCombinedKg: Math.round(sumCombinedKg * 100) / 100,
+      totalBags: Math.round(sumBags * 100) / 100,
+    },
+    outputs: rows,
+  }
+}
+
+/**
+ * 15. COMBINED PAYABLES REPORT (Trade Suppliers + External Mills + Operating Expenses)
+ */
+export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIER' | 'EXTERNAL_MILL' | 'OPERATING_EXPENSE'; paymentStatus?: PaymentStatus | 'ALL'; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PayablesReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const [purchases, expenses] = await Promise.all([
+    // Trade Payables (Farmers / Traders / Brokers / External Mills)
+    db.purchase.findMany({
+      where: {
+        amountDue: { gt: 0 },
+        ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+        ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
+      },
+      include: {
+        supplier: { select: { id: true, name: true, contactType: true } },
+      },
+      orderBy: { purchaseDate: 'asc' },
+    }),
+    // Operating Payables (Transport, Fuel, Mill Rent, Loading Labour, Repairs)
+    db.expense.findMany({
+      where: {
+        amountDue: { gt: 0 },
+        ...(dateFilter ? { expenseDate: dateFilter } : {}),
+        ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
+      },
+      orderBy: { expenseDate: 'asc' },
+    }),
+  ])
+
+  let sumIncurred = 0
+  let sumPaid = 0
+  let sumDue = 0
+  let tradeDue = 0
+  let externalMillDue = 0
+  let operatingExpenseDue = 0
+
+  const rows: PayablesReportRow[] = []
+
+  // Map Trade Purchases
+  for (const p of purchases) {
+    const isExtMill = p.supplier?.contactType === 'EXTERNAL_MILL'
+    const payableType: 'TRADE_SUPPLIER' | 'EXTERNAL_MILL' = isExtMill ? 'EXTERNAL_MILL' : 'TRADE_SUPPLIER'
+
+    if (filters.type && filters.type !== 'ALL' && filters.type !== payableType) {
+      continue
+    }
+
+    const inc = Number(p.totalAmount)
+    const paid = Number(p.amountPaid)
+    const due = Number(p.amountDue)
+
+    sumIncurred += inc
+    sumPaid += paid
+    sumDue += due
+    if (isExtMill) {
+      externalMillDue += due
+    } else {
+      tradeDue += due
+    }
+
+    rows.push({
+      id: p.id,
+      type: payableType,
+      partyName: p.supplier?.name || 'Trade Supplier',
+      contactId: p.supplierId,
+      reference: p.purchaseNumber,
+      incurredDate: p.purchaseDate,
+      categoryOrVariety: p.variety,
+      amountIncurred: Math.round(inc * 100) / 100,
+      amountPaid: Math.round(paid * 100) / 100,
+      amountDue: Math.round(due * 100) / 100,
+      paymentStatus: p.paymentStatus,
+      dueDate: null,
+    })
+  }
+
+  // Map Operating Expenses
+  for (const e of expenses) {
+    if (filters.type && filters.type !== 'ALL' && filters.type !== 'OPERATING_EXPENSE') {
+      continue
+    }
+
+    const inc = Number(e.amount)
+    const paid = Number(e.amountPaid)
+    const due = Number(e.amountDue)
+
+    sumIncurred += inc
+    sumPaid += paid
+    sumDue += due
+    operatingExpenseDue += due
+
+    rows.push({
+      id: e.id,
+      type: 'OPERATING_EXPENSE',
+      partyName: e.description || e.category,
+      contactId: null,
+      reference: e.category,
+      incurredDate: e.expenseDate,
+      categoryOrVariety: e.category,
+      amountIncurred: Math.round(inc * 100) / 100,
+      amountPaid: Math.round(paid * 100) / 100,
+      amountDue: Math.round(due * 100) / 100,
+      paymentStatus: e.paymentStatus,
+      dueDate: null,
+    })
+  }
+
+  rows.sort((a, b) => b.amountDue - a.amountDue)
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      payablesCount: rows.length,
+      totalIncurred: Math.round(sumIncurred * 100) / 100,
+      totalPaid: Math.round(sumPaid * 100) / 100,
+      totalDue: Math.round(sumDue * 100) / 100,
+      tradeDue: Math.round(tradeDue * 100) / 100,
+      externalMillDue: Math.round(externalMillDue * 100) / 100,
+      operatingExpenseDue: Math.round(operatingExpenseDue * 100) / 100,
+    },
+    payables: rows,
+  }
+}
+
+/**
+ * 16. PURCHASE PAYMENT REPORT
+ */
+export async function getPurchasePaymentReport(filters: { supplierId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PurchasePaymentReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const payments = await db.purchasePayment.findMany({
+    where: {
+      ...(dateFilter ? { paymentDate: dateFilter } : {}),
+      ...(filters.paymentMethod && filters.paymentMethod !== 'ALL' ? { paymentMethod: filters.paymentMethod as PaymentMethod } : {}),
+      ...(filters.supplierId ? { purchase: { supplierId: filters.supplierId } } : {}),
+    },
+    include: {
+      purchase: {
+        select: {
+          id: true,
+          purchaseNumber: true,
+          totalAmount: true,
+          amountDue: true,
+          supplier: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { paymentDate: 'desc' },
+    take: 200,
+  })
+
+  let sumAmount = 0
+  const rows: PurchasePaymentReportRow[] = payments.map((p) => {
+    const amt = Number(p.amount)
+    sumAmount += amt
+
+    return {
+      id: p.id,
+      paymentDate: p.paymentDate,
+      purchaseId: p.purchaseId,
+      purchaseNumber: p.purchase?.purchaseNumber || 'Purchase',
+      supplierName: p.purchase?.supplier?.name || 'Unknown Supplier',
+      purchaseTotalAmount: Number(p.purchase?.totalAmount || 0),
+      paymentAmount: Math.round(amt * 100) / 100,
+      paymentMethod: p.paymentMethod,
+      reference: null,
+      notes: p.notes,
+      remainingPayable: Number(p.purchase?.amountDue || 0),
+    }
+  })
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      paymentsCount: rows.length,
+      totalAmountPaid: Math.round(sumAmount * 100) / 100,
+    },
+    payments: rows,
+  }
+}
+
+/**
+ * 17. SALES PAYMENT REPORT
+ */
+export async function getSalesPaymentReport(filters: { customerId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<SalesPaymentReportData> {
+  const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
+  const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
+
+  const payments = await db.salePayment.findMany({
+    where: {
+      ...(dateFilter ? { paymentDate: dateFilter } : {}),
+      ...(filters.paymentMethod && filters.paymentMethod !== 'ALL' ? { paymentMethod: filters.paymentMethod as PaymentMethod } : {}),
+      ...(filters.customerId ? { sale: { customerId: filters.customerId } } : {}),
+    },
+    include: {
+      sale: {
+        select: {
+          id: true,
+          saleNumber: true,
+          totalAmount: true,
+          amountDue: true,
+          customer: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { paymentDate: 'desc' },
+    take: 200,
+  })
+
+  let sumAmount = 0
+  const rows: SalesPaymentReportRow[] = payments.map((p) => {
+    const amt = Number(p.amount)
+    sumAmount += amt
+
+    return {
+      id: p.id,
+      paymentDate: p.paymentDate,
+      saleId: p.saleId,
+      saleNumber: p.sale?.saleNumber || 'Sale',
+      customerName: p.sale?.customer?.name || 'Unknown Customer',
+      saleTotalAmount: Number(p.sale?.totalAmount || 0),
+      paymentAmount: Math.round(amt * 100) / 100,
+      paymentMethod: p.paymentMethod,
+      reference: null,
+      notes: p.notes,
+      remainingReceivable: Number(p.sale?.amountDue || 0),
+    }
+  })
+
+  return {
+    period: filters.period || 'ALL_TIME',
+    dateRange,
+    totals: {
+      paymentsCount: rows.length,
+      totalAmountReceived: Math.round(sumAmount * 100) / 100,
+    },
+    payments: rows,
+  }
+}
+
+/**
+ * 18. UNSOLD STOCK MARKET VALUATION REPORT
+ */
+export async function getUnsoldStockValuationReport(): Promise<UnsoldStockValuationReportData> {
+  const valuation = await getInventoryValuation()
+
+  const items: UnsoldStockValuationReportRow[] = valuation.items.map((v) => ({
+    stockId: v.stockId,
+    storageLocationName: v.storageLocation,
+    variety: v.variety,
+    status: v.status,
+    quality: v.quality,
+    sizeGrade: v.sizeGrade,
+    quantityKg: Math.round(v.quantityKg * 100) / 100,
+    equivalentBags: Math.round(v.equivalentBags * 100) / 100,
+    minPricePerBag: v.minRatePerBag,
+    maxPricePerBag: v.maxRatePerBag,
+    minValuation: v.minValuation,
+    maxValuation: v.maxValuation,
+    avgValuation: v.avgValuation,
+    effectiveDate: v.applicablePrice?.effectiveDate || null,
+    priceStatus: v.hasPrice ? 'PRICED' : 'UNPRICED',
+  }))
+
+  return {
+    totals: {
+      totalLotsCount: valuation.items.length,
+      valuedLotsCount: valuation.valuedLotsCount,
+      unvaluedLotsCount: valuation.unvaluedLotsCount,
+      totalKg: Math.round(valuation.totalUnsoldKg * 100) / 100,
+      totalBags: Math.round(valuation.totalUnsoldBags * 100) / 100,
+      totalMinValuation: Math.round(valuation.totalMinValuation * 100) / 100,
+      totalMaxValuation: Math.round(valuation.totalMaxValuation * 100) / 100,
+      totalAvgValuation: Math.round(((valuation.totalMinValuation + valuation.totalMaxValuation) / 2) * 100) / 100,
+    },
+    items,
+  }
+}
+
+

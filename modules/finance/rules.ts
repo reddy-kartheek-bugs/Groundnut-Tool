@@ -27,6 +27,7 @@ export const createExpenseSchema = z
     reference: z.string().trim().optional().nullable(),
     notes: z.string().trim().optional().nullable(),
     procurementTripId: z.string().trim().optional().nullable(),
+    workerId: z.string().trim().optional().nullable(),
   })
   .refine(
     (data) => {

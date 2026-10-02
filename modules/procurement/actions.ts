@@ -10,6 +10,7 @@ import {
   createPurchaseSchema,
   recordPurchasePaymentSchema,
   createProcurementTripSchema,
+  updateProcurementTripSchema,
 } from './rules'
 
 export type ActionState = {
@@ -548,6 +549,8 @@ export async function createProcurementTripAction(
     village: (formData.get('village') as string) || '',
     vehicle: (formData.get('vehicle') as string) || null,
     driver: (formData.get('driver') as string) || null,
+    fuelIncluded: formData.get('fuelIncluded') === 'true' || formData.get('fuelIncluded') === 'on',
+    driverIncluded: formData.get('driverIncluded') === 'true' || formData.get('driverIncluded') === 'on',
     status: (formData.get('status') as 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED') || 'COMPLETED',
     notes: (formData.get('notes') as string) || null,
   }
@@ -570,6 +573,8 @@ export async function createProcurementTripAction(
         village: validated.data.village.trim(),
         vehicle: validated.data.vehicle?.trim() || null,
         driver: validated.data.driver?.trim() || null,
+        fuelIncluded: validated.data.fuelIncluded,
+        driverIncluded: validated.data.driverIncluded,
         status: validated.data.status,
         notes: validated.data.notes?.trim() || null,
       },
@@ -582,6 +587,56 @@ export async function createProcurementTripAction(
   } catch (err: unknown) {
     console.error('Error creating procurement trip:', err)
     return { error: err instanceof Error ? err.message : 'Failed to create procurement trip.' }
+  }
+}
+
+export async function updateProcurementTripAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  await requireAuth()
+
+  const rawData = {
+    tripId: (formData.get('tripId') as string) || '',
+    tripDate: (formData.get('tripDate') as string) || '',
+    village: (formData.get('village') as string) || '',
+    vehicle: (formData.get('vehicle') as string) || null,
+    driver: (formData.get('driver') as string) || null,
+    fuelIncluded: formData.get('fuelIncluded') === 'true' || formData.get('fuelIncluded') === 'on',
+    driverIncluded: formData.get('driverIncluded') === 'true' || formData.get('driverIncluded') === 'on',
+    status: (formData.get('status') as 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED') || 'COMPLETED',
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = updateProcurementTripSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+    }
+  }
+
+  try {
+    const trip = await db.procurementTrip.update({
+      where: { id: validated.data.tripId },
+      data: {
+        tripDate: new Date(validated.data.tripDate),
+        village: validated.data.village.trim(),
+        vehicle: validated.data.vehicle?.trim() || null,
+        driver: validated.data.driver?.trim() || null,
+        fuelIncluded: validated.data.fuelIncluded,
+        driverIncluded: validated.data.driverIncluded,
+        status: validated.data.status,
+        notes: validated.data.notes?.trim() || null,
+      },
+    })
+
+    revalidatePath('/purchases/trips')
+    revalidatePath(`/purchases/trips/${trip.id}`)
+    revalidatePath('/purchases/villages')
+    return { success: true, tripId: trip.id }
+  } catch (err: unknown) {
+    console.error('Error updating procurement trip:', err)
+    return { error: err instanceof Error ? err.message : 'Failed to update procurement trip.' }
   }
 }
 

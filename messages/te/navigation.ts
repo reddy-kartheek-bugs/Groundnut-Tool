@@ -18,6 +18,7 @@ export const navigation = {
   calendar: 'క్యాలెండర్',
   reports: 'నివేదికలు',
   settings: 'సెట్టింగ్‌లు',
+  alerts: 'హెచ్చరికలు',
   users: 'వినియోగదారులు',
   logout: 'లాగ్ అవుట్',
   ownerAdmin: 'యజమాని / అడ్మిన్',

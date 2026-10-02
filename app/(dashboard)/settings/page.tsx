@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages } from 'lucide-react'
+import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages, Bell } from 'lucide-react'
 import { requireAdmin } from '@/lib/auth'
 import { getReferenceBagWeights } from '@/modules/settings/queries'
 import { getActiveAdminCount } from '@/modules/users/queries'
@@ -19,13 +19,20 @@ export default async function SettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
+      <div className="flex items-center gap-2 border-b border-[#DDD8C9] pb-3 flex-wrap">
         <Link
           href="/settings"
           className="px-4 py-2 rounded-xl text-xs font-bold text-[#3F6B3A] bg-[#FFFDF7] border border-[#DDD8C9] shadow-xs flex items-center gap-2"
         >
           <Scale className="w-4 h-4 text-[#3F6B3A]" />
           <span>{t('settings.refWeightsTitle')}</span>
+        </Link>
+        <Link
+          href="/settings/notifications"
+          className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:text-[#283128] hover:bg-[#FFFDF7] border border-transparent hover:border-[#DDD8C9] transition-all flex items-center gap-2"
+        >
+          <Bell className="w-4 h-4 text-[#65705F]" />
+          <span>{t('alerts.settings.title')}</span>
         </Link>
         <Link
           href="/settings/users"
@@ -92,6 +99,31 @@ export default async function SettingsPage() {
               </div>
               <p className="text-xs text-[#65705F] mt-0.5">
                 {t('settings.userManagementSubtitle')}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-[#65705F] group-hover:text-[#3F6B3A] group-hover:translate-x-0.5 transition-all" />
+        </div>
+      </Link>
+
+      {/* Quick Navigation Card to Notification Settings */}
+      <Link
+        href="/settings/notifications"
+        className="block p-5 bg-[#FFFDF7] hover:bg-[#FAF7EE] border border-[#DDD8C9] hover:border-[#3F6B3A] rounded-2xl shadow-xs transition-all group cursor-pointer"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#3F6B3A]/10 text-[#3F6B3A] flex items-center justify-center group-hover:bg-[#3F6B3A] group-hover:text-white transition-colors">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-[#283128] group-hover:text-[#3F6B3A] transition-colors">
+                  {t('alerts.settings.title')}
+                </span>
+              </div>
+              <p className="text-xs text-[#65705F] mt-0.5">
+                {t('alerts.settings.subtitle')}
               </p>
             </div>
           </div>

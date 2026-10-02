@@ -20,6 +20,7 @@ import {
   Store,
   Settings,
   Receipt,
+  Bell,
   ChevronDown,
   ChevronUp,
   Info,
@@ -47,6 +48,7 @@ const navItems = [
   { key: 'expenses', name: 'Expenses', href: '/expenses', icon: Receipt },
   { key: 'tasks', name: 'Tasks', href: '/tasks', icon: CalendarCheck },
   { key: 'reports', name: 'Reports', href: '/reports', icon: BarChart3 },
+  { key: 'alerts', name: 'Alerts', href: '/alerts', icon: Bell },
   { key: 'settings', name: 'Settings', href: '/settings', icon: Settings },
 ]
 
@@ -54,10 +56,12 @@ export default function DashboardShell({
   children,
   userName,
   userRole = 'ADMIN',
+  unreadAlertCount = 0,
 }: {
   children: React.ReactNode
   userName: string
   userRole?: 'ADMIN' | 'DATA_ENTRY'
+  unreadAlertCount?: number
 }) {
   const pathname = usePathname()
   const { t } = useTranslation()
@@ -180,7 +184,22 @@ export default function DashboardShell({
         </div>
 
         {/* Right Section: Language Switcher, User profile & Logout */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Header Alerts Bell */}
+          <Link
+            href="/alerts"
+            className="relative p-2 text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-lg transition-colors cursor-pointer"
+            title={t('navigation.alerts')}
+            aria-label={t('navigation.alerts')}
+          >
+            <Bell className="w-5 h-5" />
+            {unreadAlertCount > 0 ? (
+              <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#C8943D] rounded-full ring-2 ring-white">
+                {unreadAlertCount > 9 ? '9+' : unreadAlertCount}
+              </span>
+            ) : null}
+          </Link>
+
           {/* Header Language Switcher */}
           <div className="hidden sm:flex items-center">
             <LanguageSwitcher variant="pill" showIcon={true} />
@@ -270,11 +289,26 @@ export default function DashboardShell({
 
                 {/* Text Label: Always visible on mobile, hidden on desktop only when sidebar is collapsed */}
                 <span className={cn(
-                  'truncate',
+                  'truncate flex-1',
                   isSidebarCollapsed && 'md:hidden'
                 )}>
                   {itemLabel}
                 </span>
+
+                {item.key === 'alerts' && unreadAlertCount > 0 ? (
+                  <span className={cn(
+                    'px-1.5 py-0.5 text-[10px] font-bold rounded-full',
+                    isActive ? 'bg-white text-[#3F6B3A]' : 'bg-[#C8943D] text-white',
+                    isSidebarCollapsed && 'md:hidden'
+                  )}>
+                    {unreadAlertCount > 99 ? '99+' : unreadAlertCount}
+                  </span>
+                ) : null}
+
+                {/* Collapsed dot for alerts */}
+                {item.key === 'alerts' && unreadAlertCount > 0 && isSidebarCollapsed && (
+                  <span className="hidden md:block absolute top-2 right-2 w-2 h-2 rounded-full bg-[#C8943D]" />
+                )}
 
                 {/* Floating Tooltip when Collapsed (Desktop only) */}
                 {isSidebarCollapsed && (

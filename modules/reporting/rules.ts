@@ -15,7 +15,7 @@ export interface ResolvedDateRange {
  * to ensure all transactions within the calendar days are captured.
  */
 export function resolveDateRange(
-  period: ReportPeriod = 'THIS_MONTH',
+  period: ReportPeriod = 'ALL_TIME',
   startDateStr?: string,
   endDateStr?: string
 ): ResolvedDateRange {
@@ -93,12 +93,10 @@ export function resolveDateRange(
     return { start, end, label }
   }
 
-  // Fallback to THIS_MONTH
-  const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0)
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999)
+  // Fallback to ALL_TIME
   return {
-    start,
-    end,
-    label: `This Month (${now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })})`,
+    start: null,
+    end: null,
+    label: 'All Recorded Time',
   }
 }

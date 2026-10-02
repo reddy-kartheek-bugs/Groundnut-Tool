@@ -384,6 +384,9 @@ export type VillageSummaryItem = {
   avgKernelPercentage: number | null
   qualityBreakdown: Record<string, number>
   latestPurchaseDate: Date | null
+  tripsCount: number
+  totalTripCost: number
+  avgTripCostPerKg: number | null
 }
 
 export async function getVillagesProcurementSummary(options?: {
@@ -480,6 +483,28 @@ export async function getVillagesProcurementSummary(options?: {
     }
   }
 
+  // Aggregate procurement trips & attributable operating costs by village
+  const trips = await db.procurementTrip.findMany({
+    include: {
+      expenses: {
+        select: { amount: true },
+      },
+    },
+  })
+
+  const tripStatsByVillage = new Map<string, { tripsCount: number; totalTripCost: number }>()
+  for (const t of trips) {
+    const vKey = t.village.trim()
+    let cost = 0
+    for (const exp of t.expenses) {
+      cost += Number(exp.amount)
+    }
+    const curr = tripStatsByVillage.get(vKey) || { tripsCount: 0, totalTripCost: 0 }
+    curr.tripsCount += 1
+    curr.totalTripCost += cost
+    tripStatsByVillage.set(vKey, curr)
+  }
+
   let result: VillageSummaryItem[] = Array.from(villageMap.values()).map((v) => {
     const avgRatePerBag =
       v.totalEquivalentBags > 0
@@ -488,6 +513,12 @@ export async function getVillagesProcurementSummary(options?: {
     const avgKernelPercentage =
       v.sampleTestedCount > 0
         ? Math.round((v.totalKernelPercentage / v.sampleTestedCount) * 100) / 100
+        : null
+
+    const tripStats = tripStatsByVillage.get(v.village) || { tripsCount: 0, totalTripCost: 0 }
+    const avgTripCostPerKg =
+      v.totalWeightKg > 0 && tripStats.totalTripCost > 0
+        ? Math.round((tripStats.totalTripCost / v.totalWeightKg) * 100) / 100
         : null
 
     return {
@@ -504,6 +535,9 @@ export async function getVillagesProcurementSummary(options?: {
       avgKernelPercentage,
       qualityBreakdown: v.qualityBreakdown,
       latestPurchaseDate: v.latestPurchaseDate,
+      tripsCount: tripStats.tripsCount,
+      totalTripCost: Math.round(tripStats.totalTripCost * 100) / 100,
+      avgTripCostPerKg,
     }
   })
 

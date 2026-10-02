@@ -660,18 +660,34 @@ export default async function PurchaseProfitabilityPage({ params }: PurchaseProf
                   ))}
                 </div>
 
-                <div className="pt-2 flex justify-between items-center text-xs font-bold">
-                  <span className="text-[#65705F]">
-                    {isTelugu ? 'ఈ కొనుగోలుకు వర్తించిన ఖర్చు:' : 'Allocated Procurement Cost:'}
-                  </span>
-                  <span className="text-sm font-black text-[#8A5A32]">
-                    ₹{procurementCosts.allocatedCost.toLocaleString('en-IN')}
-                  </span>
-                </div>
+                {procurementCosts.allocationUnavailable ? (
+                  <div className="pt-2 p-2.5 rounded-lg bg-[#FAF4E6] border border-[#E8D5AC] text-xs">
+                    <div className="flex items-center justify-between font-bold text-[#8A5A32]">
+                      <span>{isTelugu ? 'ఈ కొనుగోలుకు ఖర్చు కేటాయింపు:' : 'Purchase-Level Cost Allocation:'}</span>
+                      <span className="px-2 py-0.5 rounded text-[10px] uppercase font-bold bg-[#E8D5AC]/40 border border-[#C8943D]/50 text-[#8A5A32]">
+                        {isTelugu ? 'అందుబాటులో లేదు' : 'Unavailable'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#65705F] mt-1">
+                      {procurementCosts.allocationNote}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="pt-2 flex justify-between items-center text-xs font-bold">
+                      <span className="text-[#65705F]">
+                        {isTelugu ? 'ఈ కొనుగోలుకు వర్తించిన ఖర్చు:' : 'Allocated Procurement Cost:'}
+                      </span>
+                      <span className="text-sm font-black text-[#8A5A32]">
+                        ₹{procurementCosts.allocatedCost.toLocaleString('en-IN')}
+                      </span>
+                    </div>
 
-                <p className="text-[11px] text-[#65705F] bg-[#FFFDF7] p-2 rounded-lg border border-[#DDD8C9]/60">
-                  {procurementCosts.allocationNote}
-                </p>
+                    <p className="text-[11px] text-[#65705F] bg-[#FFFDF7] p-2 rounded-lg border border-[#DDD8C9]/60">
+                      {procurementCosts.allocationNote}
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <div className="text-center py-6 text-xs text-[#65705F]">

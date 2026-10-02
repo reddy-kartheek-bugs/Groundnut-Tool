@@ -198,10 +198,12 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
                   <th className="py-3 px-4">Village Name</th>
                   <th className="py-3 px-4 text-center">Farmers</th>
                   <th className="py-3 px-4 text-center">Purchases</th>
+                  <th className="py-3 px-4 text-center">Trips</th>
                   <th className="py-3 px-4 text-right">Total Volume</th>
                   <th className="py-3 px-4 text-right">Avg Rate / Bag</th>
                   <th className="py-3 px-4 text-right">100g Pod Yield</th>
                   <th className="py-3 px-4 text-right">Total Spend</th>
+                  <th className="py-3 px-4 text-right">Trip Cost</th>
                   <th className="py-3 px-4">Latest Procurement</th>
                   <th className="py-3 px-3 text-center">Action</th>
                 </tr>
@@ -232,6 +234,16 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
 
                     <td className="py-3 px-4 text-center font-bold text-[#283128]">
                       {v.totalPurchases}
+                    </td>
+
+                    <td className="py-3 px-4 text-center font-bold text-[#283128]">
+                      {v.tripsCount > 0 ? (
+                        <span className="px-2 py-0.5 bg-[#EBF2E8] border border-[#C6DCC3] rounded text-xs text-[#3F6B3A]">
+                          {v.tripsCount}
+                        </span>
+                      ) : (
+                        <span className="text-[#65705F]/60">0</span>
+                      )}
                     </td>
 
                     <td className="py-3 px-4 text-right font-medium">
@@ -270,6 +282,23 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
 
                     <td className="py-3 px-4 text-right font-bold text-[#283128]">
                       ₹{v.totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    </td>
+
+                    <td className="py-3 px-4 text-right font-medium text-[#8A5A32]">
+                      {v.totalTripCost > 0 ? (
+                        <div>
+                          <span className="font-bold block">
+                            ₹{v.totalTripCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          </span>
+                          {v.avgTripCostPerKg !== null && (
+                            <span className="text-[10px] text-[#65705F] block">
+                              ≈ ₹{v.avgTripCostPerKg.toFixed(2)}/kg
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[#65705F]/60">—</span>
+                      )}
                     </td>
 
                     <td className="py-3 px-4 text-xs text-[#65705F]">

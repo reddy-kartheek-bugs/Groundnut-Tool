@@ -50,8 +50,12 @@ Aggregates sourcing history by village origin:
 Field procurement runs coordinate sourcing across multiple farmers in a village/mandi:
 - Tracks vehicle, driver, trip date, and status (PLANNED, IN_PROGRESS, COMPLETED, CANCELLED)
 - Aggregates multiple individual farmer purchases into a unified trip view
-- Directly tracks trip operating expenses (transport freight, hamali/loading labour, fuel, driver bhatta)
-- Calculates all-in landed trip cost (`totalPurchaseAmount + totalOperatingExpenses`) and landed cost per bag
+- Segregates Groundnut Purchase Value (direct farmer payable) from Trip Operating Expenses (transport, fuel, driver, loading labour)
+- Vehicle hire terms: tracks whether vehicle rental already includes fuel (`fuelIncluded`) and driver (`driverIncluded`) to avoid double-charging
+- Loading labour (Hamali): links specific workers, tracks bags handled and bag rates, with strict separation between wages incurred vs. wages paid
+- Multi-purchase allocation rule: When a trip contains multiple purchases, artificial allocation formulas (FIFO, equal split, proportional KG/value) are strictly prohibited. Trip costs are tracked and analyzed at the trip level, and individual purchase profitability explicitly flags "Purchase-level allocation unavailable". Only sole-purchase trips attribute 100% of trip costs directly.
+- Analytical unit metrics: Actual KG is the source of truth; derived 43 KG raw reference bags; Cost/KG (`totalTripCost / totalPurchasedKg`); Cost/Ref Bag (`totalTripCost / (totalPurchasedKg / 43)`); All-in landed outlay (`totalPurchaseValue + totalTripCost`)
+- Incurred vs. Paid: Unsettled trip operating liabilities are tracked in Money / To Pay operating payables ledger.
 
 ## Raw sampling (100g Pod Sample Testing)
 Physical 100g raw pod cracking sample is captured at purchase weighment to measure kernel yield:
@@ -132,9 +136,40 @@ A raw purchase sold raw is an explicitly unresolved edge case if its profit trea
 ## Dashboard and reports
 Dashboard emphasizes money to receive, money to pay, raw stock, processed stock, today's work, processing and payment follow-ups. A separate cash-position feature is not a confirmed requirement.
 
-Reports include purchases, sales, stock, processing, profit/business insights, customer outstanding, supplier outstanding, expenses and worker payments. Exports: Excel, PDF, CSV.
+Reports are organized into 6 business domain categories covering 20 authoritative reports:
+1. **Profit & Margins**: Net Operational Margin (Accrual P&L), Purchase-to-Sale Traceable Profit (Realized Margin), and Unsold Stock Market Valuation (point-in-time pricing, strictly not recognized as realized profit).
+2. **Procurement & Sourcing**: Purchases Register, Sourcing Villages Intelligence, Supplier/Farmer Procurement Register, and Procurement Trip Cost Analysis.
+3. **Sales & Receivables**: Sales Register, Sales Collections History, and Customer Receivables / Aging.
+4. **Stock & Traceability**: Raw Stock Register, Processed Stock Register, Stock Movement Register, and End-to-End Audit Traceability.
+5. **Processing & Milling**: Processing Runs Register and Output & By-products (Kernel / Husk) Register.
+6. **Expenses & Cashflow**: Operating Expenses Register, Combined Payables Register, and Supplier Purchase Payments.
 
-Do not invent farmer/customer/supplier performance scores or rankings. Preserve raw data for future analysis.
+All reports enforce:
+- Authoritative server-side calculations (reusing domain modules; no duplicate or fabricated accounting).
+- Date range filtering (Today, This Week, This Month, All Time, Custom) and contextual filters (supplier, customer, village, mill, storage, etc.).
+- Role-based server-side security (ADMIN-only for both UI access and CSV downloads).
+- Full bilingual English and Telugu localization.
+- RFC 4180 CSV export with UTF-8 BOM encoding for seamless Excel compatibility.
+- Do not invent farmer/customer/supplier performance scores or rankings. Preserve raw data for future analysis.
+
+## Push Notifications & Business Alerts
+The system implements a dual-layer notification architecture:
+1. **In-App Business Alerts**: Full alert center (`/alerts`), header bell icon with unread badge, and dashboard priorities integration. Operates 100% reliably even if push notifications are denied or unsupported.
+2. **PWA Web Push Notifications**: Standards-based Web Push utilizing the service worker (`public/sw.js`). Supports multi-device registration per user and automatically purges stale/unregistered endpoints (HTTP 404/410).
+
+Confirmed rules:
+- **Authoritative Data Reuse**: Never duplicate calculations. Reuses existing follow-up queries (`modules/finance/follow-up-queries.ts`), task queries (`modules/tasks/queries.ts`), inventory states, and processing statuses.
+- **Payment & Due Date Alerts**:
+  - Customer payment due today or overdue.
+  - Supplier payment due today or overdue.
+  - Expense due today or overdue (strictly quotes outstanding amount = incurred - paid; never claims total expense is unpaid).
+- **Task Alerts**: Reminders for pending tasks due today or overdue.
+- **Stock Alerts**: Only triggered if an explicit threshold is configured in `SystemSetting` (`LOW_STOCK_THRESHOLD_BAGS`). If unconfigured, no arbitrary threshold is fabricated.
+- **Processing Alerts**: Planned or pending processing runs.
+- **Deterministic Deduplication**: Unique compound key `[userId, eventKey]` ensures zero spam. Repeated dashboard visits or background checks never generate duplicate alerts.
+- **Role Isolation**: Server-side enforced. ADMIN receives financial amounts and operational alerts. DATA_ENTRY operators receive only operational alerts, strictly excluding sensitive monetary totals.
+- **Read State**: Tracked per user (`isRead`, `readAt`). One user reading an alert does not affect another user's alert status.
+- **Localization**: Full bilingual English and Telugu localization across all alerts, filters, and notification settings.
 
 ## Auditability
 Important mutations preserve actor, timestamp and affected change information where appropriate. Stock adjustments require a reason. Never silently destroy financial or stock history.
