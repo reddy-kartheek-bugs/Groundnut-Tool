@@ -21,7 +21,6 @@ import {
   sendTestPushNotificationAction,
 } from '@/modules/alerts/actions'
 import {
-  isPushSupported,
   getNotificationPermission,
   subscribeToPush,
   unsubscribeFromPush,
@@ -49,7 +48,10 @@ export default function NotificationSettingsView({
   const [deviceCount, setDeviceCount] = useState(activeDeviceCount)
 
   useEffect(() => {
-    setPermissionState(getNotificationPermission())
+    const handle = requestAnimationFrame(() => {
+      setPermissionState(getNotificationPermission())
+    })
+    return () => cancelAnimationFrame(handle)
   }, [])
 
   const handleTogglePush = () => {

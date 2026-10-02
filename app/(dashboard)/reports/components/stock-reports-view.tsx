@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Info,
   CheckCircle2,
-  Calendar,
 } from 'lucide-react'
 import { formatCurrency, formatWeight } from '@/lib/utils'
 import {

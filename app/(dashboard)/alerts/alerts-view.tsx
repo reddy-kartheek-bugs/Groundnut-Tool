@@ -24,10 +24,10 @@ import { useTranslation } from '@/lib/i18n/context'
 
 interface AlertsViewProps {
   initialAlerts: BusinessAlertItem[]
-  summary: AlertSummary
+  summary?: AlertSummary
 }
 
-export default function AlertsView({ initialAlerts, summary }: AlertsViewProps) {
+export default function AlertsView({ initialAlerts }: AlertsViewProps) {
   const { t } = useTranslation()
   const [alerts, setAlerts] = useState<BusinessAlertItem[]>(initialAlerts)
   const [selectedStatus, setSelectedStatus] = useState<'UNREAD' | 'ALL' | 'READ'>('UNREAD')

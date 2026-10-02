@@ -151,7 +151,7 @@ self.addEventListener('push', (event) => {
   let data = {}
   try {
     data = event.data.json()
-  } catch (e) {
+  } catch {
     data = { body: event.data.text() }
   }
 

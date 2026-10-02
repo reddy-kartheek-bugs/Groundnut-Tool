@@ -1,4 +1,4 @@
-import { Cog, Scale, Package, Layers } from 'lucide-react'
+import { Scale, Package, Layers } from 'lucide-react'
 import { formatWeight } from '@/lib/utils'
 import { ProcessingOutputReportData } from '@/modules/reporting/types'
 

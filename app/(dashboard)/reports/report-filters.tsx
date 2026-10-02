@@ -68,7 +68,6 @@ export default function ReportFilters({
   const millType = searchParams.get('millType') || 'ALL'
   const paymentStatus = searchParams.get('paymentStatus') || 'ALL'
   const category = searchParams.get('category') || 'ALL'
-  const status = searchParams.get('status') || 'ALL'
   const village = searchParams.get('village') || ''
   const vehicle = searchParams.get('vehicle') || ''
   const driver = searchParams.get('driver') || ''
@@ -117,7 +116,13 @@ export default function ReportFilters({
     if (startDate && !params.has('startDate')) params.set('startDate', startDate)
     if (endDate && !params.has('endDate')) params.set('endDate', endDate)
 
-    window.location.href = `/api/reports/export?${params.toString()}`
+    const exportUrl = `/api/reports/export?${params.toString()}`
+    const link = document.createElement('a')
+    link.href = exportUrl
+    link.setAttribute('download', '')
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
   }
 
   function handleReset() {

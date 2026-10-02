@@ -1,12 +1,8 @@
 import {
-  CreditCard,
   DollarSign,
   AlertCircle,
   CheckCircle2,
-  Calendar,
-  Building,
   Receipt,
-  ShoppingBag,
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import {
