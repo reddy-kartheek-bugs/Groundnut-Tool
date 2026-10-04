@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 
 export type SettingsActionState = {
   error?: string
@@ -13,7 +14,7 @@ export async function updateReferenceBagWeightsAction(
   prevState: SettingsActionState | null,
   formData: FormData
 ): Promise<SettingsActionState> {
-  await requireAdmin()
+  const session = await requireAdmin()
 
   const rawBagWeightKg = parseFloat(formData.get('rawBagWeightKg') as string)
   const processedBagWeightKg = parseFloat(formData.get('processedBagWeightKg') as string)
@@ -39,6 +40,18 @@ export async function updateReferenceBagWeightsAction(
         create: { key: 'PROCESSED_REFERENCE_BAG_WEIGHT_KG', value: processedBagWeightKg.toString() },
       }),
     ])
+
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'UPDATE',
+      entityType: 'SETTINGS',
+      entityCode: 'REFERENCE_BAG_WEIGHTS',
+      description: `Reference bag weights updated: Raw ${rawBagWeightKg} KG, Processed ${processedBagWeightKg} KG`,
+      afterData: {
+        rawBagWeightKg,
+        processedBagWeightKg,
+      },
+    })
 
     revalidatePath('/settings')
     revalidatePath('/stock')

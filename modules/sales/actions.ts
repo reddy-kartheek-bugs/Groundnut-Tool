@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { requireAuth, requireAdmin } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   createSaleSchema,
   recordSalePaymentSchema,
@@ -77,11 +78,15 @@ export async function createSaleAction(
 
   // Calculate items with derived equivalent bags and item amounts based on stock state (raw vs processed)
   const processedItems = data.items.map((item) => {
-    const refBagWeight = item.stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+    let refBagWeight = item.stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+    if (item.referenceBagWeightKg && item.referenceBagWeightKg > 0) {
+      refBagWeight = item.referenceBagWeightKg
+    }
     const equivalentBags = calculateEquivalentBags(item.quantityKg, refBagWeight)
     const amount = calculateSaleItemAmount(equivalentBags, item.ratePerBag)
     return {
       ...item,
+      referenceBagWeightKg: refBagWeight,
       equivalentBags,
       amount,
     }
@@ -187,7 +192,10 @@ export async function createSaleAction(
           where: { id: stock.id },
         })
 
-        const stockRefWeight = updatedStock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+        const stockRefWeight = Number(
+          updatedStock.referenceBagWeightKg ||
+          (updatedStock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg)
+        )
         const updatedBags = calculateEquivalentBags(
           Number(updatedStock.quantityKg),
           stockRefWeight
@@ -233,6 +241,7 @@ export async function createSaleAction(
             sizeGrade: item.sizeGrade || (item.stockState === 'RAW' ? 'Ungraded' : 'Standard'),
             quantityKg: item.quantityKg,
             equivalentBags: item.equivalentBags,
+            referenceBagWeightKg: item.referenceBagWeightKg,
             ratePerBag: item.ratePerBag,
             amount: item.amount,
           },
@@ -241,7 +250,7 @@ export async function createSaleAction(
 
       // 4. Record Initial Payment if made
       if (initialPayment > 0 && data.initialPaymentMethod) {
-        await tx.salePayment.create({
+        const payment = await tx.salePayment.create({
           data: {
             saleId: sale.id,
             paymentDate: saleDate,
@@ -250,6 +259,20 @@ export async function createSaleAction(
             notes: 'Initial payment recorded at sale creation',
           },
         })
+
+        await recordAuditLog({
+          action: 'PAYMENT_CREATED',
+          entityType: 'PAYMENT',
+          entityId: payment.id,
+          entityCode: saleNumber,
+          description: `Initial payment of ₹${initialPayment} recorded for sale ${saleNumber} via ${data.initialPaymentMethod}`,
+          afterData: {
+            saleId: sale.id,
+            amount: initialPayment,
+            paymentMethod: data.initialPaymentMethod,
+            paymentDate: saleDate,
+          },
+        }, tx)
       }
 
       // 5. Auto-create follow-up task if balance is due
@@ -270,6 +293,24 @@ export async function createSaleAction(
           },
         })
       }
+
+      // 6. Audit log for Sale creation
+      await recordAuditLog({
+        action: 'CREATE',
+        entityType: 'SALE',
+        entityId: sale.id,
+        entityCode: saleNumber,
+        description: `Sale ${saleNumber} created for customer ${customer.name}, Total ₹${totalAmount}`,
+        afterData: {
+          saleNumber,
+          customerName: customer.name,
+          totalAmount,
+          amountPaid,
+          amountDue,
+          paymentStatus,
+          itemCount: processedItems.length,
+        },
+      }, tx)
     },
     { maxWait: 10000, timeout: 25000 }
   )
@@ -399,6 +440,26 @@ export async function recordSalePaymentAction(
           })
         }
       }
+
+      await recordAuditLog({
+        action: 'PAYMENT_CREATED',
+        entityType: 'PAYMENT',
+        entityId: data.saleId,
+        entityCode: sale.saleNumber,
+        description: `Payment of ₹${paymentAmount} recorded for sale ${sale.saleNumber} (${sale.customer.name}) via ${data.paymentMethod}. New balance: ₹${newAmountDue}`,
+        beforeData: {
+          amountPaid: sale.amountPaid,
+          amountDue: sale.amountDue,
+          paymentStatus: sale.paymentStatus,
+        },
+        afterData: {
+          paymentAmount,
+          paymentMethod: data.paymentMethod,
+          amountPaid: newTotalPaid,
+          amountDue: newAmountDue,
+          paymentStatus: newStatus,
+        },
+      }, tx)
     },
     { maxWait: 10000, timeout: 25000 }
   )
@@ -487,7 +548,11 @@ export async function recordSalesReturnAction(
       const returnNumber = `RET-${String(count + 1).padStart(5, '0')}`
 
       const stockState = (saleItem as unknown as { stockState?: 'RAW' | 'PROCESSED' }).stockState || 'PROCESSED'
-      const refWeight = stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+      const itemRefWeight = (saleItem as unknown as { referenceBagWeightKg?: unknown }).referenceBagWeightKg
+      const refWeight = Number(
+        itemRefWeight ||
+        (stockState === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg)
+      )
       const returnedBags = calculateEquivalentBags(data.quantityKg, refWeight)
       const ratePerBag = Number(saleItem.ratePerBag)
       const deductedAmount = calculateSaleItemAmount(returnedBags, ratePerBag)
@@ -504,8 +569,9 @@ export async function recordSalesReturnAction(
       })
 
       if (existingStock) {
+        const stockRef = Number(existingStock.referenceBagWeightKg || refWeight)
         const newKg = Number(existingStock.quantityKg) + data.quantityKg
-        const newBags = calculateEquivalentBags(newKg, refWeight)
+        const newBags = calculateEquivalentBags(newKg, stockRef)
         await tx.stock.update({
           where: { id: existingStock.id },
           data: {
@@ -523,6 +589,7 @@ export async function recordSalesReturnAction(
             status: stockState,
             quantityKg: data.quantityKg,
             equivalentBags: returnedBags,
+            referenceBagWeightKg: refWeight,
             notes: `Returned from sale ${sale.saleNumber}`,
           },
         })
@@ -572,6 +639,27 @@ export async function recordSalesReturnAction(
           paymentStatus: newPaymentStatus,
         },
       })
+
+      await recordAuditLog({
+        action: 'STOCK_MOVEMENT',
+        entityType: 'STOCK',
+        entityId: sale.id,
+        entityCode: returnNumber,
+        description: `Sales Return ${returnNumber} of ${data.quantityKg} KG (${returnedBags} bags) from sale ${sale.saleNumber}. Value deducted: ₹${deductedAmount}. Reason: ${data.reason}`,
+        beforeData: {
+          totalAmount: currentTotal,
+          amountDue: Number(sale.amountDue),
+          paymentStatus: sale.paymentStatus,
+        },
+        afterData: {
+          returnNumber,
+          quantityKg: data.quantityKg,
+          deductedAmount,
+          totalAmount: newTotalAmount,
+          amountDue: newAmountDue,
+          paymentStatus: newPaymentStatus,
+        },
+      }, tx)
     })
 
     revalidatePath(`/sales/${data.saleId}`)

@@ -29,6 +29,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  History,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
@@ -48,6 +49,7 @@ const navItems = [
   { key: 'expenses', name: 'Expenses', href: '/expenses', icon: Receipt },
   { key: 'tasks', name: 'Tasks', href: '/tasks', icon: CalendarCheck },
   { key: 'reports', name: 'Reports', href: '/reports', icon: BarChart3 },
+  { key: 'audit', name: 'Audit Log', href: '/audit', icon: History },
   { key: 'alerts', name: 'Alerts', href: '/alerts', icon: Bell },
   { key: 'settings', name: 'Settings', href: '/settings', icon: Settings },
 ]
@@ -115,7 +117,7 @@ export default function DashboardShell({
     })
   }
 
-  const adminOnlyPaths = ['/', '/reports', '/settings']
+  const adminOnlyPaths = ['/', '/reports', '/settings', '/audit']
   const visibleNavItems =
     userRole === 'DATA_ENTRY'
       ? navItems.filter((item) => !adminOnlyPaths.includes(item.href))

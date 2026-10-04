@@ -30,6 +30,7 @@ export const saleItemSchema = z.object({
   quality: z.string().min(1, 'Quality is required'),
   sizeGrade: z.string().default('Standard'),
   quantityKg: z.coerce.number().positive('Quantity must be greater than 0'),
+  referenceBagWeightKg: z.coerce.number().positive().optional().nullable(),
   ratePerBag: z.coerce.number().positive('Rate per bag must be greater than 0'),
 })
 

@@ -40,21 +40,13 @@ Raw Stock
 
 ## Units
 
-Raw reference bag:
+Actual KG is always the source of truth. Equivalent bags must be calculated from actual KG (`actual KG / referenceBagWeightKg`).
 
-43 KG
+- Raw stage (Up to Processing): Each purchase lot preserves its own purchase reference bag weight (e.g. 40kg, 42kg, 43kg, 45kg) as entered when bought. This weight is preserved throughout storage room transfers, stock adjustments, and partial processing deductions (so remaining bags do NOT revert to 43kg).
+- Processed stage (From Processing Onwards): Once processed/milled into kernels, everything is standardized into 50 KG per bag (`PROCESSED_REFERENCE_BAG_WEIGHT_KG`).
+- Sales: Raw groundnut sales default to the source stock lot's reference bag weight or allow editing per line item; processed sales use standard 50kg.
 
-Processed reference bag:
-
-50 KG
-
-Actual KG is always the source of truth.
-
-Equivalent bags must be calculated from actual KG.
-
-Never require manual equivalent-bag entry when it can be derived.
-
-Reference weights must be configurable by ADMIN.
+Never require manual equivalent-bag entry when it can be derived. Reference weights are configurable by ADMIN.
 
 ## Purchases
 

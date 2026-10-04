@@ -112,7 +112,7 @@ export const dashboard = {
   unprocessedPodsStorage: 'గోదాములో ఉన్న మిల్లింగ్ చేయని కాయలు',
   stockRoom: 'స్టాక్ రూమ్',
   settlementUnit: 'లెక్క కట్టే యూనిట్:',
-  equivBags43kg: '{count} బస్తాలు (43 కేజీల ప్రామాణికం)',
+  equivBags43kg: '{count} బస్తాలు (సమానమైనవి)',
   organizedAcrossRooms: 'స్టాక్ రూములలో భద్రపరచబడినవి',
   startMillingRun: 'మిల్లింగ్ ప్రారంభించండి →',
   processedGradedStock: 'ప్రాసెస్ చేసిన గ్రేడెడ్ పప్పు',

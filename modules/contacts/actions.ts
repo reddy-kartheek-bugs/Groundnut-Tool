@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import { contactSchema, CreateContactInput, ContactType } from './rules'
 
 export type ContactFormState = {
@@ -49,13 +50,27 @@ export async function createContactAction(
   }
 
   try {
-    await db.contact.create({
+    const contact = await db.contact.create({
       data: {
         name: validated.data.name,
         phone: validated.data.phone || null,
         location: validated.data.location || null,
         contactType: validated.data.contactType,
         notes: validated.data.notes || null,
+      },
+    })
+
+    await recordAuditLog({
+      action: 'CREATE',
+      entityType: 'CONTACT',
+      entityId: contact.id,
+      entityCode: contact.name,
+      description: `Contact created: ${contact.name} (${contact.contactType})`,
+      afterData: {
+        name: contact.name,
+        phone: contact.phone,
+        location: contact.location,
+        contactType: contact.contactType,
       },
     })
   } catch (error) {
@@ -93,6 +108,10 @@ export async function updateContactAction(
   }
 
   try {
+    const existing = await db.contact.findUnique({
+      where: { id: contactId },
+    })
+
     await db.contact.update({
       where: { id: contactId },
       data: {
@@ -101,6 +120,28 @@ export async function updateContactAction(
         location: validated.data.location || null,
         contactType: validated.data.contactType,
         notes: validated.data.notes || null,
+      },
+    })
+
+    await recordAuditLog({
+      action: 'UPDATE',
+      entityType: 'CONTACT',
+      entityId: contactId,
+      entityCode: validated.data.name,
+      description: `Contact updated: ${validated.data.name} (${validated.data.contactType})`,
+      beforeData: existing
+        ? {
+            name: existing.name,
+            phone: existing.phone,
+            location: existing.location,
+            contactType: existing.contactType,
+          }
+        : undefined,
+      afterData: {
+        name: validated.data.name,
+        phone: validated.data.phone,
+        location: validated.data.location,
+        contactType: validated.data.contactType,
       },
     })
   } catch (error) {
@@ -172,6 +213,21 @@ export async function quickCreateContactAction(data: {
         contactType: validated.data.contactType,
       },
     })
+
+    await recordAuditLog({
+      action: 'CREATE',
+      entityType: 'CONTACT',
+      entityId: contact.id,
+      entityCode: contact.name,
+      description: `Contact created: ${contact.name} (${contact.contactType})`,
+      afterData: {
+        name: contact.name,
+        phone: contact.phone,
+        location: contact.location,
+        contactType: contact.contactType,
+      },
+    })
+
     revalidatePath('/contacts')
     return {
       success: true,

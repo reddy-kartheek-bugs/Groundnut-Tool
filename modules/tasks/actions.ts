@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import { Priority, TaskStatus, TaskType } from '@prisma/client'
 import { createTaskSchema, updateTaskSchema } from './rules'
 
@@ -18,9 +19,24 @@ export async function completeTaskAction(taskId: string) {
   await requireAuth()
 
   try {
+    const existing = await db.task.findUnique({
+      where: { id: taskId },
+      select: { title: true, status: true },
+    })
+
     await db.task.update({
       where: { id: taskId },
       data: { status: 'DONE' },
+    })
+
+    await recordAuditLog({
+      action: 'STATUS_CHANGED',
+      entityType: 'TASK',
+      entityId: taskId,
+      entityCode: existing?.title,
+      description: `Task completed: "${existing?.title || taskId}"`,
+      beforeData: { status: existing?.status || 'PENDING' },
+      afterData: { status: 'DONE' },
     })
 
     revalidatePath('/')
@@ -39,9 +55,24 @@ export async function updateTaskStatusAction(
   await requireAuth()
 
   try {
+    const existing = await db.task.findUnique({
+      where: { id: taskId },
+      select: { title: true, status: true },
+    })
+
     await db.task.update({
       where: { id: taskId },
       data: { status: status as TaskStatus },
+    })
+
+    await recordAuditLog({
+      action: 'STATUS_CHANGED',
+      entityType: 'TASK',
+      entityId: taskId,
+      entityCode: existing?.title,
+      description: `Task "${existing?.title || taskId}" status changed from ${existing?.status} to ${status}`,
+      beforeData: { status: existing?.status },
+      afterData: { status },
     })
 
     revalidatePath('/')
@@ -96,7 +127,7 @@ export async function createTaskAction(
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (db as any).task.create({
+    const created = await (db as any).task.create({
       data: {
         title,
         dueDate: new Date(dueDate),
@@ -109,6 +140,20 @@ export async function createTaskAction(
         relatedPurchaseId: relatedPurchaseId && relatedPurchaseId.trim() !== '' ? relatedPurchaseId : null,
         relatedSaleId: relatedSaleId && relatedSaleId.trim() !== '' ? relatedSaleId : null,
         relatedExpenseId: relatedExpenseId && relatedExpenseId.trim() !== '' ? relatedExpenseId : null,
+      },
+    })
+
+    await recordAuditLog({
+      action: 'CREATE',
+      entityType: 'TASK',
+      entityId: created.id,
+      entityCode: title,
+      description: `Task created: "${title}" (Due: ${new Date(dueDate).toLocaleDateString('en-IN')})`,
+      afterData: {
+        title,
+        dueDate,
+        priority,
+        taskType,
       },
     })
   } catch (err) {
@@ -169,6 +214,10 @@ export async function updateTaskAction(
   } = parsed.data
 
   try {
+    const existing = await db.task.findUnique({
+      where: { id: taskId },
+    })
+
     await db.task.update({
       where: { id: taskId },
       data: {
@@ -182,6 +231,28 @@ export async function updateTaskAction(
         relatedContactId: relatedContactId && relatedContactId.trim() !== '' ? relatedContactId : null,
         relatedPurchaseId: relatedPurchaseId && relatedPurchaseId.trim() !== '' ? relatedPurchaseId : null,
         relatedSaleId: relatedSaleId && relatedSaleId.trim() !== '' ? relatedSaleId : null,
+      },
+    })
+
+    await recordAuditLog({
+      action: 'UPDATE',
+      entityType: 'TASK',
+      entityId: taskId,
+      entityCode: title,
+      description: `Task updated: "${title}"`,
+      beforeData: existing
+        ? {
+            title: existing.title,
+            dueDate: existing.dueDate,
+            priority: existing.priority,
+            status: existing.status,
+          }
+        : undefined,
+      afterData: {
+        title,
+        dueDate,
+        priority,
+        status,
       },
     })
   } catch (err) {
@@ -199,8 +270,21 @@ export async function deleteTaskAction(taskId: string) {
   await requireAuth()
 
   try {
+    const existing = await db.task.findUnique({
+      where: { id: taskId },
+      select: { title: true },
+    })
+
     await db.task.delete({
       where: { id: taskId },
+    })
+
+    await recordAuditLog({
+      action: 'DELETE',
+      entityType: 'TASK',
+      entityId: taskId,
+      entityCode: existing?.title,
+      description: `Task deleted: "${existing?.title || taskId}"`,
     })
 
     revalidatePath('/')

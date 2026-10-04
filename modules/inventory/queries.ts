@@ -92,6 +92,7 @@ export async function getStorageLocations() {
       ...s,
       quantityKg: Number(s.quantityKg),
       equivalentBags: Number(s.equivalentBags),
+      referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : (s.status === 'RAW' ? 43 : 50),
     }))
 
     return {
@@ -153,6 +154,7 @@ export async function getStorageLocationById(id: string) {
       ...s,
       quantityKg: kg,
       equivalentBags: bags,
+      referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : (s.status === 'RAW' ? 43 : 50),
     }
   })
 
@@ -176,6 +178,7 @@ export interface StockSummaryItem {
   sizeGrade: string | null
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number | null
   status: string
   notes: string | null
   createdAt: Date
@@ -232,6 +235,7 @@ export async function getStockSummary() {
       ...s,
       quantityKg: kg,
       equivalentBags: bags,
+      referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : (s.status === 'RAW' ? 43 : 50),
     }
   })
 
@@ -268,6 +272,7 @@ export async function getAvailableRawStock() {
     ...s,
     quantityKg: Number(s.quantityKg),
     equivalentBags: Number(s.equivalentBags),
+    referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : 43,
   }))
 }
 

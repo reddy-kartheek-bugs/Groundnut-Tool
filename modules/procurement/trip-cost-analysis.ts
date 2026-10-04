@@ -395,8 +395,8 @@ export async function getProcurementTripCostAnalysis(
     ? Math.round((totalTripCost / totalPurchasedKg) * 100) / 100
     : 0
 
-  const costPerReferenceBag = totalPurchasedKg > 0
-    ? Math.round((totalTripCost / (totalPurchasedKg / 43)) * 100) / 100
+  const costPerReferenceBag = totalReferenceBags > 0
+    ? Math.round((totalTripCost / totalReferenceBags) * 100) / 100
     : 0
 
   const effectiveLandedCostPerBag = totalReferenceBags > 0
@@ -665,7 +665,7 @@ export async function getProcurementTripsList(
 
     const allInLandedCost = totalPurchaseValue + tripCost
     const costPerKg = totalWeightKg > 0 ? Math.round((tripCost / totalWeightKg) * 100) / 100 : 0
-    const costPerReferenceBag = totalWeightKg > 0 ? Math.round((tripCost / (totalWeightKg / 43)) * 100) / 100 : 0
+    const costPerReferenceBag = totalReferenceBags > 0 ? Math.round((tripCost / totalReferenceBags) * 100) / 100 : 0
 
     let paymentStatus: PaymentStatus | 'N/A' = 'N/A'
     if (trip.expenses.length > 0) {

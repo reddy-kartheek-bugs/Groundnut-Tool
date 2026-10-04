@@ -12,6 +12,7 @@ export interface SaleItemData {
   stockState?: 'RAW' | 'PROCESSED'
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number | null
   ratePerBag: number
   amount: number
   storageLocation: {
@@ -163,6 +164,7 @@ export async function getSales(filter?: {
       stockState: item.stockState || 'PROCESSED',
       quantityKg: Number(item.quantityKg),
       equivalentBags: Number(item.equivalentBags),
+      referenceBagWeightKg: item.referenceBagWeightKg ? Number(item.referenceBagWeightKg) : (item.stockState === 'RAW' ? 43 : 50),
       ratePerBag: Number(item.ratePerBag),
       amount: Number(item.amount),
       storageLocation: {
@@ -288,6 +290,7 @@ export async function getSaleById(id: string) {
     stockState: item.stockState || 'PROCESSED',
     quantityKg: Number(item.quantityKg),
     equivalentBags: Number(item.equivalentBags),
+    referenceBagWeightKg: item.referenceBagWeightKg ? Number(item.referenceBagWeightKg) : (item.stockState === 'RAW' ? 43 : 50),
     ratePerBag: Number(item.ratePerBag),
     amount: Number(item.amount),
     storageLocation: {
@@ -569,6 +572,7 @@ export async function getAvailableSaleStocks() {
     sizeGrade: s.sizeGrade || (s.status === 'RAW' ? 'Ungraded' : 'Grade A'),
     quantityKg: Number(s.quantityKg),
     equivalentBags: Number(s.equivalentBags),
+    referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : (s.status === 'RAW' ? 43 : 50),
   }))
 }
 

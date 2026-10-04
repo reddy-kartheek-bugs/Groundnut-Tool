@@ -1,0 +1,176 @@
+import { db } from '@/lib/db'
+import { assertAdmin } from '@/lib/auth'
+import { AuditLogFilters, AuditLogsResult, AuditLogItem } from './types'
+import { Prisma } from '@prisma/client'
+
+export async function getAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogsResult> {
+  await assertAdmin()
+
+  const {
+    startDate,
+    endDate,
+    actorUserId,
+    action,
+    entityType,
+    entityId,
+    searchTerm,
+    page = 1,
+    pageSize = 25,
+  } = filters
+
+  const safePage = Math.max(1, page)
+  const safePageSize = Math.min(100, Math.max(1, pageSize))
+  const skip = (safePage - 1) * safePageSize
+
+  const where: Prisma.AuditLogWhereInput = {}
+
+  if (startDate || endDate) {
+    where.createdAt = {}
+    if (startDate) {
+      where.createdAt.gte = new Date(startDate)
+    }
+    if (endDate) {
+      const end = new Date(endDate)
+      end.setHours(23, 59, 59, 999)
+      where.createdAt.lte = end
+    }
+  }
+
+  if (actorUserId) {
+    where.actorUserId = actorUserId
+  }
+
+  if (action) {
+    where.action = action
+  }
+
+  if (entityType) {
+    where.entityType = {
+      equals: entityType,
+      mode: 'insensitive',
+    }
+  }
+
+  if (entityId) {
+    where.entityId = entityId
+  }
+
+  if (searchTerm && searchTerm.trim()) {
+    const term = searchTerm.trim()
+    where.OR = [
+      { description: { contains: term, mode: 'insensitive' } },
+      { entityCode: { contains: term, mode: 'insensitive' } },
+      { actorName: { contains: term, mode: 'insensitive' } },
+      { actorEmail: { contains: term, mode: 'insensitive' } },
+    ]
+  }
+
+  const [totalCount, records] = await Promise.all([
+    db.auditLog.count({ where }),
+    db.auditLog.findMany({
+      where,
+      skip,
+      take: safePageSize,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        actor: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+      },
+    }),
+  ])
+
+  const totalPages = Math.ceil(totalCount / safePageSize) || 1
+
+  return {
+    items: records as AuditLogItem[],
+    totalCount,
+    page: safePage,
+    pageSize: safePageSize,
+    totalPages,
+  }
+}
+
+export async function getAuditLogById(id: string): Promise<AuditLogItem | null> {
+  await assertAdmin()
+
+  const record = await db.auditLog.findUnique({
+    where: { id },
+    include: {
+      actor: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      },
+    },
+  })
+
+  return record as AuditLogItem | null
+}
+
+export async function getAuditActors(): Promise<{ id: string; name: string; email: string | null }[]> {
+  await assertAdmin()
+
+  // Get users who exist plus distinct actor names/ids from audit logs
+  const users = await db.user.findMany({
+    select: {
+      id: true,
+      name: true,
+      email: true,
+    },
+    orderBy: { name: 'asc' },
+  })
+
+  return users
+}
+
+export async function getAuditStats(): Promise<{
+  totalLogs: number
+  todayLogs: number
+  securityLogs: number
+  operationalLogs: number
+}> {
+  await assertAdmin()
+
+  const startOfToday = new Date()
+  startOfToday.setHours(0, 0, 0, 0)
+
+  const [totalLogs, todayLogs, securityLogs] = await Promise.all([
+    db.auditLog.count(),
+    db.auditLog.count({
+      where: { createdAt: { gte: startOfToday } },
+    }),
+    db.auditLog.count({
+      where: {
+        action: {
+          in: [
+            'LOGIN',
+            'LOGIN_FAILED',
+            'LOGOUT',
+            'PASSWORD_RESET',
+            'ROLE_CHANGED',
+            'USER_DISABLED',
+            'USER_ENABLED',
+            'USER_CREATED',
+            'USER_UPDATED',
+          ],
+        },
+      },
+    }),
+  ])
+
+  return {
+    totalLogs,
+    todayLogs,
+    securityLogs,
+    operationalLogs: Math.max(0, totalLogs - securityLogs),
+  }
+}

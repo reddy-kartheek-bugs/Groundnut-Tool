@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
   calculateTotalAmount,
@@ -180,6 +181,7 @@ export async function createPurchaseAction(
           sizeGrade: resolvedSizeGrade,
           quantityKg: data.totalWeightKg,
           equivalentBags,
+          referenceBagWeightKg: data.referenceBagWeightKg,
           status: data.stockState,
           sourcePurchaseId: purchase.id,
           notes: `Purchased via ${purchaseNumber} from ${supplier.name}${
@@ -192,7 +194,7 @@ export async function createPurchaseAction(
 
       // 2. Record Initial Payment if any
       if (initialPayment > 0 && data.initialPaymentMethod) {
-        await tx.purchasePayment.create({
+        const payment = await tx.purchasePayment.create({
           data: {
             purchaseId: purchase.id,
             paymentDate: purchaseDate,
@@ -201,6 +203,20 @@ export async function createPurchaseAction(
             notes: 'Initial payment at time of purchase entry',
           },
         })
+
+        await recordAuditLog({
+          action: 'PAYMENT_CREATED',
+          entityType: 'PAYMENT',
+          entityId: payment.id,
+          entityCode: purchaseNumber,
+          description: `Initial payment of ₹${initialPayment} recorded for purchase ${purchaseNumber} via ${data.initialPaymentMethod}`,
+          afterData: {
+            purchaseId: purchase.id,
+            amount: initialPayment,
+            paymentMethod: data.initialPaymentMethod,
+            paymentDate: purchaseDate,
+          },
+        }, tx)
       }
 
       // 3. Auto-create Task if amount_due > 0
@@ -219,6 +235,27 @@ export async function createPurchaseAction(
           },
         })
       }
+
+      // 4. Audit Log for Purchase Creation
+      await recordAuditLog({
+        action: 'CREATE',
+        entityType: 'PURCHASE',
+        entityId: purchase.id,
+        entityCode: purchaseNumber,
+        description: `Purchase ${purchaseNumber} created for ${data.totalWeightKg} KG (${equivalentBags} bags) from ${supplier.name} at ₹${data.ratePerBag}/bag, Total ₹${totalAmount}`,
+        afterData: {
+          purchaseNumber,
+          supplierName: supplier.name,
+          totalWeightKg: data.totalWeightKg,
+          ratePerBag: data.ratePerBag,
+          totalAmount,
+          amountPaid,
+          amountDue,
+          paymentStatus,
+          variety: data.variety,
+          stockState: data.stockState,
+        },
+      }, tx)
     },
     { maxWait: 15000, timeout: 30000 }
   )
@@ -344,6 +381,26 @@ export async function recordPurchasePaymentAction(
           },
         })
       }
+
+      await recordAuditLog({
+        action: 'PAYMENT_CREATED',
+        entityType: 'PAYMENT',
+        entityId: purchaseId,
+        entityCode: purchase.purchaseNumber,
+        description: `Payment of ₹${amount} recorded for purchase ${purchase.purchaseNumber} (${purchase.supplier.name}) via ${paymentMethod}. New balance: ₹${newAmountDue}`,
+        beforeData: {
+          amountPaid: purchase.amountPaid,
+          amountDue: purchase.amountDue,
+          paymentStatus: purchase.paymentStatus,
+        },
+        afterData: {
+          paymentAmount: amount,
+          paymentMethod,
+          amountPaid: newAmountPaid,
+          amountDue: newAmountDue,
+          paymentStatus: newStatus,
+        },
+      }, tx)
     },
     { maxWait: 15000, timeout: 30000 }
   )
@@ -580,6 +637,21 @@ export async function createProcurementTripAction(
       },
     })
 
+    await recordAuditLog({
+      action: 'CREATE',
+      entityType: 'PROCUREMENT_TRIP',
+      entityId: trip.id,
+      entityCode: tripNumber,
+      description: `Procurement trip ${tripNumber} created for village ${trip.village}`,
+      afterData: {
+        tripNumber,
+        village: trip.village,
+        vehicle: trip.vehicle,
+        driver: trip.driver,
+        status: trip.status,
+      },
+    })
+
     revalidatePath('/purchases')
     revalidatePath('/purchases/trips')
     revalidatePath('/purchases/villages')
@@ -616,6 +688,10 @@ export async function updateProcurementTripAction(
   }
 
   try {
+    const existingTrip = await db.procurementTrip.findUnique({
+      where: { id: validated.data.tripId },
+    })
+
     const trip = await db.procurementTrip.update({
       where: { id: validated.data.tripId },
       data: {
@@ -629,6 +705,28 @@ export async function updateProcurementTripAction(
         notes: validated.data.notes?.trim() || null,
       },
     })
+
+    if (existingTrip) {
+      await recordAuditLog({
+        action: 'UPDATE',
+        entityType: 'PROCUREMENT_TRIP',
+        entityId: trip.id,
+        entityCode: existingTrip.tripNumber,
+        description: `Procurement trip ${existingTrip.tripNumber} updated`,
+        beforeData: {
+          village: existingTrip.village,
+          vehicle: existingTrip.vehicle,
+          driver: existingTrip.driver,
+          status: existingTrip.status,
+        },
+        afterData: {
+          village: trip.village,
+          vehicle: trip.vehicle,
+          driver: trip.driver,
+          status: trip.status,
+        },
+      })
+    }
 
     revalidatePath('/purchases/trips')
     revalidatePath(`/purchases/trips/${trip.id}`)
@@ -647,9 +745,23 @@ export async function updateProcurementTripStatusAction(
   await requireAuth()
 
   try {
+    const existingTrip = await db.procurementTrip.findUnique({
+      where: { id: tripId },
+    })
+
     await db.procurementTrip.update({
       where: { id: tripId },
       data: { status },
+    })
+
+    await recordAuditLog({
+      action: 'STATUS_CHANGED',
+      entityType: 'PROCUREMENT_TRIP',
+      entityId: tripId,
+      entityCode: existingTrip?.tripNumber || tripId,
+      description: `Procurement trip status changed from ${existingTrip?.status} to ${status}`,
+      beforeData: { status: existingTrip?.status },
+      afterData: { status },
     })
 
     revalidatePath('/purchases/trips')

@@ -74,9 +74,14 @@ Husk is separate from processed kernel stock.
 
 ## Stock
 Track stock by storage location, variety, quality/size where applicable, and RAW/PROCESSED status. Formal batch numbers are not part of the workflow. Stock movements between rooms must preserve movement history. Admin stock adjustments require a reason and remain auditable.
+- **Reference Bag Weight Preservation**: Actual KG is always the source of truth. Equivalent bags are derived (`actual KG / referenceBagWeightKg`).
+  - **Up to Processing (Raw Stage)**: Each purchase lot preserves its own purchase reference bag weight (e.g., 40kg, 42kg, 43kg, 45kg) as entered when bought. This reference bag weight is preserved throughout storage room transfers, stock adjustments, and partial processing deductions so remaining bags never revert to a fixed 43kg.
+  - **From Processing Onwards (Processed Kernels Stage)**: Once processed/milled into kernels, stock is standardized into 50 KG per bag (`PROCESSED_REFERENCE_BAG_WEIGHT_KG`).
 
 ## Processing
 Processing starts from RAW stock. V1 records actual input and actual outputs, including kernel grades, husk and other waste/loss where applicable. Multiple outputs are supported. Do not impose a fixed yield formula.
+- Input equivalent bags are calculated from the raw source stock lot's own reference bag weight (`inputKg / sourceLot.referenceBagWeightKg`).
+- Output kernel stock rows are standardized to 50 KG per bag.
 
 Mill types:
 - OWN_MILL: We own the mill. After processing, we receive the kernels and the husk. Husk must be recordable as a separate by-product, becomes our stock (`StockState.HUSK`), can later be sold, and is tracked separately from kernel stock.
@@ -90,10 +95,10 @@ Broker commission is separate from the purchase rate and linked to the purchase.
 
 ## Sales
 Both RAW and PROCESSED stock can be sold.
-- Raw sales use 43 KG reference.
+- Raw sales default to the source stock lot's reference bag weight (e.g. 40kg, 42kg, 43kg, 45kg) and allow editing per line item.
 - Processed sales use 50 KG reference.
 - Admin enters the applicable current rate; it remains stored until updated.
-One sale can contain multiple quality/size combinations and must deduct the correct stock.
+One sale can contain multiple quality/size combinations and must deduct the correct stock. Deducting stock preserves the source lot's reference bag weight when recalculating remaining equivalent bags.
 
 ## Payments
 Purchases and sales may be unpaid, partially paid or fully paid. Payment records are additive and never overwrite history.

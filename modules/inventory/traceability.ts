@@ -272,6 +272,7 @@ export interface StockTraceabilityListItem {
   status: StockState
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number | null
   storageLocationName: string
   originType: 'PURCHASE' | 'PROCESSING' | 'UNLINKED'
   originReference: string
@@ -1214,6 +1215,7 @@ export async function getAllStockTraceabilitySummary(options?: {
       status: s.status,
       quantityKg: kg,
       equivalentBags: bags,
+      referenceBagWeightKg: s.referenceBagWeightKg ? Number(s.referenceBagWeightKg) : (s.status === 'RAW' ? 43 : 50),
       storageLocationName: s.storageLocation.name,
       originType,
       originReference,

@@ -1,0 +1,79 @@
+import { db } from '@/lib/db'
+import { getSession } from '@/lib/auth'
+import { AuditLogActor, RecordAuditParams } from './types'
+import { Prisma } from '@prisma/client'
+import { stripSensitiveFields } from './diff'
+
+export {
+  SENSITIVE_KEYS,
+  DEFAULT_IGNORE_KEYS,
+  isSensitiveKey,
+  stripSensitiveFields,
+  diffObjects,
+} from './diff'
+
+/**
+ * Server-side audit logging function.
+ * Strictly uses authoritative server-side session if actor is not explicitly provided.
+ * Strips all sensitive data before saving.
+ */
+export async function recordAuditLog(
+  params: RecordAuditParams,
+  tx?: unknown
+) {
+  try {
+    let actor: AuditLogActor | null = params.actor || null
+
+    if (!actor) {
+      try {
+        const session = await getSession()
+        if (session) {
+          actor = {
+            id: session.userId,
+            name: session.name,
+            email: session.email,
+            role: session.role,
+          }
+        }
+      } catch {
+        // Outside Next.js request context (e.g. tests, background jobs)
+      }
+    }
+
+    const actorUserId = actor?.id || null
+    const actorName = actor?.name || 'System'
+    const actorEmail = actor?.email || null
+    const actorRole = actor?.role || null
+
+    const sanitizedBefore = params.beforeData ? stripSensitiveFields(params.beforeData) : null
+    const sanitizedAfter = params.afterData ? stripSensitiveFields(params.afterData) : null
+    const sanitizedMeta = params.metadata ? stripSensitiveFields(params.metadata) : null
+
+    const client = (tx || db) as typeof db
+
+    const result = await client.auditLog.create({
+      data: {
+        actorUserId,
+        actorName,
+        actorEmail,
+        actorRole,
+        action: params.action,
+        entityType: params.entityType,
+        entityId: params.entityId || null,
+        entityCode: params.entityCode || null,
+        description: params.description,
+        beforeData: sanitizedBefore ? (sanitizedBefore as Prisma.InputJsonValue) : Prisma.DbNull,
+        afterData: sanitizedAfter ? (sanitizedAfter as Prisma.InputJsonValue) : Prisma.DbNull,
+        metadata: sanitizedMeta ? (sanitizedMeta as Prisma.InputJsonValue) : Prisma.DbNull,
+      },
+    })
+    return result
+  } catch (err) {
+    console.error('[AUDIT_LOG_ERROR] Failed to record audit log:', err)
+    // If inside an explicit transaction, rethrow to maintain atomicity
+    if (tx) {
+      throw err
+    }
+    return null
+  }
+}

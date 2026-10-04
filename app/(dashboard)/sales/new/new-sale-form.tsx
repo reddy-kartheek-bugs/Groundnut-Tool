@@ -38,6 +38,7 @@ export interface StockOption {
   sizeGrade: string
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number
 }
 
 export interface CustomerOption {
@@ -70,6 +71,7 @@ interface FormItem {
   quality: string
   sizeGrade: string
   quantityKg: string
+  referenceBagWeightKg?: string
   ratePerBag: string
 }
 
@@ -103,6 +105,10 @@ export function NewSaleForm({
       quality: availableStocks[0]?.quality || 'Grade A Kernels',
       sizeGrade: availableStocks[0]?.sizeGrade || 'Grade A',
       quantityKg: '',
+      referenceBagWeightKg: String(
+        availableStocks[0]?.referenceBagWeightKg ||
+        (availableStocks[0]?.status === 'RAW' ? rawRefWeight : processedRefWeight)
+      ),
       ratePerBag: '',
     },
   ])
@@ -132,6 +138,10 @@ export function NewSaleForm({
         quality: firstStock?.quality || 'Grade A Kernels',
         sizeGrade: firstStock?.sizeGrade || 'Grade A',
         quantityKg: '',
+        referenceBagWeightKg: String(
+          firstStock?.referenceBagWeightKg ||
+          (firstStock?.status === 'RAW' ? rawRefWeight : processedRefWeight)
+        ),
         ratePerBag: '',
       },
     ])
@@ -147,7 +157,7 @@ export function NewSaleForm({
       const copy = [...prev]
       copy[index] = { ...copy[index], [field]: value }
 
-      // If user picked a stock option, auto-sync storage location, variety, quality, sizeGrade, stockState
+      // If user picked a stock option, auto-sync storage location, variety, quality, sizeGrade, stockState, referenceBagWeightKg
       if (field === 'stockId') {
         const found = availableStocks.find((s) => s.id === value)
         if (found) {
@@ -156,6 +166,10 @@ export function NewSaleForm({
           copy[index].variety = found.variety
           copy[index].quality = found.quality
           copy[index].sizeGrade = found.sizeGrade
+          copy[index].referenceBagWeightKg = String(
+            found.referenceBagWeightKg ||
+            (found.status === 'RAW' ? rawRefWeight : processedRefWeight)
+          )
         }
       }
       return copy
@@ -165,12 +179,20 @@ export function NewSaleForm({
   // Calculated totals
   const calculatedItems = items.map((item) => {
     const kg = parseFloat(item.quantityKg) || 0
-    const refWeight = item.stockState === 'RAW' ? rawRefWeight : processedRefWeight
+    const matchingStock = availableStocks.find((s) => s.id === item.stockId)
+    const customRef = parseFloat(item.referenceBagWeightKg || '')
+    const refWeight =
+      customRef > 0
+        ? customRef
+        : matchingStock?.referenceBagWeightKg
+        ? Number(matchingStock.referenceBagWeightKg)
+        : item.stockState === 'RAW'
+        ? rawRefWeight
+        : processedRefWeight
     const bags = calculateEquivalentBags(kg, refWeight)
     const rate = parseFloat(item.ratePerBag) || 0
     const amount = calculateSaleItemAmount(bags, rate)
 
-    const matchingStock = availableStocks.find((s) => s.id === item.stockId)
     const availableKg = matchingStock ? matchingStock.quantityKg : 0
     const isExceeded = kg > availableKg
 
@@ -277,6 +299,7 @@ export function NewSaleForm({
       quality: it.quality,
       sizeGrade: it.sizeGrade,
       quantityKg: it.numericKg,
+      referenceBagWeightKg: it.refWeight,
       ratePerBag: it.numericRate,
     }))
 
@@ -479,7 +502,7 @@ export function NewSaleForm({
                       ) : (
                         availableStocks.map((stock) => (
                           <option key={stock.id} value={stock.id}>
-                            [{stock.status === 'RAW' ? 'RAW PODS' : 'PROCESSED'}] {stock.storageLocationName} — {stock.variety} • {stock.quality} ({stock.sizeGrade}) [{stock.quantityKg.toLocaleString('en-IN')} kg avail]
+                            [{stock.status === 'RAW' ? 'RAW PODS' : 'PROCESSED'}] {stock.storageLocationName} — {stock.variety} • {stock.quality} ({stock.sizeGrade}) [{stock.quantityKg.toLocaleString('en-IN')} kg avail • {stock.referenceBagWeightKg || (stock.status === 'RAW' ? rawRefWeight : processedRefWeight)}kg/bag]
                           </option>
                         ))
                       )}
@@ -512,9 +535,25 @@ export function NewSaleForm({
                           : 'border-[#DDD8C9] focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]'
                       }`}
                     />
-                    <div className="text-[10px] text-[#3F6B3A] font-bold mt-1">
-                      ≈ {item.derivedBags} bags ({item.refWeight}kg ref)
-                    </div>
+                    {item.stockState === 'RAW' ? (
+                      <div className="flex items-center gap-1.5 mt-1 text-[10px]">
+                        <span className="text-[#3F6B3A] font-bold">≈ {item.derivedBags} bags @</span>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="1"
+                          value={item.referenceBagWeightKg || item.refWeight}
+                          onChange={(e) => updateItem(index, 'referenceBagWeightKg', e.target.value)}
+                          className="w-12 px-1 py-0.5 border border-[#DDD8C9] rounded bg-white text-[#283128] font-bold text-[10px] text-center"
+                          title="Reference bag weight in KG for this raw lot"
+                        />
+                        <span className="text-[#65705F]">kg ref</span>
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-[#3F6B3A] font-bold mt-1">
+                        ≈ {item.derivedBags} bags ({item.refWeight}kg ref)
+                      </div>
+                    )}
                   </div>
 
                   {/* Rate per Bag */}

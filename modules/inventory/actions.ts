@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireAuth, requireAdmin } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   createStorageLocationSchema,
   recordStockMovementSchema,
@@ -127,7 +128,10 @@ export async function recordStockMovementAction(
         throw new Error('Stock transfer failed due to concurrent modification. Please retry.')
       }
 
-      const refWeight = sourceStock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+      const refWeight = Number(
+        sourceStock.referenceBagWeightKg ||
+          (sourceStock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg)
+      )
 
       // Recalculate source equivalent bags
       const updatedSource = await tx.stock.findUniqueOrThrow({ where: { id: sourceStock.id } })
@@ -158,6 +162,7 @@ export async function recordStockMovementAction(
           data: {
             quantityKg: newDestKg,
             equivalentBags: newDestBags,
+            referenceBagWeightKg: refWeight,
           },
         })
       } else {
@@ -170,11 +175,16 @@ export async function recordStockMovementAction(
             status: sourceStock.status,
             quantityKg,
             equivalentBags: movedBags,
+            referenceBagWeightKg: refWeight,
             sourcePurchaseId: sourceStock.sourcePurchaseId,
             sourceProcessingOutputId: sourceStock.sourceProcessingOutputId,
           },
         })
       }
+
+      const destLocation = await tx.storageLocation.findUnique({
+        where: { id: destinationLocationId },
+      })
 
       // Record movement audit log
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -194,6 +204,24 @@ export async function recordStockMovementAction(
           userName: session.name || session.email,
         },
       })
+
+      await recordAuditLog({
+        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        action: 'STOCK_MOVEMENT',
+        entityType: 'STOCK',
+        entityId: sourceStock.id,
+        entityCode: `${sourceStock.variety} [${sourceStock.status}]`,
+        description: `Moved ${quantityKg} KG (${movedBags} bags) of ${sourceStock.variety} from ${sourceStock.storageLocation.name} to ${destLocation?.name || 'Destination'}. Reason: ${reason || 'Internal warehouse stock transfer'}`,
+        beforeData: {
+          fromLocation: sourceStock.storageLocation.name,
+          quantityKg: Number(sourceStock.quantityKg),
+        },
+        afterData: {
+          movedKg: quantityKg,
+          toLocation: destLocation?.name || 'Destination',
+          remainingSourceKg: Number(updatedSource.quantityKg),
+        },
+      }, tx)
     })
 
     revalidatePath('/stock')
@@ -237,7 +265,10 @@ export async function adjustStockAction(
         throw new Error('Stock lot not found.')
       }
 
-      const refWeight = stock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg
+      const refWeight = Number(
+        stock.referenceBagWeightKg ||
+          (stock.status === 'RAW' ? refWeights.rawBagWeightKg : refWeights.processedBagWeightKg)
+      )
       const adjBags = calculateEquivalentBags(quantityKg, refWeight)
 
       if (adjustmentType === 'DECREASE') {
@@ -289,6 +320,26 @@ export async function adjustStockAction(
           userName: session.name || session.email,
         },
       })
+
+      await recordAuditLog({
+        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        action: 'STOCK_MOVEMENT',
+        entityType: 'STOCK',
+        entityId: stock.id,
+        entityCode: `${stock.variety} [${stock.status}]`,
+        description: `Admin stock adjustment (${adjustmentType}) of ${quantityKg} KG in ${stock.storageLocation.name}. Reason: ${reason}`,
+        beforeData: {
+          quantityKg: Number(stock.quantityKg),
+          equivalentBags: Number(stock.equivalentBags),
+        },
+        afterData: {
+          adjustmentType,
+          adjustedKg: quantityKg,
+          newQuantityKg: Number(updated.quantityKg),
+          newEquivalentBags: newBags,
+          reason,
+        },
+      }, tx)
     })
 
     revalidatePath('/stock')
@@ -324,7 +375,7 @@ export async function recordMarketPriceAction(
   const data = validated.data
 
   try {
-    await db.marketPrice.create({
+    const created = await db.marketPrice.create({
       data: {
         variety: data.variety.trim(),
         quality: data.quality,
@@ -336,6 +387,24 @@ export async function recordMarketPriceAction(
         notes: data.notes,
         userId: session.userId,
         userName: session.name || session.email,
+      },
+    })
+
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'MARKET_PRICE_CREATED',
+      entityType: 'MARKET_PRICE',
+      entityId: created.id,
+      entityCode: `${data.variety} [${data.stockState}]`,
+      description: `Market price recorded for ${data.variety} (${data.stockState}) [₹${data.minPricePerBag} - ₹${data.maxPricePerBag}/bag]`,
+      afterData: {
+        variety: data.variety,
+        quality: data.quality,
+        sizeGrade: data.sizeGrade,
+        stockState: data.stockState,
+        minPricePerBag: data.minPricePerBag,
+        maxPricePerBag: data.maxPricePerBag,
+        effectiveDate: data.effectiveDate,
       },
     })
 
@@ -400,6 +469,25 @@ export async function updateMarketPriceAction(
       },
     })
 
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'MARKET_PRICE_UPDATED',
+      entityType: 'MARKET_PRICE',
+      entityId: data.id,
+      entityCode: `${data.variety} [${data.stockState}]`,
+      description: `Market price updated for ${data.variety} [₹${data.minPricePerBag} - ₹${data.maxPricePerBag}/bag]`,
+      beforeData: {
+        minPricePerBag: Number(existing.minPricePerBag),
+        maxPricePerBag: Number(existing.maxPricePerBag),
+        effectiveDate: existing.effectiveDate,
+      },
+      afterData: {
+        minPricePerBag: data.minPricePerBag,
+        maxPricePerBag: data.maxPricePerBag,
+        effectiveDate: data.effectiveDate,
+      },
+    })
+
     revalidatePath('/stock')
     revalidatePath('/stock/market-prices')
     revalidatePath('/reports')
@@ -415,7 +503,7 @@ export async function deleteMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAdmin()
+  const session = await requireAdmin()
 
   const id = formData.get('id') as string
   if (!id) {
@@ -423,8 +511,29 @@ export async function deleteMarketPriceAction(
   }
 
   try {
+    const existing = await db.marketPrice.findUnique({
+      where: { id },
+    })
+
     await db.marketPrice.delete({
       where: { id },
+    })
+
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'DELETE',
+      entityType: 'MARKET_PRICE',
+      entityId: id,
+      entityCode: existing ? `${existing.variety} [${existing.stockState}]` : id,
+      description: `Market price record deleted for ${existing?.variety || id}`,
+      beforeData: existing
+        ? {
+            variety: existing.variety,
+            stockState: existing.stockState,
+            minPricePerBag: Number(existing.minPricePerBag),
+            maxPricePerBag: Number(existing.maxPricePerBag),
+          }
+        : undefined,
     })
 
     revalidatePath('/stock')

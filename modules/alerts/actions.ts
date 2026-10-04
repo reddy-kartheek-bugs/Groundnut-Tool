@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { recordAuditLog } from '@/modules/audit/service'
 import { syncUserAlerts } from './engine'
 import { getVapidPublicKey, sendPushToUser } from './push'
 import { NotificationPreferences, PushSubscriptionData } from './types'
@@ -76,6 +77,23 @@ export async function updateNotificationPreferencesAction(
     },
     create: {
       userId: session.userId,
+      paymentsEnabled: data.paymentsEnabled,
+      tasksEnabled: data.tasksEnabled,
+      stockEnabled: data.stockEnabled,
+      processingEnabled: data.processingEnabled,
+      businessEnabled: data.businessEnabled,
+      pushEnabled: data.pushEnabled,
+    },
+  })
+
+  await recordAuditLog({
+    actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+    action: 'NOTIFICATION_SETTING_CHANGED',
+    entityType: 'SETTINGS',
+    entityId: session.userId,
+    entityCode: 'NOTIFICATIONS',
+    description: `Notification preferences updated for ${session.name}`,
+    afterData: {
       paymentsEnabled: data.paymentsEnabled,
       tasksEnabled: data.tasksEnabled,
       stockEnabled: data.stockEnabled,

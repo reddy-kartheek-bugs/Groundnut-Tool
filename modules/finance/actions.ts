@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import { createExpenseSchema, recordExpensePaymentSchema } from './rules'
 
 function safeRevalidatePath(path: string) {
@@ -75,7 +76,7 @@ export async function createExpenseAction(
       createdExpenseId = expense.id
 
       if (initialPayment > 0) {
-        await tx.expensePayment.create({
+        const payment = await tx.expensePayment.create({
           data: {
             expenseId: expense.id,
             paymentDate: new Date(data.expenseDate),
@@ -85,7 +86,36 @@ export async function createExpenseAction(
             notes: data.notes ? `Initial payment: ${data.notes}` : 'Initial payment on creation',
           },
         })
+
+        await recordAuditLog({
+          action: 'PAYMENT_CREATED',
+          entityType: 'PAYMENT',
+          entityId: payment.id,
+          entityCode: data.description,
+          description: `Initial payment of ₹${initialPayment} recorded for expense "${data.description}" via ${data.paymentMethod || 'CASH'}`,
+          afterData: {
+            expenseId: expense.id,
+            amount: initialPayment,
+            paymentMethod: data.paymentMethod || 'CASH',
+          },
+        }, tx)
       }
+
+      await recordAuditLog({
+        action: 'CREATE',
+        entityType: 'EXPENSE',
+        entityId: expense.id,
+        entityCode: data.category,
+        description: `Expense incurred: ₹${data.amount} for ${data.category} - ${data.description}`,
+        afterData: {
+          category: data.category,
+          description: data.description,
+          amount: data.amount,
+          amountPaid: initialPayment,
+          amountDue,
+          paymentStatus,
+        },
+      }, tx)
     })
 
     safeRevalidatePath('/expenses')
@@ -178,6 +208,26 @@ export async function recordExpensePaymentAction(
           paymentStatus: newStatus,
         },
       })
+
+      await recordAuditLog({
+        action: 'PAYMENT_CREATED',
+        entityType: 'PAYMENT',
+        entityId: expense.id,
+        entityCode: expense.description,
+        description: `Expense payment of ₹${paymentAmount} recorded for "${expense.description}" via ${data.paymentMethod}. Remaining due: ₹${newDue}`,
+        beforeData: {
+          amountPaid: Number(expense.amountPaid),
+          amountDue: currentDue,
+          paymentStatus: expense.paymentStatus,
+        },
+        afterData: {
+          paymentAmount,
+          paymentMethod: data.paymentMethod,
+          amountPaid: newPaid,
+          amountDue: newDue,
+          paymentStatus: newStatus,
+        },
+      }, tx)
     })
 
     safeRevalidatePath('/expenses')

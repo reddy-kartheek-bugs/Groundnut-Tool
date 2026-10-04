@@ -13,6 +13,7 @@ interface SaleItem {
   stockState?: 'RAW' | 'PROCESSED'
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number | null
   ratePerBag: number
   amount?: number
 }
@@ -46,7 +47,7 @@ export function SalesReturnModal({
   const [quantityKg, setQuantityKg] = useState('')
   const [reason, setReason] = useState('')
 
-  const refWeight = selectedItem?.stockState === 'RAW' ? 43 : 50
+  const refWeight = Number(selectedItem?.referenceBagWeightKg) || (selectedItem?.stockState === 'RAW' ? 43 : 50)
   const numericKg = parseFloat(quantityKg) || 0
   const estBags = refWeight > 0 && numericKg > 0 ? Math.round((numericKg / refWeight) * 10000) / 10000 : 0
   const estDeduction = Math.round(estBags * (selectedItem?.ratePerBag || 0) * 100) / 100

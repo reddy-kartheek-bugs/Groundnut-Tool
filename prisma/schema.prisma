@@ -123,6 +123,7 @@ model User {
   alerts                 BusinessAlert[]
   pushSubscriptions      PushSubscription[]
   notificationPreference NotificationPreference?
+  auditLogs              AuditLog[]
 
   @@map("users")
 }
@@ -255,6 +256,7 @@ model Stock {
   sizeGrade                String?           @map("size_grade")
   quantityKg               Decimal           @map("quantity_kg") @db.Decimal(12, 3)
   equivalentBags           Decimal           @map("equivalent_bags") @db.Decimal(12, 4)
+  referenceBagWeightKg     Decimal?          @map("reference_bag_weight_kg") @db.Decimal(6, 2)
   status                   StockState
   sourcePurchaseId         String?           @map("source_purchase_id")
   sourcePurchase           Purchase?         @relation(fields: [sourcePurchaseId], references: [id], onDelete: SetNull)
@@ -412,9 +414,10 @@ model SaleItem {
   quality           String
   sizeGrade         String          @map("size_grade")
   stockState        StockState      @default(PROCESSED) @map("stock_state")
-  quantityKg        Decimal         @map("quantity_kg") @db.Decimal(12, 3)
-  equivalentBags    Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
-  ratePerBag        Decimal         @map("rate_per_bag") @db.Decimal(12, 2)
+  quantityKg           Decimal         @map("quantity_kg") @db.Decimal(12, 3)
+  equivalentBags       Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
+  referenceBagWeightKg Decimal?        @map("reference_bag_weight_kg") @db.Decimal(6, 2)
+  ratePerBag           Decimal         @map("rate_per_bag") @db.Decimal(12, 2)
   amount            Decimal         @db.Decimal(14, 2)
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
@@ -695,5 +698,51 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  PAYMENT_CREATED
+  PAYMENT_UPDATED
+  STOCK_MOVEMENT
+  PROCESSING_CREATED
+  PROCESSING_UPDATED
+  STATUS_CHANGED
+  USER_CREATED
+  USER_UPDATED
+  USER_DISABLED
+  USER_ENABLED
+  ROLE_CHANGED
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  PASSWORD_RESET
+  NOTIFICATION_SETTING_CHANGED
+  MARKET_PRICE_CREATED
+  MARKET_PRICE_UPDATED
+}
 
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorUserId String?     @map("actor_user_id")
+  actorName   String      @map("actor_name")
+  actorEmail  String?     @map("actor_email")
+  actorRole   String?     @map("actor_role")
+  action      AuditAction
+  entityType  String      @map("entity_type")
+  entityId    String?     @map("entity_id")
+  entityCode  String?     @map("entity_code")
+  description String
+  beforeData  Json?       @map("before_data")
+  afterData   Json?       @map("after_data")
+  metadata    Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
 
+  actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

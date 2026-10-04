@@ -435,6 +435,7 @@ export async function getInventoryValuation(asOfDate?: Date): Promise<InventoryV
       equivalentBags,
       stockState: stock.status,
       marketPrice: applicablePrice,
+      referenceBagWeightKg: stock.referenceBagWeightKg ? Number(stock.referenceBagWeightKg) : undefined,
     })
 
     if (valuation.hasPrice && valuation.minValuation !== null && valuation.maxValuation !== null) {

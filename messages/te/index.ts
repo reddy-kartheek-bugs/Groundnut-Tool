@@ -16,6 +16,7 @@ import { settings } from './settings'
 import { users } from './users'
 import { validation } from './validation'
 import { alerts } from './alerts'
+import { audit } from './audit'
 
 export const te = {
   common,
@@ -36,4 +37,5 @@ export const te = {
   users,
   validation,
   alerts,
+  audit,
 }

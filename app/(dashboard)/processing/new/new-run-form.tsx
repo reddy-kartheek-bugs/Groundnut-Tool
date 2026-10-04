@@ -12,6 +12,7 @@ type StockOption = {
   variety: string
   quantityKg: number
   equivalentBags: number
+  referenceBagWeightKg?: number | null
   storageLocation: { name: string }
   sourcePurchase?: { purchaseNumber: string; supplier: { name: string } } | null
 }
@@ -41,8 +42,9 @@ export function NewRunForm({
   const [loading, setLoading] = useState(false)
 
   const selectedStock = rawStocks.find((s) => s.id === selectedStockId)
+  const selectedRefWeight = selectedStock?.referenceBagWeightKg || 43
   const numericKg = parseFloat(inputKg) || 0
-  const derivedBags = calculateEquivalentBags(numericKg, 43)
+  const derivedBags = calculateEquivalentBags(numericKg, selectedRefWeight)
   const numericRate = parseFloat(ratePerBag) || 0
   const calculatedCost = Math.round(derivedBags * numericRate * 100) / 100
 
@@ -147,7 +149,7 @@ export function NewRunForm({
                 {t('processing.availableLot')}: {selectedStock.variety} in {selectedStock.storageLocation.name}
               </div>
               <div className="text-[#65705F]">
-                {t('processing.totalWeight')}: <span className="font-bold text-[#283128]">{selectedStock.quantityKg.toLocaleString('en-IN')} kg</span> ({t('processing.approxBags')} {selectedStock.equivalentBags} {t('common.bags')} @ 43kg)
+                {t('processing.totalWeight')}: <span className="font-bold text-[#283128]">{selectedStock.quantityKg.toLocaleString('en-IN')} kg</span> ({t('processing.approxBags')} {selectedStock.equivalentBags} {t('common.bags')} @ {selectedRefWeight}kg)
               </div>
             </div>
           )}

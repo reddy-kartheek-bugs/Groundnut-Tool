@@ -17,6 +17,7 @@ export const navigation = {
   tasks: 'Tasks',
   calendar: 'Calendar',
   reports: 'Reports',
+  audit: 'Audit Log',
   settings: 'Settings',
   alerts: 'Alerts',
   users: 'Users',

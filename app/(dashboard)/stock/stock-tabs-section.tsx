@@ -297,7 +297,7 @@ export function StockTabsSection({
                       <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
                         <div>{stock.equivalentBags.toLocaleString('en-IN')}</div>
                         <div className="text-[10px] text-[#65705F]/80 font-normal">
-                          {stock.status === 'RAW' ? '43kg ref' : '50kg ref'}
+                          {stock.referenceBagWeightKg ? `${stock.referenceBagWeightKg}kg ref` : (stock.status === 'RAW' ? '43kg ref' : '50kg ref')}
                         </div>
                       </td>
 
@@ -678,7 +678,7 @@ export function StockTabsSection({
                       <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
                         <div>{lot.equivalentBags.toLocaleString('en-IN')}</div>
                         <div className="text-[10px] text-[#65705F]/80">
-                          {lot.status === 'RAW' ? '43kg ref' : '50kg ref'}
+                          {lot.referenceBagWeightKg ? `${lot.referenceBagWeightKg}kg ref` : (lot.status === 'RAW' ? '43kg ref' : '50kg ref')}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">

@@ -10,6 +10,7 @@ import {
   resetPasswordSchema,
 } from './rules'
 import { getActiveAdminCount } from './queries'
+import { recordAuditLog } from '@/modules/audit/service'
 
 function safeRevalidate(path: string) {
   try {
@@ -116,9 +117,20 @@ export async function createUserAction(
     })
 
     // Structured auditable log (never logs passwords or hashes)
-    console.log(
-      `[AUDIT: USER_MANAGEMENT] Action: USER_CREATED | Actor: ${session.email} (${session.userId}) | Target: ${newUser.email} (${newUser.id}) | Role: ${newUser.role} | Active: ${newUser.isActive} | Timestamp: ${new Date().toISOString()}`
-    )
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'USER_CREATED',
+      entityType: 'USER',
+      entityId: newUser.id,
+      entityCode: newUser.email,
+      description: `User ${newUser.name} (${newUser.email}) created with role ${newUser.role}`,
+      afterData: {
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        isActive: newUser.isActive,
+      },
+    })
 
     safeRevalidate('/settings/users')
     return {
@@ -189,8 +201,9 @@ export async function updateUserAction(
     }
 
     // If role changed or status changed to disabled, increment tokenVersion to revoke/refresh active sessions
+    const roleChanged = targetUser.role !== role
     const shouldRevokeSessions =
-      targetUser.role !== role || (targetUser.isActive && !isActive)
+      roleChanged || (targetUser.isActive && !isActive)
 
     const userUpdater = db.user.update as unknown as (args: {
       where: { id: string }
@@ -210,9 +223,26 @@ export async function updateUserAction(
     })
 
     // Structured auditable log
-    console.log(
-      `[AUDIT: USER_MANAGEMENT] Action: USER_UPDATED | Actor: ${session.email} (${session.userId}) | Target: ${updatedUser.email} (${updatedUser.id}) | Role: ${updatedUser.role} | Active: ${updatedUser.isActive} | Timestamp: ${new Date().toISOString()}`
-    )
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: roleChanged ? 'ROLE_CHANGED' : 'USER_UPDATED',
+      entityType: 'USER',
+      entityId: updatedUser.id,
+      entityCode: updatedUser.email,
+      description: roleChanged
+        ? `Role changed for user ${updatedUser.name} (${updatedUser.email}) from ${targetUser.role} to ${updatedUser.role}`
+        : `User ${updatedUser.name} (${updatedUser.email}) updated`,
+      beforeData: {
+        name: targetUser.name,
+        role: targetUser.role,
+        isActive: targetUser.isActive,
+      },
+      afterData: {
+        name: updatedUser.name,
+        role: updatedUser.role,
+        isActive: updatedUser.isActive,
+      },
+    })
 
     safeRevalidate('/settings/users')
     return {
@@ -284,9 +314,20 @@ export async function toggleUserStatusAction(userId: string): Promise<{
     })
 
     // Structured auditable log
-    console.log(
-      `[AUDIT: USER_MANAGEMENT] Action: USER_STATUS_TOGGLED | Actor: ${session.email} (${session.userId}) | Target: ${updatedUser.email} (${updatedUser.id}) | Active: ${updatedUser.isActive} | Timestamp: ${new Date().toISOString()}`
-    )
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: nextStatus ? 'USER_ENABLED' : 'USER_DISABLED',
+      entityType: 'USER',
+      entityId: updatedUser.id,
+      entityCode: updatedUser.email,
+      description: `User ${updatedUser.name} (${updatedUser.email}) ${nextStatus ? 'enabled' : 'disabled'}`,
+      beforeData: {
+        isActive: targetUser.isActive,
+      },
+      afterData: {
+        isActive: updatedUser.isActive,
+      },
+    })
 
     safeRevalidate('/settings/users')
     return { success: true, isActive: updatedUser.isActive }
@@ -344,9 +385,14 @@ export async function resetPasswordAction(
     })
 
     // Structured auditable log (never logs password or hash)
-    console.log(
-      `[AUDIT: USER_MANAGEMENT] Action: PASSWORD_RESET | Actor: ${session.email} (${session.userId}) | Target: ${targetUser.email} (${targetUser.id}) | Timestamp: ${new Date().toISOString()}`
-    )
+    await recordAuditLog({
+      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      action: 'PASSWORD_RESET',
+      entityType: 'USER',
+      entityId: targetUser.id,
+      entityCode: targetUser.email,
+      description: `Password reset completed for user ${targetUser.name} (${targetUser.email})`,
+    })
 
     safeRevalidate('/settings/users')
     return { success: true }

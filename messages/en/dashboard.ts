@@ -112,7 +112,7 @@ export const dashboard = {
   unprocessedPodsStorage: 'Unprocessed pods in storage',
   stockRoom: 'Stock Room',
   settlementUnit: 'Settlement unit:',
-  equivBags43kg: '{count} equiv. bags (43kg ref)',
+  equivBags43kg: '{count} equiv. bags',
   organizedAcrossRooms: 'Organized across storage rooms',
   startMillingRun: 'Start Milling Run →',
   processedGradedStock: 'Processed Graded Stock',

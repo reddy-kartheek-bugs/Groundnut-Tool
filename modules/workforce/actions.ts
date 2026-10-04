@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   createWorkerSchema,
   updateWorkerSchema,
@@ -180,7 +181,7 @@ export async function recordWorkerPaymentAction(
     }
 
     // Additive payment record
-    await db.workerPayment.create({
+    const payment = await db.workerPayment.create({
       data: {
         workerId: data.workerId,
         paymentDate: new Date(data.paymentDate),
@@ -188,6 +189,21 @@ export async function recordWorkerPaymentAction(
         paymentType: data.paymentType,
         paymentMethod: data.paymentMethod,
         notes: data.notes || null,
+      },
+    })
+
+    await recordAuditLog({
+      action: 'PAYMENT_CREATED',
+      entityType: 'WORKER_PAYMENT',
+      entityId: payment.id,
+      entityCode: worker.name,
+      description: `Worker payment of ₹${data.amount} (${data.paymentType}) paid to ${worker.name} via ${data.paymentMethod}`,
+      afterData: {
+        workerName: worker.name,
+        amount: data.amount,
+        paymentType: data.paymentType,
+        paymentMethod: data.paymentMethod,
+        paymentDate: data.paymentDate,
       },
     })
 

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
   DEFAULT_REFERENCE_BAG_WEIGHT_KG,
@@ -114,7 +115,8 @@ export async function createProcessingRunAction(
     }
   }
 
-  const inputEquivalentBags = calculateEquivalentBags(data.inputQuantityKg, DEFAULT_REFERENCE_BAG_WEIGHT_KG)
+  const rawRefBagWeight = Number(sourceStock.referenceBagWeightKg) || DEFAULT_REFERENCE_BAG_WEIGHT_KG
+  const inputEquivalentBags = calculateEquivalentBags(data.inputQuantityKg, rawRefBagWeight)
   const processingCost = calculateProcessingCost(
     inputEquivalentBags,
     data.millType === 'EXTERNAL_MILL' ? data.processingRatePerBag : null
@@ -144,6 +146,20 @@ export async function createProcessingRunAction(
     })
 
     createdId = run.id
+
+    await recordAuditLog({
+      action: 'PROCESSING_CREATED',
+      entityType: 'PROCESSING',
+      entityId: run.id,
+      entityCode: processingNumber,
+      description: `Processing run ${processingNumber} created with ${data.inputQuantityKg} KG (${inputEquivalentBags} bags) input at ${data.millType}`,
+      afterData: {
+        processingNumber,
+        millType: data.millType,
+        inputQuantityKg: data.inputQuantityKg,
+        status: data.status,
+      },
+    })
   } catch (err) {
     console.error('Failed to create processing run:', err)
     return {
@@ -216,6 +232,26 @@ export async function addProcessingOutputAction(
 
     await db.processingOutput.create({
       data: createData,
+    })
+
+    const parentRun = await db.processing.findUnique({
+      where: { id: data.processingId },
+      select: { processingNumber: true },
+    })
+
+    await recordAuditLog({
+      action: 'PROCESSING_UPDATED',
+      entityType: 'PROCESSING',
+      entityId: data.processingId,
+      entityCode: parentRun?.processingNumber,
+      description: `Added ${data.outputType} output of ${data.quantityKg} KG (${equivalentBags} bags) to Processing Run ${parentRun?.processingNumber}`,
+      afterData: {
+        outputType: data.outputType,
+        quality: data.quality,
+        sizeGrade: data.sizeGrade,
+        quantityKg: data.quantityKg,
+        equivalentBags,
+      },
     })
   } catch (err) {
     console.error('Failed to add processing output:', err)
@@ -310,11 +346,18 @@ export async function completeProcessingRunAction(
 
       const updatedSourceStock = await tx.stock.findUniqueOrThrow({
         where: { id: currentRun.sourceStockId },
+        include: { sourcePurchase: true },
       })
+
+      const rawRefBagWeight = Number(
+        updatedSourceStock.referenceBagWeightKg ||
+        updatedSourceStock.sourcePurchase?.referenceBagWeightKg ||
+        DEFAULT_REFERENCE_BAG_WEIGHT_KG
+      )
 
       const remainingBags = calculateEquivalentBags(
         Number(updatedSourceStock.quantityKg),
-        DEFAULT_REFERENCE_BAG_WEIGHT_KG
+        rawRefBagWeight
       )
 
       await tx.stock.update({
@@ -337,6 +380,7 @@ export async function completeProcessingRunAction(
                 sizeGrade: output.sizeGrade,
                 quantityKg: output.quantityKg,
                 equivalentBags: output.equivalentBags,
+                referenceBagWeightKg: PROCESSED_REFERENCE_BAG_WEIGHT_KG,
                 status: 'HUSK' as StockState,
                 sourceProcessingOutputId: output.id,
                 notes: `Husk by-product produced from Processing Run ${currentRun.processingNumber}`,
@@ -353,6 +397,7 @@ export async function completeProcessingRunAction(
               sizeGrade: output.sizeGrade,
               quantityKg: output.quantityKg,
               equivalentBags: output.equivalentBags,
+              referenceBagWeightKg: PROCESSED_REFERENCE_BAG_WEIGHT_KG,
               status: 'PROCESSED',
               sourceProcessingOutputId: output.id,
               notes: `Produced from Processing Run ${currentRun.processingNumber}`,
@@ -401,6 +446,16 @@ export async function completeProcessingRunAction(
           })
         }
       }
+
+      await recordAuditLog({
+        action: 'STATUS_CHANGED',
+        entityType: 'PROCESSING',
+        entityId: processingId,
+        entityCode: currentRun.processingNumber,
+        description: `Processing run ${currentRun.processingNumber} completed. Consumed ${currentRun.inputQuantityKg} KG raw stock. Produced ${currentRun.outputs.length} outputs.`,
+        beforeData: { status: currentRun.status },
+        afterData: { status: 'COMPLETED', outputsCount: currentRun.outputs.length },
+      }, tx)
     },
     { maxWait: 15000, timeout: 30000 }
   )

@@ -7,6 +7,8 @@ import { loginSchema } from './rules'
 import { getUserByEmail } from './queries'
 import { createSession, destroySession } from '@/lib/auth'
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/rate-limit'
+import { recordAuditLog } from '@/modules/audit/service'
+import { getSession } from '@/lib/auth'
 
 export type AuthState = {
   error?: string
@@ -48,6 +50,13 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
   // 1. Enforce rate limiting against repeated brute force attempts
   const rateCheck = checkRateLimit(rateLimitKey)
   if (!rateCheck.allowed) {
+    await recordAuditLog({
+      actor: { name: email, email },
+      action: 'LOGIN_FAILED',
+      entityType: 'AUTH',
+      description: `Login attempt blocked by rate limit for ${email}`,
+      metadata: { clientIp, reason: 'RATE_LIMITED' },
+    })
     return {
       error: `Too many failed login attempts. Please try again in ${rateCheck.retryAfterSec || 900} seconds.`,
     }
@@ -60,6 +69,13 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
     if (!user) {
       recordFailedAttempt(rateLimitKey)
+      await recordAuditLog({
+        actor: { name: email, email },
+        action: 'LOGIN_FAILED',
+        entityType: 'AUTH',
+        description: `Failed login attempt with non-existent email: ${email}`,
+        metadata: { clientIp, reason: 'USER_NOT_FOUND' },
+      })
       return {
         error: 'Invalid email address or password.',
       }
@@ -69,12 +85,28 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
     if (!passwordsMatch) {
       recordFailedAttempt(rateLimitKey)
+      await recordAuditLog({
+        actor: { id: user.id, name: user.name, email: user.email, role: user.role },
+        action: 'LOGIN_FAILED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        description: `Failed login attempt (incorrect password) for ${email}`,
+        metadata: { clientIp, reason: 'INVALID_PASSWORD' },
+      })
       return {
         error: 'Invalid email address or password.',
       }
     }
 
     if (!user.isActive) {
+      await recordAuditLog({
+        actor: { id: user.id, name: user.name, email: user.email, role: user.role },
+        action: 'LOGIN_FAILED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        description: `Login rejected for deactivated account: ${user.email}`,
+        metadata: { clientIp, reason: 'ACCOUNT_DEACTIVATED' },
+      })
       return {
         error: 'Your account has been deactivated. Please contact an administrator.',
       }
@@ -85,6 +117,15 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
     userRole = user.role as 'ADMIN' | 'DATA_ENTRY'
     await createSession(user.id, user.email, user.name, userRole, user.tokenVersion)
+
+    await recordAuditLog({
+      actor: { id: user.id, name: user.name, email: user.email, role: userRole },
+      action: 'LOGIN',
+      entityType: 'AUTH',
+      entityId: user.id,
+      description: `User ${user.name} logged in successfully`,
+      metadata: { clientIp },
+    })
   } catch (error) {
     console.error('Login action error:', error)
     return {
@@ -101,6 +142,21 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 }
 
 export async function logoutAction() {
+  try {
+    const session = await getSession()
+    if (session) {
+      await recordAuditLog({
+        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        action: 'LOGOUT',
+        entityType: 'AUTH',
+        entityId: session.userId,
+        description: `User ${session.name} logged out`,
+      })
+    }
+  } catch {
+    // Ignore error before redirect
+  }
   await destroySession()
   redirect('/login')
 }
+

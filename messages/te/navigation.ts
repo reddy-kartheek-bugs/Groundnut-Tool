@@ -17,6 +17,7 @@ export const navigation = {
   tasks: 'పనులు',
   calendar: 'క్యాలెండర్',
   reports: 'నివేదికలు',
+  audit: 'ఆడిట్ లాగ్',
   settings: 'సెట్టింగ్‌లు',
   alerts: 'హెచ్చరికలు',
   users: 'వినియోగదారులు',
