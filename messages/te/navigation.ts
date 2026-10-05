@@ -20,6 +20,7 @@ export const navigation = {
   audit: 'ఆడిట్ లాగ్',
   settings: 'సెట్టింగ్‌లు',
   alerts: 'హెచ్చరికలు',
+  assistant: 'AI సహాయకుడు',
   users: 'వినియోగదారులు',
   logout: 'లాగ్ అవుట్',
   ownerAdmin: 'యజమాని / అడ్మిన్',

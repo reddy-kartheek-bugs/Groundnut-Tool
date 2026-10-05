@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, IndianRupee, Calendar, Loader2, AlertCircle, X } from 'lucide-react'
 import { recordWorkerPaymentAction } from '@/modules/workforce/actions'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface RecordWorkerPaymentModalProps {
   workerId: string
@@ -142,34 +143,36 @@ export function RecordWorkerPaymentModal({
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
                     {t('workers.paymentTypeTh')} *
                   </label>
-                  <select
+                  <CustomSelect
                     value={paymentType}
-                    onChange={(e) =>
-                      setPaymentType(e.target.value as 'WAGE' | 'SALARY' | 'ADVANCE')
+                    onChange={(val) =>
+                      setPaymentType(val as 'WAGE' | 'SALARY' | 'ADVANCE')
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    <option value="WAGE">{t('workers.dailyWages')}</option>
-                    <option value="SALARY">{t('workers.salaries')}</option>
-                    <option value="ADVANCE">{t('workers.advances')}</option>
-                  </select>
+                    size="sm"
+                    options={[
+                      { value: 'WAGE', label: t('workers.dailyWages'), badge: 'DAILY', badgeColor: 'green' as const },
+                      { value: 'SALARY', label: t('workers.salaries'), badge: 'MONTHLY', badgeColor: 'blue' as const },
+                      { value: 'ADVANCE', label: t('workers.advances'), badge: 'ADVANCE', badgeColor: 'gold' as const },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[#283128] uppercase mb-1">
                     {t('workers.methodTh')} *
                   </label>
-                  <select
+                  <CustomSelect
                     value={paymentMethod}
-                    onChange={(e) =>
-                      setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
+                    onChange={(val) =>
+                      setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    <option value="CASH">{t('common.cash')}</option>
-                    <option value="UPI">{t('common.upi')}</option>
-                    <option value="BANK_TRANSFER">{t('common.bankTransfer')}</option>
-                  </select>
+                    size="sm"
+                    options={[
+                      { value: 'CASH', label: t('common.cash'), badge: 'CASH', badgeColor: 'green' as const },
+                      { value: 'UPI', label: t('common.upi'), badge: 'INSTANT', badgeColor: 'blue' as const },
+                      { value: 'BANK_TRANSFER', label: t('common.bankTransfer'), badge: 'BANK', badgeColor: 'stone' as const },
+                    ]}
+                  />
                 </div>
               </div>
 

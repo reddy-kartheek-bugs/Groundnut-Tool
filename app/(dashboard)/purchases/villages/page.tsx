@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { ProcurementSubnav } from '@/components/procurement-subnav'
 import { getVillagesProcurementSummary } from '@/modules/procurement/queries'
+import CustomSelect from '@/components/ui/custom-select'
 
 export const dynamic = 'force-dynamic'
 
@@ -139,17 +140,18 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
           </div>
 
           <div>
-            <select
+            <CustomSelect
               name="quality"
               defaultValue={quality}
-              className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs sm:text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-            >
-              <option value="ALL">All Quality Grades</option>
-              <option value="SUPER">Super</option>
-              <option value="GOOD">Good</option>
-              <option value="AVERAGE">Average</option>
-              <option value="LOW">Low</option>
-            </select>
+              size="sm"
+              options={[
+                { value: 'ALL', label: 'All Quality Grades' },
+                { value: 'SUPER', label: 'Super', badge: 'SUPER', badgeColor: 'green' as const },
+                { value: 'GOOD', label: 'Good', badge: 'GOOD', badgeColor: 'gold' as const },
+                { value: 'AVERAGE', label: 'Average', badge: 'AVG', badgeColor: 'stone' as const },
+                { value: 'LOW', label: 'Low', badge: 'LOW', badgeColor: 'red' as const },
+              ]}
+            />
           </div>
 
           <div className="flex gap-2">

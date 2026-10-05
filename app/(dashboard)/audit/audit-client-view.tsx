@@ -20,6 +20,7 @@ import {
 import { AuditLogItem, AuditLogsResult, AuditAction } from '@/modules/audit/types'
 import { diffObjects } from '@/modules/audit/diff'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface AuditClientViewProps {
   logsResult: AuditLogsResult
@@ -361,60 +362,64 @@ export default function AuditClientView({
 
           {/* Entity Filter */}
           <div>
-            <select
+            <CustomSelect
               value={selectedEntity}
-              onChange={(e) => {
-                setSelectedEntity(e.target.value)
-                applyFilters({ entityType: e.target.value, page: 1 })
+              onChange={(val) => {
+                setSelectedEntity(val)
+                applyFilters({ entityType: val, page: 1 })
               }}
-              className="w-full px-3 py-2 text-sm bg-white border border-[#DDD8C9] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#3F6B3A] text-[#283128]"
-            >
-              <option value="">{t('audit.filters.allEntities') || 'All Entities'}</option>
-              {ENTITY_OPTIONS.map((entity) => (
-                <option key={entity} value={entity}>
-                  {t(`audit.entities.${entity}`) || entity}
-                </option>
-              ))}
-            </select>
+              options={[
+                { id: '', label: t('audit.filters.allEntities') || 'All Entities' },
+                ...ENTITY_OPTIONS.map((entity) => ({
+                  id: entity,
+                  label: t(`audit.entities.${entity}`) || entity,
+                })),
+              ]}
+              placeholder={t('audit.filters.allEntities') || 'All Entities'}
+              size="sm"
+            />
           </div>
 
           {/* Action Filter */}
           <div>
-            <select
+            <CustomSelect
               value={selectedAction}
-              onChange={(e) => {
-                const act = e.target.value as AuditAction | ''
+              onChange={(val) => {
+                const act = val as AuditAction | ''
                 setSelectedAction(act)
                 applyFilters({ action: act || undefined, page: 1 })
               }}
-              className="w-full px-3 py-2 text-sm bg-white border border-[#DDD8C9] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#3F6B3A] text-[#283128]"
-            >
-              <option value="">{t('audit.filters.allActions') || 'All Actions'}</option>
-              {ACTION_OPTIONS.map((act) => (
-                <option key={act} value={act}>
-                  {t(`audit.actions.${act}`) || act}
-                </option>
-              ))}
-            </select>
+              options={[
+                { id: '', label: t('audit.filters.allActions') || 'All Actions' },
+                ...ACTION_OPTIONS.map((act) => ({
+                  id: act,
+                  label: t(`audit.actions.${act}`) || act,
+                })),
+              ]}
+              placeholder={t('audit.filters.allActions') || 'All Actions'}
+              size="sm"
+            />
           </div>
 
           {/* Actor Filter */}
           <div>
-            <select
+            <CustomSelect
               value={selectedActor}
-              onChange={(e) => {
-                setSelectedActor(e.target.value)
-                applyFilters({ actorUserId: e.target.value, page: 1 })
+              onChange={(val) => {
+                setSelectedActor(val)
+                applyFilters({ actorUserId: val, page: 1 })
               }}
-              className="w-full px-3 py-2 text-sm bg-white border border-[#DDD8C9] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#3F6B3A] text-[#283128]"
-            >
-              <option value="">{t('audit.filters.allUsers') || 'All Users'}</option>
-              {actors.map((actor) => (
-                <option key={actor.id} value={actor.id}>
-                  {actor.name} {actor.email ? `(${actor.email})` : ''}
-                </option>
-              ))}
-            </select>
+              options={[
+                { id: '', label: t('audit.filters.allUsers') || 'All Users' },
+                ...actors.map((actor) => ({
+                  id: actor.id,
+                  label: actor.name,
+                  subtitle: actor.email || undefined,
+                })),
+              ]}
+              placeholder={t('audit.filters.allUsers') || 'All Users'}
+              size="sm"
+            />
           </div>
         </div>
 

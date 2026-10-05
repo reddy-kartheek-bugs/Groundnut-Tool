@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { TaskItem } from '@/modules/tasks/queries'
 import { updateTaskAction, updateTaskStatusAction, deleteTaskAction, TaskFormState } from '@/modules/tasks/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface TaskDetailClientProps {
   task: TaskItem
@@ -38,6 +39,12 @@ export default function TaskDetailClient({
   const [isDeleting, startDeleteTransition] = useTransition()
   const [state, formAction, isSaving] = useActionState(updateTaskAction, initialState)
   const [isEditing, setIsEditing] = useState(false)
+
+  const [editTaskType, setEditTaskType] = useState<string>(task.taskType)
+  const [editPriority, setEditPriority] = useState<string>(task.priority)
+  const [editRelatedContactId, setEditRelatedContactId] = useState<string>(task.relatedContact?.id || '')
+  const [editRelatedPurchaseId, setEditRelatedPurchaseId] = useState<string>(task.relatedPurchase?.id || '')
+  const [editRelatedSaleId, setEditRelatedSaleId] = useState<string>(task.relatedSale?.id || '')
 
   const isDone = task.status === 'DONE'
 
@@ -241,35 +248,37 @@ export default function TaskDetailClient({
               <label htmlFor="taskType" className="block text-xs font-bold text-[#283128]">
                 Task Type
               </label>
-              <select
-                id="taskType"
+              <CustomSelect
                 name="taskType"
-                defaultValue={task.taskType}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-              >
-                <option value="COLLECT_PAYMENT">Payment Collection</option>
-                <option value="PAY_SUPPLIER">Supplier / Mill Payment</option>
-                <option value="DELIVERY">Delivery / Dispatch</option>
-                <option value="PROCUREMENT">Village Procurement Trip</option>
-                <option value="PROCESSING">Milling / Processing</option>
-                <option value="OTHER">General Follow-up</option>
-              </select>
+                value={editTaskType}
+                onChange={setEditTaskType}
+                searchable={false}
+                options={[
+                  { id: 'COLLECT_PAYMENT', label: 'Payment Collection' },
+                  { id: 'PAY_SUPPLIER', label: 'Supplier / Mill Payment' },
+                  { id: 'DELIVERY', label: 'Delivery / Dispatch' },
+                  { id: 'PROCUREMENT', label: 'Village Procurement Trip' },
+                  { id: 'PROCESSING', label: 'Milling / Processing' },
+                  { id: 'OTHER', label: 'General Follow-up' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="priority" className="block text-xs font-bold text-[#283128]">
                 Priority
               </label>
-              <select
-                id="priority"
+              <CustomSelect
                 name="priority"
-                defaultValue={task.priority}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-              >
-                <option value="HIGH">High (Urgent)</option>
-                <option value="MEDIUM">Medium (Normal)</option>
-                <option value="LOW">Low</option>
-              </select>
+                value={editPriority}
+                onChange={setEditPriority}
+                searchable={false}
+                options={[
+                  { id: 'HIGH', label: 'High (Urgent)', badge: 'High', badgeColor: 'red' },
+                  { id: 'MEDIUM', label: 'Medium (Normal)', badge: 'Medium', badgeColor: 'gold' },
+                  { id: 'LOW', label: 'Low', badge: 'Low', badgeColor: 'stone' },
+                ]}
+              />
             </div>
           </div>
 
@@ -278,57 +287,58 @@ export default function TaskDetailClient({
               <label htmlFor="relatedContactId" className="block text-xs font-bold text-[#283128]">
                 Related Party
               </label>
-              <select
-                id="relatedContactId"
+              <CustomSelect
                 name="relatedContactId"
-                defaultValue={task.relatedContact?.id || ''}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-              >
-                <option value="">None</option>
-                {contacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.contactType})
-                  </option>
-                ))}
-              </select>
+                value={editRelatedContactId}
+                onChange={setEditRelatedContactId}
+                placeholder="None"
+                options={[
+                  { id: '', label: 'None' },
+                  ...contacts.map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                    subtitle: c.contactType,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="relatedPurchaseId" className="block text-xs font-bold text-[#283128]">
                 Related Purchase
               </label>
-              <select
-                id="relatedPurchaseId"
+              <CustomSelect
                 name="relatedPurchaseId"
-                defaultValue={task.relatedPurchase?.id || ''}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-              >
-                <option value="">None</option>
-                {purchases.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.purchaseNumber} — {p.supplierName}
-                  </option>
-                ))}
-              </select>
+                value={editRelatedPurchaseId}
+                onChange={setEditRelatedPurchaseId}
+                placeholder="None"
+                options={[
+                  { id: '', label: 'None' },
+                  ...purchases.map((p) => ({
+                    id: p.id,
+                    label: `${p.purchaseNumber} — ${p.supplierName}`,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="relatedSaleId" className="block text-xs font-bold text-[#283128]">
                 Related Sale
               </label>
-              <select
-                id="relatedSaleId"
+              <CustomSelect
                 name="relatedSaleId"
-                defaultValue={task.relatedSale?.id || ''}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-              >
-                <option value="">None</option>
-                {sales.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.saleNumber} — {s.customerName}
-                  </option>
-                ))}
-              </select>
+                value={editRelatedSaleId}
+                onChange={setEditRelatedSaleId}
+                placeholder="None"
+                options={[
+                  { id: '', label: 'None' },
+                  ...sales.map((s) => ({
+                    id: s.id,
+                    label: `${s.saleNumber} — ${s.customerName}`,
+                  })),
+                ]}
+              />
             </div>
           </div>
 

@@ -226,7 +226,60 @@ Role segregation:
 - ADMIN receives financial and operational alerts.
 - DATA_ENTRY receives operational alerts only, strictly excluding sensitive monetary balances.
 
-Multi-device push subscriptions are supported per user, with automatic purging of stale 404/410 subscriptions.
+## AI Business Assistant (Phase 1 & Phase 2: Read-Only Business Tools)
+
+Authoritative natural-language assistant at `/assistant`.
+
+Strictly read-only: User → AI Chat UI/API → LLM → Approved Tool Calls → Server-side Authorization → Existing Domain Services → Prisma → PostgreSQL.
+
+The AI must NEVER receive unrestricted database access or execute arbitrary SQL.
+
+Provider Abstraction & Gemini Provider Architecture:
+- Server-side decoupled interface (`LLMProvider`) supporting `MockProvider`, `GeminiProvider` (via official `@google/genai` SDK), and `OpenAIProvider`.
+- Connected to Google Gemini with free-tier default model `gemini-2.5-flash` (configurable via `GEMINI_MODEL` or `AI_MODEL`).
+- Free-Tier Rate Limiting: Sliding window (15 RPM per user) to safeguard Gemini free tier quota.
+- Natural Language Date Resolution: Server-side resolution for today, yesterday, this week, this month, last month, this year, or between two dates using configured business timezone.
+- Development Mock Mode: Defaults to offline mock mode when no live API key is present. Never pretends to be a real AI model, flags `[DEVELOPMENT MOCK MODE]`, and verifies the complete tool execution cycle.
+- Credential Security & Error Sanitization: Server-only keys; zero client leaks via `NEXT_PUBLIC_*`. Provider errors (invalid key, rate limits, model unavailable, timeouts) are sanitized and mapped to user-friendly messages without leaking keys, paths, or stack traces. Missing provider keys fail gracefully with actionable server notices without crashing.
+
+Approved Tools (20 read-only tools):
+*Phase 1 Tools:*
+1. `getCurrentStock`
+2. `getCustomerReceivables`
+3. `getSupplierPayables`
+4. `getOverduePayments`
+5. `getPurchaseSummary`
+6. `getSalesSummary`
+7. `getProcessingSummary`
+8. `getRealizedProfit`
+9. `getTasksDue`
+10. `getUnsoldStockValue`
+
+*Phase 2 Expanded Intelligence Tools:*
+11. `getPurchaseProfitDetail` (Purchase profitability, investment, linked sales, unsold stock valuation, completeness status)
+12. `getStockTraceability` (Full lifecycle Purchase → Raw Stock → Processing Run → Output Kernels & Husk → Godowns → Sales)
+13. `getProcurementSummary` (Procurement trips, vehicle/fuel/driver rental inclusions, hamali wages, unit costs, no artificial allocations)
+14. `getExpenseSummary` (Incurred vs paid operating expense liabilities across categories)
+15. `getMarketPriceSummary` (Benchmark price ranges for raw 43kg and processed 50kg bags; unsold valuation)
+16. `getCustomerHistory` (Customer ledger, sales volume, returns deduction, payment history, receivables)
+17. `getSupplierHistory` (Farmer profile, volume, 100g sample cracking yield %, payments, payables, village history)
+18. `getProcessingAnalysis` (Milling runs, actual outputs; strict Husk Rule: `OWN_MILL` owns husk; `MONTHLY_RENTED_MILL` and `EXTERNAL_MILL` do not)
+19. `getPaymentHistory` (Cashflow payments across customers, suppliers, expenses, workers; liquidity distinct from profit)
+20. `getBusinessComparison` (Comparative period analysis across purchases, sales revenue, profit, processing, expenses)
+
+Authoritative calculation reuse: Reuses existing domain services and queries. Zero duplicate calculations.
+
+Financial separation:
+- Realized profit is strictly derived from purchase-to-sale traceability.
+- Unsold stock valuation uses market price ranges and is NOT realized profit or revenue.
+- Payment balances (receivables/payables) are separate from profit.
+
+Role authorization:
+- ADMIN: Full access to all 20 tools and financial data.
+- DATA_ENTRY: Operational read tools only (7 tools: `getCurrentStock`, `getPurchaseSummary`, `getSalesSummary`, `getProcessingSummary`, `getTasksDue`, `getStockTraceability`, `getProcessingAnalysis`). Receivables, payables, profit, and market valuations are strictly rejected server-side.
+
+Auditing:
+Every tool execution is recorded in `AuditLog` with `action: AI_QUERY`.
 
 ## Absolute Rule
 

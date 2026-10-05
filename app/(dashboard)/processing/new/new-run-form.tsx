@@ -6,6 +6,7 @@ import { ArrowLeft, Cog, Wheat, Factory, AlertCircle } from 'lucide-react'
 import { createProcessingRunAction } from '@/modules/processing/actions'
 import { calculateEquivalentBags } from '@/modules/inventory/rules'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 type StockOption = {
   id: string
@@ -38,6 +39,7 @@ export function NewRunForm({
   const [externalMillContactId, setExternalMillContactId] = useState('')
   const [externalMillName, setExternalMillName] = useState('')
   const [ratePerBag, setRatePerBag] = useState('')
+  const [status, setStatus] = useState('IN_PROGRESS')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -127,20 +129,19 @@ export function NewRunForm({
             <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
               {t('processing.availableRawLots')} *
             </label>
-            <select
+            <CustomSelect
               name="sourceStockId"
               value={selectedStockId}
-              onChange={(e) => setSelectedStockId(e.target.value)}
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-            >
-              {rawStocks.map((stock) => (
-                <option key={stock.id} value={stock.id}>
-                  {stock.variety} — {stock.quantityKg.toLocaleString('en-IN')} kg ({stock.equivalentBags} {t('common.bags')}) in {stock.storageLocation.name}
-                  {stock.sourcePurchase ? ` [${stock.sourcePurchase.purchaseNumber}]` : ''}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedStockId}
+              options={rawStocks.map((stock) => ({
+                value: stock.id,
+                label: `${stock.variety} — ${stock.quantityKg.toLocaleString('en-IN')} kg (${stock.equivalentBags} ${t('common.bags')}) in ${stock.storageLocation.name}${stock.sourcePurchase ? ` [${stock.sourcePurchase.purchaseNumber}]` : ''}`,
+                badge: `${stock.quantityKg.toLocaleString('en-IN')} KG`,
+                badgeColor: 'gold' as const,
+              }))}
+              searchable={rawStocks.length > 5}
+              placeholder={t('processing.selectSourceLot')}
+            />
           </div>
 
           {selectedStock && (
@@ -238,41 +239,28 @@ export function NewRunForm({
                     <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
                       {t('processing.selectRegisteredMill')}
                     </label>
-                    <select
+                    <CustomSelect
                       name="externalMillContactId"
                       value={externalMillContactId}
-                      onChange={(e) => {
-                        const cid = e.target.value
+                      onChange={(cid) => {
                         setExternalMillContactId(cid)
                         const found = contacts.find((c) => c.id === cid)
                         if (found) {
                           setExternalMillName(found.name)
                         }
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                    >
-                      <option value="">{t('processing.selectRegisteredMill')}...</option>
-                      {contacts.filter((c) => c.contactType === 'EXTERNAL_MILL').length > 0 && (
-                        <optgroup label={t('processing.registeredExternalMills')}>
-                          {contacts
-                            .filter((c) => c.contactType === 'EXTERNAL_MILL')
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name} ({t('contacts.typeExternalMill')}){c.location ? ` • ${c.location}` : ''}
-                              </option>
-                            ))}
-                        </optgroup>
-                      )}
-                      <optgroup label={t('processing.otherContacts')}>
-                        {contacts
-                          .filter((c) => c.contactType !== 'EXTERNAL_MILL')
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name} ({c.contactType}){c.location ? ` • ${c.location}` : ''}
-                            </option>
-                          ))}
-                      </optgroup>
-                    </select>
+                      options={[
+                        { value: '', label: `${t('processing.selectRegisteredMill')}...` },
+                        ...contacts.map((c) => ({
+                          value: c.id,
+                          label: `${c.name}${c.location ? ` • ${c.location}` : ''}`,
+                          badge: c.contactType === 'EXTERNAL_MILL' ? t('contacts.typeExternalMill') : c.contactType,
+                          badgeColor: c.contactType === 'EXTERNAL_MILL' ? ('blue' as const) : ('stone' as const),
+                        })),
+                      ]}
+                      searchable={contacts.length > 5}
+                      placeholder={t('processing.selectRegisteredMill')}
+                    />
                   </div>
                 )}
 
@@ -338,14 +326,15 @@ export function NewRunForm({
             <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
               {t('processing.runStatus')} *
             </label>
-            <select
+            <CustomSelect
               name="status"
-              defaultValue="IN_PROGRESS"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-            >
-              <option value="IN_PROGRESS">{t('processing.statusInProgress')}</option>
-              <option value="PLANNED">{t('processing.statusPlanned')}</option>
-            </select>
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'IN_PROGRESS', label: t('processing.statusInProgress'), badge: 'ACTIVE', badgeColor: 'green' as const },
+                { value: 'PLANNED', label: t('processing.statusPlanned'), badge: 'SCHEDULED', badgeColor: 'stone' as const },
+              ]}
+            />
           </div>
         </div>
 

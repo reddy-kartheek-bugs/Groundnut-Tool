@@ -17,6 +17,7 @@ import { users } from './users'
 import { validation } from './validation'
 import { alerts } from './alerts'
 import { audit } from './audit'
+import { assistant } from './assistant'
 
 export const en = {
   common,
@@ -38,6 +39,7 @@ export const en = {
   validation,
   alerts,
   audit,
+  assistant,
 }
 
 export type Messages = typeof en

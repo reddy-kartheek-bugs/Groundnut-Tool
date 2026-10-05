@@ -8,6 +8,7 @@ import {
   adjustStockAction,
   recordMarketPriceAction,
 } from '@/modules/inventory/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface StockItem {
   id: string
@@ -205,38 +206,39 @@ export function StockModals({
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                   Source Stock Lot *
                 </label>
-                <select
+                <CustomSelect
                   name="stockId"
                   value={moveStockId}
-                  onChange={(e) => setMoveStockId(e.target.value)}
+                  onChange={setMoveStockId}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                >
-                  {stocks.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.status}] {s.variety} • {s.quality || 'Standard'} in {s.storageLocation.name} ({s.quantityKg.toLocaleString('en-IN')} kg avail)
-                    </option>
-                  ))}
-                </select>
+                  size="sm"
+                  options={stocks.map((s) => ({
+                    id: s.id,
+                    label: `${s.variety} • ${s.quality || 'Standard'}`,
+                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg avail)`,
+                    badge: s.status,
+                    badgeColor: s.status === 'RAW' ? 'green' : 'gold',
+                  }))}
+                />
               </div>
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                   Destination Storage Room *
                 </label>
-                <select
+                <CustomSelect
                   name="destinationLocationId"
                   value={moveDestId}
-                  onChange={(e) => setMoveDestId(e.target.value)}
+                  onChange={setMoveDestId}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                >
-                  {locations.map((l) => (
-                    <option key={l.id} value={l.id} disabled={l.id === selectedMoveStock?.storageLocationId}>
-                      {l.name} {l.id === selectedMoveStock?.storageLocationId ? '(Current Location)' : ''}
-                    </option>
-                  ))}
-                </select>
+                  size="sm"
+                  options={locations
+                    .filter((l) => l.id !== selectedMoveStock?.storageLocationId)
+                    .map((l) => ({
+                      id: l.id,
+                      label: l.name,
+                    }))}
+                />
               </div>
 
               <div>
@@ -321,19 +323,20 @@ export function StockModals({
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                   Target Stock Lot *
                 </label>
-                <select
+                <CustomSelect
                   name="stockId"
                   value={adjStockId}
-                  onChange={(e) => setAdjStockId(e.target.value)}
+                  onChange={setAdjStockId}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                >
-                  {stocks.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.status}] {s.variety} • {s.quality || 'Standard'} in {s.storageLocation.name} ({s.quantityKg.toLocaleString('en-IN')} kg current)
-                    </option>
-                  ))}
-                </select>
+                  size="sm"
+                  options={stocks.map((s) => ({
+                    id: s.id,
+                    label: `${s.variety} • ${s.quality || 'Standard'}`,
+                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg current)`,
+                    badge: s.status,
+                    badgeColor: s.status === 'RAW' ? 'green' : 'gold',
+                  }))}
+                />
               </div>
 
               <div>
@@ -455,17 +458,19 @@ export function StockModals({
                   <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                     Commodity State *
                   </label>
-                  <select
+                  <CustomSelect
                     name="stockState"
                     value={priceState}
-                    onChange={(e) => setPriceState(e.target.value as 'RAW' | 'PROCESSED' | 'HUSK')}
+                    onChange={(val) => setPriceState(val as 'RAW' | 'PROCESSED' | 'HUSK')}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  >
-                    <option value="PROCESSED">Processed Kernels (50kg)</option>
-                    <option value="RAW">Raw Pods (43kg)</option>
-                    <option value="HUSK">Husk By-Product (50kg)</option>
-                  </select>
+                    size="sm"
+                    searchable={false}
+                    options={[
+                      { id: 'PROCESSED', label: 'Processed Kernels (50kg)', badge: '50kg', badgeColor: 'gold' },
+                      { id: 'RAW', label: 'Raw Pods (43kg)', badge: '43kg', badgeColor: 'green' },
+                      { id: 'HUSK', label: 'Husk By-Product (50kg)', badge: 'By-Product', badgeColor: 'stone' },
+                    ]}
+                  />
                 </div>
 
                 <div>

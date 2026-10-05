@@ -26,6 +26,7 @@ import {
   updateMarketPriceAction,
   deleteMarketPriceAction,
 } from '@/modules/inventory/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface MarketPriceClientProps {
   currentPrices: MarketPriceItem[]
@@ -638,18 +639,33 @@ export function MarketPriceClient({
                   <label className="block text-[10px] font-bold text-[#65705F] uppercase mb-1">
                     {isTelugu ? 'సరుకు' : 'Commodity'}
                   </label>
-                  <select
+                  <CustomSelect
                     value={filterState}
-                    onChange={(e) => setFilterState(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  >
-                    <option value="ALL">{isTelugu ? 'అన్ని సరుకులు' : 'All Commodities'}</option>
-                    <option value="PROCESSED">
-                      {isTelugu ? 'పప్పు (PROCESSED)' : 'Processed Kernels'}
-                    </option>
-                    <option value="RAW">{isTelugu ? 'ముడి కాయలు (RAW)' : 'Raw Pods'}</option>
-                    <option value="HUSK">{isTelugu ? 'పొట్టు (HUSK)' : 'Husk'}</option>
-                  </select>
+                    onChange={setFilterState}
+                    size="sm"
+                    searchable={false}
+                    options={[
+                      { id: 'ALL', label: isTelugu ? 'అన్ని సరుకులు' : 'All Commodities' },
+                      {
+                        id: 'PROCESSED',
+                        label: isTelugu ? 'పప్పు (PROCESSED)' : 'Processed Kernels',
+                        badge: '50kg',
+                        badgeColor: 'gold',
+                      },
+                      {
+                        id: 'RAW',
+                        label: isTelugu ? 'ముడి కాయలు (RAW)' : 'Raw Pods',
+                        badge: '43kg',
+                        badgeColor: 'green',
+                      },
+                      {
+                        id: 'HUSK',
+                        label: isTelugu ? 'పొట్టు (HUSK)' : 'Husk',
+                        badge: 'By-Product',
+                        badgeColor: 'stone',
+                      },
+                    ]}
+                  />
                 </div>
 
                 {/* Variety Search */}
@@ -882,25 +898,36 @@ export function MarketPriceClient({
                   <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                     {isTelugu ? 'సరుకు స్థితి *' : 'Commodity State *'}
                   </label>
-                  <select
+                  <CustomSelect
                     name="stockState"
                     value={formState}
-                    onChange={(e) =>
-                      setFormState(e.target.value as 'RAW' | 'PROCESSED' | 'HUSK')
+                    onChange={(val) =>
+                      setFormState(val as 'RAW' | 'PROCESSED' | 'HUSK')
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  >
-                    <option value="PROCESSED">
-                      {isTelugu ? 'పప్పు (Processed Kernels)' : 'Processed Kernels (50kg)'}
-                    </option>
-                    <option value="RAW">
-                      {isTelugu ? 'ముడి కాయలు (Raw Pods)' : 'Raw Pods (43kg)'}
-                    </option>
-                    <option value="HUSK">
-                      {isTelugu ? 'పొట్టు (Husk By-Product)' : 'Husk By-Product (50kg)'}
-                    </option>
-                  </select>
+                    size="sm"
+                    searchable={false}
+                    options={[
+                      {
+                        id: 'PROCESSED',
+                        label: isTelugu ? 'పప్పు (Processed Kernels)' : 'Processed Kernels (50kg)',
+                        badge: '50kg',
+                        badgeColor: 'gold',
+                      },
+                      {
+                        id: 'RAW',
+                        label: isTelugu ? 'ముడి కాయలు (Raw Pods)' : 'Raw Pods (43kg)',
+                        badge: '43kg',
+                        badgeColor: 'green',
+                      },
+                      {
+                        id: 'HUSK',
+                        label: isTelugu ? 'పొట్టు (Husk By-Product)' : 'Husk By-Product (50kg)',
+                        badge: 'By-Product',
+                        badgeColor: 'stone',
+                      },
+                    ]}
+                  />
                 </div>
 
                 {/* Effective Date */}
@@ -1094,25 +1121,36 @@ export function MarketPriceClient({
                   <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                     {isTelugu ? 'సరుకు స్థితి *' : 'Commodity State *'}
                   </label>
-                  <select
+                  <CustomSelect
                     name="stockState"
                     value={formState}
-                    onChange={(e) =>
-                      setFormState(e.target.value as 'RAW' | 'PROCESSED' | 'HUSK')
+                    onChange={(val) =>
+                      setFormState(val as 'RAW' | 'PROCESSED' | 'HUSK')
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  >
-                    <option value="PROCESSED">
-                      {isTelugu ? 'పప్పు (Processed Kernels)' : 'Processed Kernels (50kg)'}
-                    </option>
-                    <option value="RAW">
-                      {isTelugu ? 'ముడి కాయలు (Raw Pods)' : 'Raw Pods (43kg)'}
-                    </option>
-                    <option value="HUSK">
-                      {isTelugu ? 'పొట్టు (Husk By-Product)' : 'Husk By-Product (50kg)'}
-                    </option>
-                  </select>
+                    size="sm"
+                    searchable={false}
+                    options={[
+                      {
+                        id: 'PROCESSED',
+                        label: isTelugu ? 'పప్పు (Processed Kernels)' : 'Processed Kernels (50kg)',
+                        badge: '50kg',
+                        badgeColor: 'gold',
+                      },
+                      {
+                        id: 'RAW',
+                        label: isTelugu ? 'ముడి కాయలు (Raw Pods)' : 'Raw Pods (43kg)',
+                        badge: '43kg',
+                        badgeColor: 'green',
+                      },
+                      {
+                        id: 'HUSK',
+                        label: isTelugu ? 'పొట్టు (Husk By-Product)' : 'Husk By-Product (50kg)',
+                        badge: 'By-Product',
+                        badgeColor: 'stone',
+                      },
+                    ]}
+                  />
                 </div>
 
                 {/* Effective Date */}

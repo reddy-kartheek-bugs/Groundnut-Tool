@@ -30,6 +30,7 @@ import {
   ChevronRight,
   Download,
   History,
+  Sparkles,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
@@ -49,6 +50,7 @@ const navItems = [
   { key: 'expenses', name: 'Expenses', href: '/expenses', icon: Receipt },
   { key: 'tasks', name: 'Tasks', href: '/tasks', icon: CalendarCheck },
   { key: 'reports', name: 'Reports', href: '/reports', icon: BarChart3 },
+  { key: 'assistant', name: 'AI Assistant', href: '/assistant', icon: Sparkles },
   { key: 'audit', name: 'Audit Log', href: '/audit', icon: History },
   { key: 'alerts', name: 'Alerts', href: '/alerts', icon: Bell },
   { key: 'settings', name: 'Settings', href: '/settings', icon: Settings },

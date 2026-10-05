@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, X, Loader2, Receipt } from 'lucide-react'
 import { createExpenseAction } from '@/modules/finance/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface AddTripExpenseModalProps {
   tripId: string
@@ -12,6 +13,8 @@ interface AddTripExpenseModalProps {
 
 export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [category, setCategory] = useState('TRANSPORT')
+  const [paymentMethod, setPaymentMethod] = useState('CASH')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -89,17 +92,18 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
                     Category *
                   </label>
-                  <select
+                  <CustomSelect
                     name="category"
-                    required
-                    defaultValue="TRANSPORT"
-                    className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
-                  >
-                    <option value="TRANSPORT">Transport / Freight</option>
-                    <option value="LABOUR">Labour / Loading / Hamali</option>
-                    <option value="FUEL">Fuel / Diesel</option>
-                    <option value="OTHER">Driver Bhatta / Food / Toll</option>
-                  </select>
+                    value={category}
+                    onChange={setCategory}
+                    size="sm"
+                    options={[
+                      { value: 'TRANSPORT', label: 'Transport / Freight', badge: 'TRANS', badgeColor: 'green' as const },
+                      { value: 'LABOUR', label: 'Labour / Loading / Hamali', badge: 'HAMALI', badgeColor: 'gold' as const },
+                      { value: 'FUEL', label: 'Fuel / Diesel', badge: 'FUEL', badgeColor: 'red' as const },
+                      { value: 'OTHER', label: 'Driver Bhatta / Food / Toll', badge: 'MISC', badgeColor: 'stone' as const },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -152,15 +156,17 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
                     Payment Mode
                   </label>
-                  <select
+                  <CustomSelect
                     name="paymentMethod"
-                    defaultValue="CASH"
-                    className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                  </select>
+                    value={paymentMethod}
+                    onChange={setPaymentMethod}
+                    size="sm"
+                    options={[
+                      { value: 'CASH', label: 'Cash', badge: 'CASH', badgeColor: 'green' as const },
+                      { value: 'UPI', label: 'UPI', badge: 'UPI', badgeColor: 'blue' as const },
+                      { value: 'BANK_TRANSFER', label: 'Bank Transfer', badge: 'BANK', badgeColor: 'stone' as const },
+                    ]}
+                  />
                 </div>
 
                 <div className="space-y-1">

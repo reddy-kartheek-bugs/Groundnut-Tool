@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { updateProcurementTripStatusAction } from '@/modules/procurement/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface TripStatusUpdaterProps {
   tripId: string
@@ -29,18 +30,19 @@ export function TripStatusUpdater({ tripId, currentStatus }: TripStatusUpdaterPr
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 min-w-[170px]">
       {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#65705F]" />}
-      <select
+      <CustomSelect
         value={status}
         disabled={loading}
-        onChange={(e) => handleStatusChange(e.target.value)}
-        className="px-2.5 py-1 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-xs font-bold text-[#283128] focus:outline-none focus:border-[#3F6B3A] cursor-pointer"
-      >
-        <option value="PLANNED">Status: Planned</option>
-        <option value="IN_PROGRESS">Status: In Progress</option>
-        <option value="COMPLETED">Status: Completed</option>
-      </select>
+        onChange={(val) => handleStatusChange(val)}
+        size="sm"
+        options={[
+          { value: 'PLANNED', label: 'Planned', badge: 'PLAN', badgeColor: 'stone' as const },
+          { value: 'IN_PROGRESS', label: 'In Progress', badge: 'RUNNING', badgeColor: 'green' as const },
+          { value: 'COMPLETED', label: 'Completed', badge: 'DONE', badgeColor: 'gold' as const },
+        ]}
+      />
     </div>
   )
 }

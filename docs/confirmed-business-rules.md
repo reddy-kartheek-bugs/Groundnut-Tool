@@ -176,8 +176,60 @@ Confirmed rules:
 - **Read State**: Tracked per user (`isRead`, `readAt`). One user reading an alert does not affect another user's alert status.
 - **Localization**: Full bilingual English and Telugu localization across all alerts, filters, and notification settings.
 
+## AI Business Assistant (Phase 1 & Phase 2: Read-Only Business Intelligence Tools)
+The system incorporates an authoritative server-side AI Business Assistant (`/assistant`) providing conversational natural-language answers grounded strictly in verified business records:
+
+1. **Architecture & Database Safety**:
+   - The AI operates through controlled server-side read-only tool calls: User → AI Chat UI/API → LLM → Approved Tool Calls → Server-side Authorization → Existing Domain Services → Prisma → PostgreSQL.
+   - The AI is never permitted to construct or execute arbitrary SQL, access PostgreSQL directly, or mutate any data.
+   - AI write operations (creating purchases, sales, payments, tasks, stock adjustments, user management) are strictly forbidden in this phase.
+   - **Provider Abstraction & Gemini Connection**: Decoupled server-side provider interface (`LLMProvider`) with adapters for `MockProvider`, `GeminiProvider` (connected via the official `@google/genai` SDK), and `OpenAIProvider`. The system never hardcodes business logic to a single AI vendor.
+   - **Gemini Free-Tier Model & Configuration**: Defaults to `gemini-2.5-flash`, configurable via `GEMINI_MODEL` or `AI_MODEL`. Free-tier rate limiting enforced via sliding window (15 RPM per user) to protect quota.
+   - **Date Resolution**: Natural language timeframes (today, yesterday, this week, this month, last month, this year, or between two dates) are resolved server-side into exact calendar day timestamps using the business timezone.
+   - **Development Mock Mode**: In development and testing without an API key, the system runs safely in transparent Mock Mode. The mock provider clearly identifies itself as `[DEVELOPMENT MOCK MODE]` and never pretends to be a real AI model, while fully testing orchestration, tool calling, authorization, and domain logic.
+   - **Credential Security & Error Sanitization**: All AI keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `AI_API_KEY`) are strictly server-side and never exposed to the client browser via `NEXT_PUBLIC_*`. Provider errors (invalid key, rate limits, model unavailable, timeouts) are sanitized and mapped to user-friendly messages without leaking keys, paths, or stack traces.
+
+2. **Approved Business Tools (20 Read-Only Tools)**:
+   *Phase 1 Tools (10 tools):*
+   - `getCurrentStock`: Current inventory summary in actual KG (source of truth), equivalent bags, location, variety, quality, and grade breakdowns. (Role: DATA_ENTRY & ADMIN)
+   - `getCustomerReceivables`: Trade receivables, customer debtor list, credit balances, respecting oldest-first allocation and admin overrides. (Role: ADMIN only)
+   - `getSupplierPayables`: Liabilities owed to suppliers, external processing mills, and operating expenses. (Role: ADMIN only)
+   - `getOverduePayments`: Overdue receivables, payables, and operating expenses categorized using recorded promised payment dates. (Role: ADMIN only)
+   - `getPurchaseSummary`: Procurement volume in KG, bags, counts, supplier breakdown, and village origin statistics. Financial spend amounts restricted to ADMIN. (Role: DATA_ENTRY & ADMIN)
+   - `getSalesSummary`: Net sales volume in KG, bags, customer rankings, and quality grades using authoritative sale rates. Net revenue restricted to ADMIN. (Role: DATA_ENTRY & ADMIN)
+   - `getProcessingSummary`: Groundnut milling runs, actual input KG, output kernel and husk KG, respecting mill type husk ownership. (Role: DATA_ENTRY & ADMIN)
+   - `getRealizedProfit`: Authoritative purchase-to-sale realized profit from closed/partially-sold lots. Strictly separated from cash position and unsold stock valuation. (Role: ADMIN only)
+   - `getTasksDue`: Follow-up reminders and action items due today or overdue. (Role: DATA_ENTRY & ADMIN)
+   - `getUnsoldStockValue`: Unsold inventory valuation based on current Admin-entered market price ranges. Strictly flagged as estimated valuation, not revenue or realized profit. If unpriced, reports price unavailable without fabricating numbers. (Role: ADMIN only)
+
+   *Phase 2 Expanded Intelligence Tools (10 tools):*
+   - `getPurchaseProfitDetail`: Deep traceability into individual purchase profitability, investment, linked sales, unsold stock valuation, and completeness status. (Role: ADMIN only)
+   - `getStockTraceability`: Complete lifecycle traceability (Purchase → Raw Stock → Processing Run → Output Kernels & Husk → Godowns → Sales). Supports raw sales and already-processed purchases. (Role: DATA_ENTRY & ADMIN)
+   - `getProcurementSummary`: Procurement trips intelligence, vehicle rental inclusions (fuel/driver), hamali worker wages, unit cost/kg and cost/43kg bag, strictly preventing artificial cost allocations on multi-purchase trips. (Role: ADMIN only)
+   - `getExpenseSummary`: Operating expense liabilities, distinguishing incurred vs. paid amounts across categories (transport, mill rent, labor, fuel, food, repairs). (Role: ADMIN only)
+   - `getMarketPriceSummary`: Admin-configured benchmark price ranges for raw 43kg bags and processed 50kg bags; powers unsold stock valuations. (Role: ADMIN only)
+   - `getCustomerHistory`: Customer commercial ledger, sales volume, returns deduction, payment history, and current receivables. (Role: ADMIN only)
+   - `getSupplierHistory`: Supplier sourcing profile, purchase volume, 100g sample cracking yield %, payments, payables, and village history. (Role: ADMIN only)
+   - `getProcessingAnalysis`: Detailed milling analytics, actual outputs, kernel recovery %, and strictly enforcing the Husk Ownership Rule (`OWN_MILL` husk is business stock; `MONTHLY_RENTED_MILL` and `EXTERNAL_MILL` husk is excluded). (Role: DATA_ENTRY & ADMIN)
+   - `getPaymentHistory`: Cashflow payment history across customers, suppliers, expenses, and workers; highlights cash liquidity distinct from profit. (Role: ADMIN only)
+   - `getBusinessComparison`: Comparative multi-metric period analysis (this month vs last month, etc.) across purchases, sales revenue, realized profit, processing volume, and operating expenses. (Role: ADMIN only)
+
+3. **Role-Based Authorization & Auditing**:
+   - Enforced server-side using authenticated session tokens.
+   - ADMIN: Full access to all 20 tools.
+   - DATA_ENTRY: Operational read tools only (7 tools: `getCurrentStock`, `getPurchaseSummary`, `getSalesSummary`, `getProcessingSummary`, `getTasksDue`, `getStockTraceability`, `getProcessingAnalysis`). Financial receivables, payables, profit, and market valuations are strictly rejected server-side.
+   - Every tool execution is logged in the `AuditLog` table with `action: AI_QUERY` without recording sensitive chat secrets.
+
+4. **Multi-Tool Reasoning & Source Navigation**:
+   - Multi-step reasoning: Assistant can chain up to 4 tool calls in a single session turn to answer multi-dimensional business questions.
+   - Deep Links: Returns interactive navigation links (`sources`) for instant UI drill-down to relevant SaaS pages.
+
+5. **Bilingual Localization**:
+   - Full support for English and Telugu across starter chips, interface labels, and generated answers.
+
 ## Auditability
 Important mutations preserve actor, timestamp and affected change information where appropriate. Stock adjustments require a reason. Never silently destroy financial or stock history.
 
 ## Agent rule
 Never invent, simplify, reinterpret or replace a confirmed workflow. If something genuinely blocks implementation and is not covered here, stop and ask the business owner.
+

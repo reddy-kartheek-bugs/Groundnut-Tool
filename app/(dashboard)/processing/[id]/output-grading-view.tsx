@@ -23,6 +23,7 @@ import {
   PROCESSED_REFERENCE_BAG_WEIGHT_KG,
 } from '@/modules/inventory/rules'
 import { RecordMillPaymentModal } from '@/app/(dashboard)/money/record-mill-payment-modal'
+import CustomSelect from '@/components/ui/custom-select'
 
 type ProcessingDetailProps = {
   run: {
@@ -493,29 +494,24 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
                     {outputType === 'HUSK' ? 'Grade / Classification *' : 'Size Grade *'}
                   </label>
-                  {outputType === 'HUSK' ? (
-                    <select
-                      name="sizeGrade"
-                      value={outputGrade}
-                      onChange={(e) => setOutputGrade(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                    >
-                      <option value="By-Product">Standard By-Product</option>
-                      <option value="Boiler Fuel">Boiler Fuel Grade</option>
-                      <option value="Raw Husk">Raw Shells / Husk</option>
-                    </select>
-                  ) : (
-                    <select
-                      name="sizeGrade"
-                      value={outputGrade}
-                      onChange={(e) => setOutputGrade(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                    >
-                      <option value="Grade A">Grade A (70/80 Count)</option>
-                      <option value="Grade B">Grade B (80/90 Count)</option>
-                      <option value="Grade C">Grade C (Small / Split)</option>
-                    </select>
-                  )}
+                  <CustomSelect
+                    name="sizeGrade"
+                    value={outputGrade}
+                    onChange={setOutputGrade}
+                    options={
+                      outputType === 'HUSK'
+                        ? [
+                            { value: 'By-Product', label: 'Standard By-Product' },
+                            { value: 'Boiler Fuel', label: 'Boiler Fuel Grade' },
+                            { value: 'Raw Husk', label: 'Raw Shells / Husk' },
+                          ]
+                        : [
+                            { value: 'Grade A', label: 'Grade A (70/80 Count)', badge: '70/80', badgeColor: 'green' as const },
+                            { value: 'Grade B', label: 'Grade B (80/90 Count)', badge: '80/90', badgeColor: 'gold' as const },
+                            { value: 'Grade C', label: 'Grade C (Small / Split)', badge: 'SPLIT', badgeColor: 'stone' as const },
+                          ]
+                    }
+                  />
                 </div>
 
                 <div>
@@ -544,18 +540,16 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
                     Storage Room *
                   </label>
-                  <select
+                  <CustomSelect
                     name="storageLocationId"
                     value={targetLocationId}
-                    onChange={(e) => setTargetLocationId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    {locations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {loc.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setTargetLocationId}
+                    options={locations.map((loc) => ({
+                      value: loc.id,
+                      label: loc.name,
+                    }))}
+                    placeholder="Select Storage Room..."
+                  />
                 </div>
 
                 <button

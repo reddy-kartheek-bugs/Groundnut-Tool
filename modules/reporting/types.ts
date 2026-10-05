@@ -1,6 +1,14 @@
 import { PaymentStatus, SourceType, StockState, MillType, ProcessingStatus, ExpenseCategory } from '@prisma/client'
 
-export type ReportPeriod = 'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'ALL_TIME' | 'CUSTOM'
+export type ReportPeriod =
+  | 'TODAY'
+  | 'YESTERDAY'
+  | 'THIS_WEEK'
+  | 'THIS_MONTH'
+  | 'LAST_MONTH'
+  | 'THIS_YEAR'
+  | 'ALL_TIME'
+  | 'CUSTOM'
 
 export interface BaseReportFilters {
   period?: ReportPeriod

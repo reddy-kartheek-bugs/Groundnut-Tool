@@ -40,7 +40,7 @@ export async function recordAuditLog(
       }
     }
 
-    const actorUserId = actor?.id || null
+    let actorUserId = actor?.id || null
     const actorName = actor?.name || 'System'
     const actorEmail = actor?.email || null
     const actorRole = actor?.role || null
@@ -50,6 +50,17 @@ export async function recordAuditLog(
     const sanitizedMeta = params.metadata ? stripSensitiveFields(params.metadata) : null
 
     const client = (tx || db) as typeof db
+
+    // Ensure actorUserId satisfies foreign key constraint
+    if (actorUserId) {
+      const userExists = await client.user.findUnique({
+        where: { id: actorUserId },
+        select: { id: true },
+      })
+      if (!userExists) {
+        actorUserId = null
+      }
+    }
 
     const result = await client.auditLog.create({
       data: {

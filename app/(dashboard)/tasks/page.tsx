@@ -6,14 +6,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Calendar as CalendarIcon,
-  Search,
-  Filter,
   Sparkles,
 } from 'lucide-react'
 import { getTasks, getTaskCounts } from '@/modules/tasks/queries'
 import { getTranslations } from '@/lib/i18n/server'
 import TaskItemCard from './task-item-card'
 import CalendarView from './calendar/calendar-view'
+import TaskFilterBar from './task-filter-bar'
 
 export const dynamic = 'force-dynamic'
 
@@ -258,59 +257,23 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       ) : (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <form method="get" className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
-            <input type="hidden" name="view" value={activeView} />
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              {/* Search */}
-              <div className="sm:col-span-2 relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#65705F]" />
-                <input
-                  name="search"
-                  type="text"
-                  placeholder={t('tasks.searchTasksPlaceholder')}
-                  defaultValue={params.search || ''}
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-                />
-              </div>
-
-              {/* Type Filter */}
-              <div>
-                <select
-                  name="type"
-                  defaultValue={params.type || 'ALL'}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs text-[#283128] focus:outline-none focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">{t('tasks.allTypes')}</option>
-                  <option value="COLLECT_PAYMENT">{t('tasks.typePaymentCollection')}</option>
-                  <option value="PAY_SUPPLIER">{t('tasks.typeSupplierPayment')}</option>
-                  <option value="DELIVERY">{t('tasks.typeDeliveryOption')}</option>
-                  <option value="PROCUREMENT">{t('tasks.typeProcurementOption')}</option>
-                  <option value="PROCESSING">{t('tasks.typeProcessingOption')}</option>
-                  <option value="OTHER">{t('tasks.typeGeneral')}</option>
-                </select>
-              </div>
-
-              {/* Submit Filter Button */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  className="w-full py-2 bg-[#F7F4EA] hover:bg-[#EBF2E8] border border-[#DDD8C9] hover:border-[#3F6B3A] text-xs font-bold text-[#283128] rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Filter className="w-3.5 h-3.5 text-[#3F6B3A]" />
-                  <span>{t('tasks.filterBtn')}</span>
-                </button>
-                {(params.search || params.type) && (
-                  <Link
-                    href={`/tasks?view=${activeView}`}
-                    className="px-3 py-2 bg-[#FAF4E6] text-xs font-bold text-[#C8943D] border border-[#E8D5AC] rounded-xl hover:bg-[#F3E7C9] transition-all"
-                    title={t('tasks.clearBtn')}
-                  >
-                    {t('tasks.clearBtn')}
-                  </Link>
-                )}
-              </div>
-            </div>
-          </form>
+          <TaskFilterBar
+            activeView={activeView}
+            initialSearch={params.search || ''}
+            initialType={params.type || 'ALL'}
+            translations={{
+              searchTasksPlaceholder: t('tasks.searchTasksPlaceholder'),
+              allTypes: t('tasks.allTypes'),
+              typePaymentCollection: t('tasks.typePaymentCollection'),
+              typeSupplierPayment: t('tasks.typeSupplierPayment'),
+              typeDeliveryOption: t('tasks.typeDeliveryOption'),
+              typeProcurementOption: t('tasks.typeProcurementOption'),
+              typeProcessingOption: t('tasks.typeProcessingOption'),
+              typeGeneral: t('tasks.typeGeneral'),
+              filterBtn: t('tasks.filterBtn'),
+              clearBtn: t('tasks.clearBtn'),
+            }}
+          />
 
           {/* Task List */}
           {tasks.length === 0 ? (

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Undo2, X, AlertCircle } from 'lucide-react'
 import { recordSalesReturnAction } from '@/modules/sales/actions'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface SaleItem {
   id: string
@@ -128,38 +129,36 @@ export function SalesReturnModal({
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                   {t('sales.soldItemToReturn')}
                 </label>
-                <select
+                <CustomSelect
                   name="saleItemId"
                   value={selectedItemId}
-                  onChange={(e) => handleItemChange(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                >
-                  {items.map((it) => (
-                    <option key={it.id} value={it.id}>
-                      [{it.stockState === 'RAW' ? t('sales.rawPods') : 'PROCESSED'}] {it.variety} • {it.quality} ({it.sizeGrade}) — {it.quantityKg.toLocaleString('en-IN')} kg @ ₹{it.ratePerBag.toLocaleString('en-IN')}/bag
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => handleItemChange(val)}
+                  size="sm"
+                  options={items.map((it) => ({
+                    value: it.id,
+                    label: `${it.variety} • ${it.quality} (${it.sizeGrade})`,
+                    subtitle: `${it.quantityKg.toLocaleString('en-IN')} kg @ ₹${it.ratePerBag.toLocaleString('en-IN')}/bag`,
+                    badge: it.stockState === 'RAW' ? t('sales.rawPods') : 'PROCESSED',
+                    badgeColor: it.stockState === 'RAW' ? ('gold' as const) : ('green' as const),
+                  }))}
+                />
               </div>
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
                   {t('sales.destinationGodownSelection')}
                 </label>
-                <select
+                <CustomSelect
                   name="destinationLocationId"
                   value={destinationLocationId}
-                  onChange={(e) => setDestinationLocationId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                >
-                  {storageLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setDestinationLocationId}
+                  size="sm"
+                  options={storageLocations.map((loc) => ({
+                    value: loc.id,
+                    label: loc.name,
+                  }))}
+                  placeholder="Select Destination Godown..."
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-2">

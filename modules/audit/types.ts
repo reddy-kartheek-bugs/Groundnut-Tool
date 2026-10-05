@@ -17,6 +17,7 @@ export type AuditEntityType =
   | 'AUTH'
   | 'SETTINGS'
   | 'CONTACT'
+  | 'AI_ASSISTANT'
 
 export interface FieldDiff {
   field: string

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { ReportPeriod } from '@/modules/reporting/types'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface ContactOption {
   id: string
@@ -302,32 +303,31 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Customer</label>
-                <select
+                <CustomSelect
                   value={customerId}
-                  onChange={(e) => updateQuery({ customerId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Customers</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ customerId: val || null })}
+                  options={[
+                    { id: '', label: 'All Customers' },
+                    ...customers.map((c) => ({ id: c.id, label: c.name })),
+                  ]}
+                  placeholder="All Customers"
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
-                <select
+                <CustomSelect
                   value={paymentStatus}
-                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payment States</option>
-                  <option value="PAID">Fully Paid</option>
-                  <option value="PARTIAL">Partially Paid</option>
-                  <option value="UNPAID">Payment Due (Unpaid)</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentStatus: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payment States' },
+                    { id: 'PAID', label: 'Fully Paid' },
+                    { id: 'PARTIAL', label: 'Partially Paid' },
+                    { id: 'UNPAID', label: 'Payment Due (Unpaid)' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -337,16 +337,17 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
-                <select
+                <CustomSelect
                   value={paymentStatus}
-                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payment States</option>
-                  <option value="PAID">Fully Paid</option>
-                  <option value="PARTIAL">Partially Paid</option>
-                  <option value="UNPAID">Payment Due (Unpaid)</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentStatus: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payment States' },
+                    { id: 'PAID', label: 'Fully Paid' },
+                    { id: 'PARTIAL', label: 'Partially Paid' },
+                    { id: 'UNPAID', label: 'Payment Due (Unpaid)' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               <div>
@@ -372,59 +373,64 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Supplier / Party</label>
-                <select
+                <CustomSelect
                   value={supplierId}
-                  onChange={(e) => updateQuery({ supplierId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Suppliers</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.contactType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ supplierId: val || null })}
+                  options={[
+                    { id: '', label: 'All Suppliers' },
+                    ...suppliers.map((s) => ({
+                      id: s.id,
+                      label: s.name,
+                      subtitle: s.contactType,
+                    })),
+                  ]}
+                  placeholder="All Suppliers"
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Procurement Channel</label>
-                <select
+                <CustomSelect
                   value={sourceType}
-                  onChange={(e) => updateQuery({ sourceType: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Sources</option>
-                  <option value="DIRECT_FARMER">Direct Farmer</option>
-                  <option value="BROKER">Via Broker</option>
-                  <option value="OTHER_TRADER">Other Trader</option>
-                </select>
+                  onChange={(val) => updateQuery({ sourceType: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Sources' },
+                    { id: 'DIRECT_FARMER', label: 'Direct Farmer' },
+                    { id: 'BROKER', label: 'Via Broker' },
+                    { id: 'OTHER_TRADER', label: 'Other Trader' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Stock Type</label>
-                <select
+                <CustomSelect
                   value={stockState}
-                  onChange={(e) => updateQuery({ stockState: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Stock States</option>
-                  <option value="RAW">Raw Pods (43kg basis)</option>
-                  <option value="PROCESSED">Processed Kernels (50kg basis)</option>
-                </select>
+                  onChange={(val) => updateQuery({ stockState: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Stock States' },
+                    { id: 'RAW', label: 'Raw Pods (43kg basis)' },
+                    { id: 'PROCESSED', label: 'Processed Kernels (50kg basis)' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
-                <select
+                <CustomSelect
                   value={paymentStatus}
-                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payment States</option>
-                  <option value="PAID">Fully Paid</option>
-                  <option value="PARTIAL">Partially Paid</option>
-                  <option value="UNPAID">Payment Due</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentStatus: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payment States' },
+                    { id: 'PAID', label: 'Fully Paid' },
+                    { id: 'PARTIAL', label: 'Partially Paid' },
+                    { id: 'UNPAID', label: 'Payment Due' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -471,18 +477,16 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Storage Godown</label>
-                <select
+                <CustomSelect
                   value={storageLocationId}
-                  onChange={(e) => updateQuery({ storageLocationId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Storage Locations</option>
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ storageLocationId: val || null })}
+                  options={[
+                    { id: '', label: 'All Storage Locations' },
+                    ...locations.map((loc) => ({ id: loc.id, label: loc.name })),
+                  ]}
+                  placeholder="All Storage Locations"
+                  size="sm"
+                />
               </div>
 
               <div>
@@ -508,16 +512,17 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Milling Facility Type</label>
-                <select
+                <CustomSelect
                   value={millType}
-                  onChange={(e) => updateQuery({ millType: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Mill Facilities</option>
-                  <option value="OWN_MILL">Own Mill</option>
-                  <option value="MONTHLY_RENTED_MILL">Monthly Rented Mill</option>
-                  <option value="EXTERNAL_MILL">External Mill (Custom Job)</option>
-                </select>
+                  onChange={(val) => updateQuery({ millType: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Mill Facilities' },
+                    { id: 'OWN_MILL', label: 'Own Mill' },
+                    { id: 'MONTHLY_RENTED_MILL', label: 'Monthly Rented Mill' },
+                    { id: 'EXTERNAL_MILL', label: 'External Mill (Custom Job)' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               {currentTab === 'PROCESSING_OUTPUT' && (
@@ -545,33 +550,35 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Expense Category</label>
-                <select
+                <CustomSelect
                   value={category}
-                  onChange={(e) => updateQuery({ category: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Categories</option>
-                  <option value="MILL_RENT">Mill Rent</option>
-                  <option value="TRANSPORT">Transport & Freight</option>
-                  <option value="FUEL">Fuel / Diesel</option>
-                  <option value="PROCESSING">Milling & Processing</option>
-                  <option value="LABOUR">Labour & Wages</option>
-                  <option value="OTHER">Other General Expenses</option>
-                </select>
+                  onChange={(val) => updateQuery({ category: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Categories' },
+                    { id: 'MILL_RENT', label: 'Mill Rent' },
+                    { id: 'TRANSPORT', label: 'Transport & Freight' },
+                    { id: 'FUEL', label: 'Fuel / Diesel' },
+                    { id: 'PROCESSING', label: 'Milling & Processing' },
+                    { id: 'LABOUR', label: 'Labour & Wages' },
+                    { id: 'OTHER', label: 'Other General Expenses' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
-                <select
+                <CustomSelect
                   value={paymentStatus}
-                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payment States</option>
-                  <option value="PAID">Fully Paid</option>
-                  <option value="PARTIAL">Partially Paid</option>
-                  <option value="UNPAID">Payment Due (Unpaid)</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentStatus: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payment States' },
+                    { id: 'PAID', label: 'Fully Paid' },
+                    { id: 'PARTIAL', label: 'Partially Paid' },
+                    { id: 'UNPAID', label: 'Payment Due (Unpaid)' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -581,30 +588,32 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payable Type</label>
-                <select
+                <CustomSelect
                   value={payableType}
-                  onChange={(e) => updateQuery({ payableType: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payables</option>
-                  <option value="TRADE_SUPPLIER">Trade Suppliers</option>
-                  <option value="EXTERNAL_MILL">External Mills</option>
-                  <option value="OPERATING_EXPENSE">Operating Expenses</option>
-                </select>
+                  onChange={(val) => updateQuery({ payableType: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payables' },
+                    { id: 'TRADE_SUPPLIER', label: 'Trade Suppliers' },
+                    { id: 'EXTERNAL_MILL', label: 'External Mills' },
+                    { id: 'OPERATING_EXPENSE', label: 'Operating Expenses' },
+                  ]}
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Status</label>
-                <select
+                <CustomSelect
                   value={paymentStatus}
-                  onChange={(e) => updateQuery({ paymentStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Payment States</option>
-                  <option value="PAID">Fully Paid</option>
-                  <option value="PARTIAL">Partially Paid</option>
-                  <option value="UNPAID">Payment Due</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentStatus: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Payment States' },
+                    { id: 'PAID', label: 'Fully Paid' },
+                    { id: 'PARTIAL', label: 'Partially Paid' },
+                    { id: 'UNPAID', label: 'Payment Due' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -614,32 +623,35 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Supplier</label>
-                <select
+                <CustomSelect
                   value={supplierId}
-                  onChange={(e) => updateQuery({ supplierId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Suppliers</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.contactType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ supplierId: val || null })}
+                  options={[
+                    { id: '', label: 'All Suppliers' },
+                    ...suppliers.map((s) => ({
+                      id: s.id,
+                      label: s.name,
+                      subtitle: s.contactType,
+                    })),
+                  ]}
+                  placeholder="All Suppliers"
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Method</label>
-                <select
+                <CustomSelect
                   value={paymentMethod}
-                  onChange={(e) => updateQuery({ paymentMethod: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Methods</option>
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentMethod: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Methods' },
+                    { id: 'CASH', label: 'Cash' },
+                    { id: 'UPI', label: 'UPI' },
+                    { id: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -649,32 +661,31 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Customer</label>
-                <select
+                <CustomSelect
                   value={customerId}
-                  onChange={(e) => updateQuery({ customerId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Customers</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ customerId: val || null })}
+                  options={[
+                    { id: '', label: 'All Customers' },
+                    ...customers.map((c) => ({ id: c.id, label: c.name })),
+                  ]}
+                  placeholder="All Customers"
+                  size="sm"
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Payment Method</label>
-                <select
+                <CustomSelect
                   value={paymentMethod}
-                  onChange={(e) => updateQuery({ paymentMethod: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="ALL">All Methods</option>
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                </select>
+                  onChange={(val) => updateQuery({ paymentMethod: val })}
+                  options={[
+                    { id: 'ALL', label: 'All Methods' },
+                    { id: 'CASH', label: 'Cash' },
+                    { id: 'UPI', label: 'UPI' },
+                    { id: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                  ]}
+                  size="sm"
+                />
               </div>
             </>
           )}
@@ -737,18 +748,20 @@ export default function ReportFilters({
             <>
               <div>
                 <label className="block text-[11px] font-bold text-[#65705F] mb-1">Supplier / Farmer</label>
-                <select
+                <CustomSelect
                   value={supplierId}
-                  onChange={(e) => updateQuery({ supplierId: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-hidden focus:border-[#3F6B3A]"
-                >
-                  <option value="">All Suppliers</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.contactType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => updateQuery({ supplierId: val || null })}
+                  options={[
+                    { id: '', label: 'All Suppliers' },
+                    ...suppliers.map((s) => ({
+                      id: s.id,
+                      label: s.name,
+                      subtitle: s.contactType,
+                    })),
+                  ]}
+                  placeholder="All Suppliers"
+                  size="sm"
+                />
               </div>
 
               <div>

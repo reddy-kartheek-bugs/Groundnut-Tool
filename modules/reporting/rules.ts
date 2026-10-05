@@ -36,6 +36,14 @@ export function resolveDateRange(
     return { start, end, label }
   }
 
+  if (period === 'YESTERDAY') {
+    const yDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    const start = new Date(yDate.getFullYear(), yDate.getMonth(), yDate.getDate(), 0, 0, 0, 0)
+    const end = new Date(yDate.getFullYear(), yDate.getMonth(), yDate.getDate(), 23, 59, 59, 999)
+    const label = `Yesterday (${start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})`
+    return { start, end, label }
+  }
+
   if (period === 'THIS_WEEK') {
     // Determine Monday of this week
     const currentDay = now.getDay() // 0 = Sunday, 1 = Monday, ...
@@ -52,6 +60,22 @@ export function resolveDateRange(
     // Last day of current month
     const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999)
     const label = `This Month (${now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })})`
+    return { start, end, label }
+  }
+
+  if (period === 'LAST_MONTH') {
+    // First day of last month
+    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0)
+    // Last day of last month (day 0 of current month)
+    const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
+    const label = `Last Month (${start.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })})`
+    return { start, end, label }
+  }
+
+  if (period === 'THIS_YEAR') {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0)
+    const end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999)
+    const label = `This Year (${now.getFullYear()})`
     return { start, end, label }
   }
 

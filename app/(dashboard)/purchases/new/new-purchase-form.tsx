@@ -85,6 +85,7 @@ export default function NewPurchaseForm({
   const [ratePerBag, setRatePerBag] = useState<string>('')
   const [initialPayment, setInitialPayment] = useState<string>('')
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH')
+  const [storageLocationId, setStorageLocationId] = useState<string>(storageLocations[0]?.id || '')
 
   const handleSupplierChange = (id: string) => {
     setSupplierId(id)
@@ -596,20 +597,20 @@ export default function NewPurchaseForm({
               <Building2 className="w-3.5 h-3.5 text-[#65705F]" />
               <span>Storage Room</span>
             </label>
-            <select
+            <CustomSelect
               name="storageLocationId"
-              className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
-            >
-              {storageLocations.length > 0 ? (
-                storageLocations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name}
-                  </option>
-                ))
-              ) : (
-                <option value="">Main Room 1 (Default)</option>
-              )}
-            </select>
+              value={storageLocationId}
+              onChange={setStorageLocationId}
+              options={
+                storageLocations.length > 0
+                  ? storageLocations.map((loc) => ({
+                      id: loc.id,
+                      label: loc.name,
+                    }))
+                  : [{ id: '', label: 'Main Room 1 (Default)' }]
+              }
+              placeholder="Select Storage Room..."
+            />
           </div>
         </div>
       </div>
@@ -870,16 +871,17 @@ export default function NewPurchaseForm({
             {initPayNum > 0 && (
               <div className="space-y-1.5">
                 <label className="text-xs text-[#65705F]">{t('purchases.paymentMethodLabel')}</label>
-                <select
+                <CustomSelect
                   name="initialPaymentMethod"
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
-                  className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
-                >
-                  <option value="CASH">{t('purchases.cash')}</option>
-                  <option value="UPI">{t('purchases.upi')}</option>
-                  <option value="BANK_TRANSFER">{t('purchases.bankTransfer')}</option>
-                </select>
+                  onChange={(val) => setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
+                  options={[
+                    { id: 'CASH', label: t('purchases.cash') },
+                    { id: 'UPI', label: t('purchases.upi') },
+                    { id: 'BANK_TRANSFER', label: t('purchases.bankTransfer') },
+                  ]}
+                  searchable={false}
+                />
               </div>
             )}
           </div>

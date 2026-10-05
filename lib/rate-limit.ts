@@ -13,18 +13,39 @@ const maxAttempts = 5
 
 const rateLimitMap = new Map<string, RateLimitEntry>()
 
-export function checkRateLimit(identifier: string): { allowed: boolean; remainingAttempts: number; retryAfterSec?: number } {
+export interface RateLimitOptions {
+  maxAttempts?: number
+  windowMs?: number
+  incrementOnCheck?: boolean
+}
+
+export function checkRateLimit(
+  identifier: string,
+  options?: RateLimitOptions
+): { allowed: boolean; remainingAttempts: number; retryAfterSec?: number } {
   const now = Date.now()
+  const max = options?.maxAttempts ?? maxAttempts
+  const windowTime = options?.windowMs ?? windowMs
   const entry = rateLimitMap.get(identifier)
 
   if (!entry || now > entry.resetAt) {
+    if (options?.incrementOnCheck) {
+      rateLimitMap.set(identifier, {
+        attempts: 1,
+        resetAt: now + windowTime,
+      })
+      return {
+        allowed: true,
+        remainingAttempts: max - 1,
+      }
+    }
     return {
       allowed: true,
-      remainingAttempts: maxAttempts,
+      remainingAttempts: max,
     }
   }
 
-  if (entry.attempts >= maxAttempts) {
+  if (entry.attempts >= max) {
     const retryAfterSec = Math.ceil((entry.resetAt - now) / 1000)
     return {
       allowed: false,
@@ -33,9 +54,13 @@ export function checkRateLimit(identifier: string): { allowed: boolean; remainin
     }
   }
 
+  if (options?.incrementOnCheck) {
+    entry.attempts += 1
+  }
+
   return {
     allowed: true,
-    remainingAttempts: maxAttempts - entry.attempts,
+    remainingAttempts: max - entry.attempts,
   }
 }
 

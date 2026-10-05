@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { IndianRupee, X, CheckCircle2, AlertCircle, Building2 } from 'lucide-react'
 import { recordMillPaymentAction } from '@/modules/finance/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface RecordMillPaymentModalProps {
   millName: string
@@ -167,15 +168,16 @@ export function RecordMillPaymentModal({
                   <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
                     Method *
                   </label>
-                  <select
+                  <CustomSelect
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                  </select>
+                    onChange={(val) => setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
+                    size="sm"
+                    options={[
+                      { value: 'CASH', label: 'Cash', badge: 'CASH', badgeColor: 'green' as const },
+                      { value: 'UPI', label: 'UPI', badge: 'INSTANT', badgeColor: 'blue' as const },
+                      { value: 'BANK_TRANSFER', label: 'Bank Transfer', badge: 'BANK', badgeColor: 'stone' as const },
+                    ]}
+                  />
                 </div>
               </div>
 

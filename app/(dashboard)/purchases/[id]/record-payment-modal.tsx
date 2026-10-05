@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface RecordPaymentModalProps {
   purchaseId: string
@@ -165,16 +166,16 @@ export default function RecordPaymentModal({
               <CreditCard className="w-3.5 h-3.5 text-[#65705F]" />
               <span>Payment Method</span>
             </label>
-            <select
+            <CustomSelect
               name="paymentMethod"
               value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
-              className="w-full px-3.5 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] text-sm font-bold focus:ring-2 focus:ring-[#3F6B3A] focus:outline-none"
-            >
-              <option value="CASH">Cash</option>
-              <option value="UPI">UPI Transfer</option>
-              <option value="BANK_TRANSFER">Bank Transfer</option>
-            </select>
+              onChange={(val) => setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
+              options={[
+                { value: 'CASH', label: 'Cash', badge: 'CASH', badgeColor: 'green' as const },
+                { value: 'UPI', label: 'UPI Transfer', badge: 'INSTANT', badgeColor: 'blue' as const },
+                { value: 'BANK_TRANSFER', label: 'Bank Transfer (NEFT/RTGS)', badge: 'BANK', badgeColor: 'stone' as const },
+              ]}
+            />
           </div>
 
           {/* Notes */}

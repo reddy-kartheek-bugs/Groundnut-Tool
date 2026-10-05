@@ -491,22 +491,24 @@ export function NewSaleForm({
                     <label className="block text-[11px] font-bold text-[#65705F] uppercase tracking-wider mb-1">
                       Storage Room & Lot *
                     </label>
-                    <select
+                    <CustomSelect
                       value={item.stockId}
-                      onChange={(e) => updateItem(index, 'stockId', e.target.value)}
+                      onChange={(val) => updateItem(index, 'stockId', val)}
                       required
-                      className="w-full px-3 py-2 rounded-lg border border-[#DDD8C9] bg-white text-[#283128] text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                    >
-                      {availableStocks.length === 0 ? (
-                        <option value="">No inventory lots available</option>
-                      ) : (
-                        availableStocks.map((stock) => (
-                          <option key={stock.id} value={stock.id}>
-                            [{stock.status === 'RAW' ? 'RAW PODS' : 'PROCESSED'}] {stock.storageLocationName} — {stock.variety} • {stock.quality} ({stock.sizeGrade}) [{stock.quantityKg.toLocaleString('en-IN')} kg avail • {stock.referenceBagWeightKg || (stock.status === 'RAW' ? rawRefWeight : processedRefWeight)}kg/bag]
-                          </option>
-                        ))
-                      )}
-                    </select>
+                      placeholder="Select inventory lot..."
+                      size="sm"
+                      options={
+                        availableStocks.length === 0
+                          ? [{ id: '', label: 'No inventory lots available' }]
+                          : availableStocks.map((stock) => ({
+                              id: stock.id,
+                              label: `${stock.variety} • ${stock.quality} (${stock.sizeGrade})`,
+                              subtitle: `${stock.storageLocationName} · ${stock.quantityKg.toLocaleString('en-IN')} kg avail`,
+                              badge: stock.status === 'RAW' ? 'RAW PODS' : 'PROCESSED',
+                              badgeColor: stock.status === 'RAW' ? 'green' : 'gold',
+                            }))
+                      }
+                    />
                     {item.availableKg > 0 && (
                       <div className="text-[10px] text-[#65705F] mt-1 flex items-center gap-1">
                         <Warehouse className="w-3 h-3 text-[#3F6B3A]" />
@@ -649,18 +651,17 @@ export function NewSaleForm({
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1.5">
                   {t('sales.paymentMethod')} *
                 </label>
-                <select
+                <CustomSelect
                   value={initialPaymentMethod}
-                  onChange={(e) =>
-                    setInitialPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
-                  }
+                  onChange={(val) => setInitialPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] text-sm font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                >
-                  <option value="CASH">{t('sales.cash')}</option>
-                  <option value="UPI">{t('sales.upi')}</option>
-                  <option value="BANK_TRANSFER">{t('sales.bankTransfer')}</option>
-                </select>
+                  searchable={false}
+                  options={[
+                    { id: 'CASH', label: t('sales.cash') },
+                    { id: 'UPI', label: t('sales.upi') },
+                    { id: 'BANK_TRANSFER', label: t('sales.bankTransfer') },
+                  ]}
+                />
               </div>
             )}
           </div>

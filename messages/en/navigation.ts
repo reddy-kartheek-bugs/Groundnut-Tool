@@ -20,6 +20,7 @@ export const navigation = {
   audit: 'Audit Log',
   settings: 'Settings',
   alerts: 'Alerts',
+  assistant: 'AI Assistant',
   users: 'Users',
   logout: 'Logout',
   ownerAdmin: 'Owner / Admin',

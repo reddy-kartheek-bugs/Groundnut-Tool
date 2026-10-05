@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CalendarCheck, X, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { createFollowUpTaskAction } from '@/modules/finance/follow-up-actions'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface CreateFollowUpTaskModalProps {
   partyName: string
@@ -198,17 +199,18 @@ export function CreateFollowUpTaskModal({
                 </div>
                 <div>
                   <label className="block font-bold text-[#283128] mb-1">{t.money.taskPriority}</label>
-                  <select
+                  <CustomSelect
                     value={priority}
-                    onChange={(e) =>
-                      setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')
+                    onChange={(val) =>
+                      setPriority(val as 'LOW' | 'MEDIUM' | 'HIGH')
                     }
-                    className="w-full px-3 py-2 border border-[#DDD8C9] rounded-xl bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                  >
-                    <option value="LOW">{t.money.priorityLow}</option>
-                    <option value="MEDIUM">{t.money.priorityMedium}</option>
-                    <option value="HIGH">{t.money.priorityHighUrgent}</option>
-                  </select>
+                    size="sm"
+                    options={[
+                      { value: 'LOW', label: t.money.priorityLow, badge: 'LOW', badgeColor: 'stone' as const },
+                      { value: 'MEDIUM', label: t.money.priorityMedium, badge: 'MED', badgeColor: 'gold' as const },
+                      { value: 'HIGH', label: t.money.priorityHighUrgent, badge: 'HIGH', badgeColor: 'red' as const },
+                    ]}
+                  />
                 </div>
               </div>
 

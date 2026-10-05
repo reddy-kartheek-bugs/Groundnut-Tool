@@ -21,6 +21,7 @@ import {
 import { BusinessAlertItem, AlertSummary, AlertCategory, AlertPriority } from '@/modules/alerts/types'
 import { markAlertAsReadAction, markAllAlertsAsReadAction, syncAlertsAction } from '@/modules/alerts/actions'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface AlertsViewProps {
   initialAlerts: BusinessAlertItem[]
@@ -246,30 +247,38 @@ export default function AlertsView({ initialAlerts }: AlertsViewProps) {
         </div>
 
         {/* Category & Priority Selectors */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value as AlertCategory | 'ALL')}
-            className="text-xs font-semibold bg-white border border-[#DDD8C9] text-[#283128] rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#3F6B3A]"
-          >
-            <option value="ALL">{t('alerts.allCategories')}</option>
-            <option value="PAYMENT">{t('alerts.categories.PAYMENT')}</option>
-            <option value="TASK">{t('alerts.categories.TASK')}</option>
-            <option value="STOCK">{t('alerts.categories.STOCK')}</option>
-            <option value="PROCESSING">{t('alerts.categories.PROCESSING')}</option>
-            <option value="BUSINESS">{t('alerts.categories.BUSINESS')}</option>
-          </select>
+        <div className="flex items-center gap-2 flex-wrap min-w-[280px]">
+          <div className="w-36">
+            <CustomSelect
+              value={selectedCategory}
+              onChange={(val) => setSelectedCategory(val as AlertCategory | 'ALL')}
+              options={[
+                { id: 'ALL', label: t('alerts.allCategories') },
+                { id: 'PAYMENT', label: t('alerts.categories.PAYMENT') },
+                { id: 'TASK', label: t('alerts.categories.TASK') },
+                { id: 'STOCK', label: t('alerts.categories.STOCK') },
+                { id: 'PROCESSING', label: t('alerts.categories.PROCESSING') },
+                { id: 'BUSINESS', label: t('alerts.categories.BUSINESS') },
+              ]}
+              searchable={false}
+              size="sm"
+            />
+          </div>
 
-          <select
-            value={selectedPriority}
-            onChange={(e) => setSelectedPriority(e.target.value as AlertPriority | 'ALL')}
-            className="text-xs font-semibold bg-white border border-[#DDD8C9] text-[#283128] rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#3F6B3A]"
-          >
-            <option value="ALL">{t('alerts.allPriorities')}</option>
-            <option value="URGENT">{t('alerts.priorities.URGENT')}</option>
-            <option value="IMPORTANT">{t('alerts.priorities.IMPORTANT')}</option>
-            <option value="INFO">{t('alerts.priorities.INFO')}</option>
-          </select>
+          <div className="w-36">
+            <CustomSelect
+              value={selectedPriority}
+              onChange={(val) => setSelectedPriority(val as AlertPriority | 'ALL')}
+              options={[
+                { id: 'ALL', label: t('alerts.allPriorities') },
+                { id: 'URGENT', label: t('alerts.priorities.URGENT'), badge: 'Urgent', badgeColor: 'red' },
+                { id: 'IMPORTANT', label: t('alerts.priorities.IMPORTANT'), badge: 'Important', badgeColor: 'gold' },
+                { id: 'INFO', label: t('alerts.priorities.INFO'), badge: 'Info', badgeColor: 'blue' },
+              ]}
+              searchable={false}
+              size="sm"
+            />
+          </div>
         </div>
       </div>
 

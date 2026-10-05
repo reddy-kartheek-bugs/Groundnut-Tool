@@ -19,6 +19,7 @@ import {
 import { createExpenseAction } from '@/modules/finance/actions'
 import { type ExpenseCategory } from '@/modules/finance/queries'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 const categoryOptions: {
   value: ExpenseCategory
@@ -311,17 +312,19 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
                   Payment Method *
                 </label>
-                <select
+                <CustomSelect
                   value={paymentMethod}
-                  onChange={(e) =>
-                    setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
+                  onChange={(val) =>
+                    setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
-                >
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI / GPay / PhonePe</option>
-                  <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
-                </select>
+                  searchable={false}
+                  size="sm"
+                  options={[
+                    { id: 'CASH', label: 'Cash' },
+                    { id: 'UPI', label: 'UPI / GPay / PhonePe' },
+                    { id: 'BANK_TRANSFER', label: 'Bank Transfer / NEFT' },
+                  ]}
+                />
               </div>
 
               <div className={paymentChoice === 'FULL' ? 'sm:col-span-2' : 'sm:col-span-1'}>
@@ -380,18 +383,19 @@ export function NewExpenseForm({ trips = [], initialTripId }: NewExpenseFormProp
                 <Truck className="w-3.5 h-3.5 text-[#3F6B3A]" />
                 <span>Link to Procurement Trip (Optional)</span>
               </label>
-              <select
+              <CustomSelect
+                options={[
+                  { value: '', label: '-- None (General Operating Expense) --' },
+                  ...trips.map((t) => ({
+                    value: t.id,
+                    label: `${t.tripNumber} (${t.village})`,
+                  })),
+                ]}
                 value={procurementTripId}
-                onChange={(e) => setProcurementTripId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] cursor-pointer"
-              >
-                <option value="">-- None (General Operating Expense) --</option>
-                {trips.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.tripNumber} ({t.village})
-                  </option>
-                ))}
-              </select>
+                onChange={setProcurementTripId}
+                placeholder="Select Procurement Trip..."
+                searchable={trips.length > 5}
+              />
               <p className="text-[11px] text-[#65705F] mt-1">
                 Associates this transport, labour, or fuel expense directly with the field procurement trip.
               </p>

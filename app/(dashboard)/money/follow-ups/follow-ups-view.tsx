@@ -18,8 +18,6 @@ import {
   ArrowUpRight,
   Receipt,
   Clock,
-  Filter,
-  ArrowUpDown,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MoneySubnav } from '@/components/money-subnav'
@@ -36,6 +34,7 @@ import {
 } from '@/modules/finance/follow-up-queries'
 import { DueDateStatus } from '@/modules/finance/follow-up-rules'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface FollowUpsViewProps {
   summary: PaymentFollowUpSummary
@@ -520,36 +519,36 @@ export function FollowUpsView({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Status Filter */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <Filter className="w-3.5 h-3.5 text-[#65705F]" />
-              <select
+            <div className="w-48">
+              <CustomSelect
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 border border-[#DDD8C9] rounded-xl bg-[#F7F4EA] text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 cursor-pointer"
-              >
-                <option value="ALL">{t('money.filterAll')}</option>
-                <option value="OVERDUE">{t('money.filterOverdue')}</option>
-                <option value="DUE_TODAY">{t('money.filterDueToday')}</option>
-                <option value="DUE_SOON">{t('money.filterDueSoon')}</option>
-                <option value="UPCOMING">{t('money.filterUpcoming')}</option>
-                <option value="NO_DUE_DATE">{t('money.filterNoDueDate')}</option>
-              </select>
+                onChange={setStatusFilter}
+                size="sm"
+                options={[
+                  { value: 'ALL', label: t('money.filterAll') },
+                  { value: 'OVERDUE', label: t('money.filterOverdue'), badge: 'OVERDUE', badgeColor: 'red' as const },
+                  { value: 'DUE_TODAY', label: t('money.filterDueToday'), badge: 'TODAY', badgeColor: 'gold' as const },
+                  { value: 'DUE_SOON', label: t('money.filterDueSoon'), badge: 'SOON', badgeColor: 'stone' as const },
+                  { value: 'UPCOMING', label: t('money.filterUpcoming'), badge: 'UPCOMING', badgeColor: 'stone' as const },
+                  { value: 'NO_DUE_DATE', label: t('money.filterNoDueDate'), badge: 'NO DATE', badgeColor: 'stone' as const },
+                ]}
+              />
             </div>
 
             {/* Sort Dropdown */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-[#65705F]" />
-              <select
+            <div className="w-64">
+              <CustomSelect
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="px-3 py-2 border border-[#DDD8C9] rounded-xl bg-[#F7F4EA] text-xs font-bold text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30"
-              >
-                <option value="OVERDUE_FIRST">Sort: Overdue & Most Urgent First</option>
-                <option value="HIGHEST_DUE">Sort: Highest Outstanding First</option>
-                <option value="OLDEST_OUTSTANDING">Sort: Oldest Outstanding Bill First</option>
-                <option value="NEAREST_DUE_DATE">Sort: Nearest Due Date</option>
-                <option value="NEAREST_FOLLOWUP">Sort: Nearest Follow-Up Date</option>
-              </select>
+                onChange={(val) => setSortBy(val as SortOption)}
+                size="sm"
+                options={[
+                  { value: 'OVERDUE_FIRST', label: 'Overdue & Most Urgent First' },
+                  { value: 'HIGHEST_DUE', label: 'Highest Outstanding First' },
+                  { value: 'OLDEST_OUTSTANDING', label: 'Oldest Outstanding Bill First' },
+                  { value: 'NEAREST_DUE_DATE', label: 'Nearest Due Date' },
+                  { value: 'NEAREST_FOLLOWUP', label: 'Nearest Follow-Up Date' },
+                ]}
+              />
             </div>
           </div>
         </div>

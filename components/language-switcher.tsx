@@ -6,6 +6,8 @@ import { useTranslation } from '@/lib/i18n/context'
 import { type Locale, localeOptions } from '@/lib/i18n/config'
 import { cn } from '@/lib/utils'
 
+import CustomSelect from '@/components/ui/custom-select'
+
 interface LanguageSwitcherProps {
   className?: string
   variant?: 'pill' | 'compact' | 'select'
@@ -21,26 +23,18 @@ export default function LanguageSwitcher({
 
   if (variant === 'select') {
     return (
-      <div className={cn('relative inline-flex items-center', className)}>
-        {showIcon && <Languages className="w-4 h-4 text-[#65705F] absolute left-2.5 pointer-events-none" />}
-        <select
+      <div className={cn('relative inline-flex items-center min-w-[140px]', className)}>
+        <CustomSelect
           value={locale}
-          onChange={(e) => setLocale(e.target.value as Locale)}
+          onChange={(val) => setLocale(val as Locale)}
           disabled={isPending}
-          className={cn(
-            'bg-[#FFFDF7] border border-[#DDD8C9] text-[#283128] text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] cursor-pointer appearance-none pr-8',
-            showIcon ? 'pl-8' : 'pl-3',
-            isPending && 'opacity-60 cursor-wait'
-          )}
-          aria-label="Select application language"
-        >
-          {localeOptions.map((opt) => (
-            <option key={opt.code} value={opt.code}>
-              {opt.nativeLabel} ({opt.label})
-            </option>
-          ))}
-        </select>
-        <span className="absolute right-2.5 pointer-events-none text-[10px] text-[#65705F]">▼</span>
+          size="sm"
+          options={localeOptions.map((opt) => ({
+            value: opt.code,
+            label: opt.nativeLabel,
+            subtitle: opt.label,
+          }))}
+        />
       </div>
     )
   }

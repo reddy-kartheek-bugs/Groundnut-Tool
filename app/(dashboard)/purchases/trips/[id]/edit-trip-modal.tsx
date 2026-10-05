@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Edit3, X, Loader2 } from 'lucide-react'
 import { updateProcurementTripAction } from '@/modules/procurement/actions'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface EditTripModalProps {
   trip: {
@@ -22,6 +23,7 @@ interface EditTripModalProps {
 
 export function EditTripModal({ trip }: EditTripModalProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [status, setStatus] = useState(trip.status)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -163,16 +165,18 @@ export function EditTripModal({ trip }: EditTripModalProps) {
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
                   Trip Status
                 </label>
-                <select
+                <CustomSelect
                   name="status"
-                  defaultValue={trip.status}
-                  className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
-                >
-                  <option value="PLANNED">Planned</option>
-                  <option value="IN_PROGRESS">In Progress</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
+                  value={status}
+                  onChange={setStatus}
+                  size="sm"
+                  options={[
+                    { value: 'PLANNED', label: 'Planned', badge: 'PLAN', badgeColor: 'stone' as const },
+                    { value: 'IN_PROGRESS', label: 'In Progress', badge: 'RUNNING', badgeColor: 'green' as const },
+                    { value: 'COMPLETED', label: 'Completed', badge: 'DONE', badgeColor: 'gold' as const },
+                    { value: 'CANCELLED', label: 'Cancelled', badge: 'CANCELLED', badgeColor: 'red' as const },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">

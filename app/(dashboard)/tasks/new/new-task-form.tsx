@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import {
   CalendarCheck,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { createTaskAction, TaskFormState } from '@/modules/tasks/actions'
 import { useTranslation } from '@/lib/i18n/context'
+import CustomSelect from '@/components/ui/custom-select'
 
 interface NewTaskFormProps {
   contacts: { id: string; name: string; contactType: string }[]
@@ -36,6 +37,12 @@ export default function NewTaskForm({
 }: NewTaskFormProps) {
   const { t } = useTranslation()
   const [state, formAction, isPending] = useActionState(createTaskAction, initialState)
+
+  const [taskType, setTaskType] = useState<string>(initialType || 'OTHER')
+  const [priority, setPriority] = useState<string>('MEDIUM')
+  const [relatedContactId, setRelatedContactId] = useState<string>(initialContactId || '')
+  const [relatedPurchaseId, setRelatedPurchaseId] = useState<string>(initialPurchaseId || '')
+  const [relatedSaleId, setRelatedSaleId] = useState<string>(initialSaleId || '')
 
   const defaultDate = initialDueDate || new Date().toISOString().split('T')[0]
 
@@ -99,19 +106,20 @@ export default function NewTaskForm({
             <label htmlFor="taskType" className="block text-xs font-bold text-[#283128]">
               {t('tasks.taskType')}
             </label>
-            <select
-              id="taskType"
+            <CustomSelect
               name="taskType"
-              defaultValue={initialType || 'OTHER'}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
-            >
-              <option value="COLLECT_PAYMENT">{t('tasks.typeCollectPayment')}</option>
-              <option value="PAY_SUPPLIER">{t('tasks.typePaySupplier')}</option>
-              <option value="DELIVERY">{t('tasks.typeDelivery')}</option>
-              <option value="PROCUREMENT">{t('tasks.typeProcurement')}</option>
-              <option value="PROCESSING">{t('tasks.typeProcessing')}</option>
-              <option value="OTHER">{t('tasks.typeOther')}</option>
-            </select>
+              value={taskType}
+              onChange={setTaskType}
+              options={[
+                { id: 'COLLECT_PAYMENT', label: t('tasks.typeCollectPayment') },
+                { id: 'PAY_SUPPLIER', label: t('tasks.typePaySupplier') },
+                { id: 'DELIVERY', label: t('tasks.typeDelivery') },
+                { id: 'PROCUREMENT', label: t('tasks.typeProcurement') },
+                { id: 'PROCESSING', label: t('tasks.typeProcessing') },
+                { id: 'OTHER', label: t('tasks.typeOther') },
+              ]}
+              searchable={false}
+            />
           </div>
 
           {/* Priority */}
@@ -119,16 +127,17 @@ export default function NewTaskForm({
             <label htmlFor="priority" className="block text-xs font-bold text-[#283128]">
               {t('tasks.priority')}
             </label>
-            <select
-              id="priority"
+            <CustomSelect
               name="priority"
-              defaultValue="MEDIUM"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
-            >
-              <option value="HIGH">{t('tasks.priorityHigh')}</option>
-              <option value="MEDIUM">{t('tasks.priorityMedium')}</option>
-              <option value="LOW">{t('tasks.priorityLow')}</option>
-            </select>
+              value={priority}
+              onChange={setPriority}
+              options={[
+                { id: 'HIGH', label: t('tasks.priorityHigh'), badge: 'High', badgeColor: 'red' },
+                { id: 'MEDIUM', label: t('tasks.priorityMedium'), badge: 'Medium', badgeColor: 'gold' },
+                { id: 'LOW', label: t('tasks.priorityLow'), badge: 'Low', badgeColor: 'stone' },
+              ]}
+              searchable={false}
+            />
           </div>
         </div>
 
@@ -165,19 +174,20 @@ export default function NewTaskForm({
             <label htmlFor="relatedContactId" className="block text-xs font-bold text-[#283128]">
               Related Party
             </label>
-            <select
-              id="relatedContactId"
+            <CustomSelect
               name="relatedContactId"
-              defaultValue={initialContactId || ''}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
-            >
-              <option value="">None / Not specified</option>
-              {contacts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.contactType})
-                </option>
-              ))}
-            </select>
+              value={relatedContactId}
+              onChange={setRelatedContactId}
+              placeholder="None / Not specified"
+              options={[
+                { id: '', label: 'None / Not specified' },
+                ...contacts.map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                  subtitle: c.contactType,
+                })),
+              ]}
+            />
           </div>
 
           {/* Related Purchase */}
@@ -185,19 +195,20 @@ export default function NewTaskForm({
             <label htmlFor="relatedPurchaseId" className="block text-xs font-bold text-[#283128]">
               Related Purchase
             </label>
-            <select
-              id="relatedPurchaseId"
+            <CustomSelect
               name="relatedPurchaseId"
-              defaultValue={initialPurchaseId || ''}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
-            >
-              <option value="">None</option>
-              {purchases.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.purchaseNumber} — {p.supplierName} (Due: ₹{p.amountDue.toLocaleString('en-IN')})
-                </option>
-              ))}
-            </select>
+              value={relatedPurchaseId}
+              onChange={setRelatedPurchaseId}
+              placeholder="None"
+              options={[
+                { id: '', label: 'None' },
+                ...purchases.map((p) => ({
+                  id: p.id,
+                  label: `${p.purchaseNumber} — ${p.supplierName}`,
+                  subtitle: `Due: ₹${p.amountDue.toLocaleString('en-IN')}`,
+                })),
+              ]}
+            />
           </div>
 
           {/* Related Sale */}
@@ -205,19 +216,20 @@ export default function NewTaskForm({
             <label htmlFor="relatedSaleId" className="block text-xs font-bold text-[#283128]">
               Related Sale
             </label>
-            <select
-              id="relatedSaleId"
+            <CustomSelect
               name="relatedSaleId"
-              defaultValue={initialSaleId || ''}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20 transition-all"
-            >
-              <option value="">None</option>
-              {sales.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.saleNumber} — {s.customerName} (To Receive: ₹{s.amountDue.toLocaleString('en-IN')})
-                </option>
-              ))}
-            </select>
+              value={relatedSaleId}
+              onChange={setRelatedSaleId}
+              placeholder="None"
+              options={[
+                { id: '', label: 'None' },
+                ...sales.map((s) => ({
+                  id: s.id,
+                  label: `${s.saleNumber} — ${s.customerName}`,
+                  subtitle: `To Receive: ₹${s.amountDue.toLocaleString('en-IN')}`,
+                })),
+              ]}
+            />
           </div>
         </div>
 
