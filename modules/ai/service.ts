@@ -439,6 +439,13 @@ export async function askAssistant(params: AskAssistantParams): Promise<AskAssis
         finalContent = `> ⚠️ **AI Provider Configuration Notice**\n> *${err.message}*`
         break
       }
+      // If we already successfully executed tool(s) in this interaction, but the subsequent
+      // synthesis LLM call hit a rate limit or network issue, fallback gracefully to the
+      // authoritative domain tool summary so the user is never stranded with an error.
+      if (executedToolCalls.length > 0 && finalContent) {
+        console.warn('[askAssistant] Synthesis LLM call hit rate limit, using verified tool summary.')
+        break
+      }
       throw err
     }
 
@@ -462,6 +469,13 @@ export async function askAssistant(params: AskAssistantParams): Promise<AskAssis
           resultSummary = `Tool Error: ${result.error || 'Failed to retrieve data.'}`
         }
 
+        // Cache the verified summary as fallback answer in case subsequent synthesis encounters rate limits
+        if (!finalContent) {
+          finalContent = resultSummary
+        } else if (response.isMock) {
+          finalContent += `\n\n${resultSummary}`
+        }
+
         llmMessages.push({
           role: 'assistant',
           content: `Called tool: ${call.name}\n${resultSummary}`,
@@ -480,11 +494,6 @@ export async function askAssistant(params: AskAssistantParams): Promise<AskAssis
             response: (result.data as Record<string, unknown>) || { error: result.error },
           },
         })
-
-        // If provider is mock, immediately adopt the deterministic summary
-        if (!finalContent && response.isMock) {
-          finalContent = resultSummary
-        }
       }
     } else if (response.content) {
       finalContent = response.content

@@ -83,7 +83,7 @@ export function getAIConfig(): AIProviderConfig {
     temperature: Number(process.env.AI_TEMPERATURE || '0.2'),
     maxTokens: Number(process.env.AI_MAX_TOKENS || '2048'),
     baseUrl: process.env.AI_BASE_URL,
-    maxConversationTurns: 10,
+    maxConversationTurns: 4,
     maxToolExecutionLoops: 4,
   }
 }
@@ -111,7 +111,7 @@ export const AI_CONFIG = {
   get temperature() {
     return getAIConfig().temperature
   },
-  maxConversationTurns: 10,
+  maxConversationTurns: 4,
   maxToolExecutionLoops: 4,
 }
 
