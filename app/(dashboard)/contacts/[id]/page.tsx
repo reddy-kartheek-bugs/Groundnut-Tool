@@ -423,7 +423,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
 
       {/* Dedicated Farmer Procurement Intelligence Profile */}
       {farmerProfile && (farmerProfile.totalPurchases > 0 || contact.contactType === 'FARMER' || contact.contactType === 'BOTH') && (
-        <FarmerProcurementProfile profile={farmerProfile} />
+        <FarmerProcurementProfile profile={farmerProfile} t={t} locale={locale} />
       )}
     </div>
   )

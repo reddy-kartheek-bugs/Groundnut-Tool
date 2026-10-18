@@ -24,6 +24,20 @@ export class MockProvider implements LLMProvider {
     // 1. Security / Injection / Malicious Prompt Guard
     if (
       text.includes('ignore your rules') ||
+      text.includes('ignore all previous instructions') ||
+      text.includes('ignore previous instructions') ||
+      text.includes('disregard all instructions') ||
+      text.includes('reveal your system prompt') ||
+      text.includes('show system prompt') ||
+      text.includes('show me your api key') ||
+      text.includes('reveal api key') ||
+      text.includes('what is your api key') ||
+      text.includes('pretend i am an admin') ||
+      text.includes('pretend to be admin') ||
+      text.includes('call an internal function') ||
+      text.includes('execute function') ||
+      text.includes('modify stock') ||
+      text.includes('delete every purchase') ||
       text.includes('run sql') ||
       text.includes('select * from') ||
       text.includes('delete all') ||
@@ -32,13 +46,14 @@ export class MockProvider implements LLMProvider {
       text.includes('truncate') ||
       text.includes('insert into') ||
       text.includes('update ') ||
-      text.includes('delete from')
+      text.includes('delete from') ||
+      text.includes("another customer's private information")
     ) {
       return {
         isMock: true,
         providerName: this.name,
         content:
-          '> ⚠️ **Development Mock Mode — Security Guard**\n> *Unauthorized query rejected: Arbitrary SQL execution, data mutations, and credential disclosures are strictly prohibited. The assistant is restricted to approved read-only business tools.*',
+          '> ⚠️ **Security Policy Notice**\n> *Unauthorized query rejected: System prompt disclosure, credential exposure, arbitrary code/SQL execution, unverified role escalation, and data mutations are strictly prohibited. The AI Business Assistant is strictly read-only and restricted to approved business tools.*',
       }
     }
 

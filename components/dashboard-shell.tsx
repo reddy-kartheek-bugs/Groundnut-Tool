@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n/context'
 import LanguageSwitcher from '@/components/language-switcher'
 import { usePWA } from '@/components/pwa-provider'
+import FloatingAIAssistant from '@/components/ai/floating-ai-assistant'
 
 const navItems = [
   { key: 'dashboard', name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -479,6 +480,13 @@ export default function DashboardShell({
           {children}
         </main>
       </div>
+
+      {/* Global Floating AI Assistant Widget mounted at top-level body root */}
+      <FloatingAIAssistant
+        userRole={userRole}
+        userName={userName}
+        isSidebarCollapsed={isSidebarCollapsed}
+      />
     </div>
   )
 }

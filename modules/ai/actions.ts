@@ -16,6 +16,13 @@ export interface SendAssistantMessageResponse {
  * Server action to interact with the AI Business Assistant.
  * Strictly verifies the caller's authenticated session and role server-side.
  */
+function sanitizeErrorMessage(msg: string): string {
+  if (/password|secret|database|postgres|prisma|jwt|api_key|bearer/i.test(msg)) {
+    return 'A secure system error occurred. Please try again or contact support.'
+  }
+  return msg
+}
+
 export async function sendAssistantMessageAction(
   history: ChatMessage[],
   userMessage: string
@@ -42,12 +49,13 @@ export async function sendAssistantMessageAction(
     }
   } catch (error) {
     console.error('[sendAssistantMessageAction] Error:', error)
+    const rawMessage =
+      error instanceof Error
+        ? error.message
+        : 'An unexpected error occurred while communicating with the AI Assistant.'
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : 'An unexpected error occurred while communicating with the AI Assistant.',
+      error: sanitizeErrorMessage(rawMessage),
     }
   }
 }

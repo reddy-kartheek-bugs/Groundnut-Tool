@@ -434,7 +434,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                     <td className="py-2.5 px-3 text-right font-medium">
                       <span className="font-bold text-[#283128]">{p.totalWeightKg.toLocaleString('en-IN')} kg</span>
                       <span className="block text-[10px] text-[#65705F]">
-                        ({p.equivalentBags.toFixed(2)} bags)
+                        ({Number(p.equivalentBags).toFixed(2)} bags)
                       </span>
                     </td>
 
@@ -443,9 +443,9 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                     </td>
 
                     <td className="py-2.5 px-3 text-right">
-                      {p.sampleTested && p.kernelPercentage !== null ? (
+                      {p.sampleTested && p.kernelPercentage !== null && p.kernelPercentage !== undefined ? (
                         <span className="font-bold text-[#3F6B3A] text-xs">
-                          {p.kernelPercentage.toFixed(1)}%
+                          {Number(p.kernelPercentage).toFixed(1)}%
                         </span>
                       ) : (
                         <span className="text-[11px] text-[#65705F]/70 italic">

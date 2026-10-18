@@ -1,5 +1,3 @@
-'use client'
-
 import Link from 'next/link'
 import {
   Wheat,
@@ -12,17 +10,18 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useTranslation } from '@/lib/i18n/context'
 import type { getFarmerProcurementProfile } from '@/modules/procurement/queries'
 
 type FarmerProfileData = NonNullable<Awaited<ReturnType<typeof getFarmerProcurementProfile>>>
 
 interface FarmerProcurementProfileProps {
   profile: FarmerProfileData
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  t: (key: string, params?: any) => string
+  locale?: string
 }
 
-export function FarmerProcurementProfile({ profile }: FarmerProcurementProfileProps) {
-  const { t, locale } = useTranslation()
+export function FarmerProcurementProfile({ profile, t, locale = 'en' }: FarmerProcurementProfileProps) {
   const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
 
   const {
@@ -113,7 +112,7 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
           {avgKernelPercentage !== null ? (
             <>
               <p className="text-lg font-black text-[#3F6B3A]">
-                {avgKernelPercentage.toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
+                {Number(avgKernelPercentage).toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
               </p>
               <p className="text-[11px] text-[#65705F]">Based on {sampleTestedCount} tested batch{sampleTestedCount === 1 ? '' : 'es'}</p>
             </>
@@ -263,9 +262,9 @@ export function FarmerProcurementProfile({ profile }: FarmerProcurementProfilePr
                           ₹{rate.toLocaleString('en-IN')}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {p.sampleTested && p.kernelPercentage !== null ? (
+                          {p.sampleTested && p.kernelPercentage !== null && p.kernelPercentage !== undefined ? (
                             <span className="font-bold text-[#3F6B3A] text-xs">
-                              {p.kernelPercentage.toFixed(1)}%
+                              {Number(p.kernelPercentage).toFixed(1)}%
                             </span>
                           ) : (
                             <span className="text-[11px] text-[#65705F]/70 italic">

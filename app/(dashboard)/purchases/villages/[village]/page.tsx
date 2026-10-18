@@ -143,7 +143,7 @@ export default async function VillageDetailPage({ params, searchParams }: Villag
           {avgKernelPercentage !== null ? (
             <>
               <p className="text-xl font-black text-[#3F6B3A]">
-                {avgKernelPercentage.toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
+                {Number(avgKernelPercentage).toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
               </p>
               <p className="text-[11px] text-[#65705F]">From {sampleTestedCount} tested batch{sampleTestedCount === 1 ? '' : 'es'}</p>
             </>
@@ -329,9 +329,9 @@ export default async function VillageDetailPage({ params, searchParams }: Villag
                       </td>
 
                       <td className="py-2.5 px-3 text-right">
-                        {p.sampleTested && p.kernelPercentage !== null ? (
+                        {p.sampleTested && p.kernelPercentage !== null && p.kernelPercentage !== undefined ? (
                           <span className="font-bold text-[#3F6B3A] text-xs">
-                            {p.kernelPercentage.toFixed(1)}%
+                            {Number(p.kernelPercentage).toFixed(1)}%
                           </span>
                         ) : (
                           <span className="text-[11px] text-[#65705F]/70 italic">

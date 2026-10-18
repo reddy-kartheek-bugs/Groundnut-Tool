@@ -352,6 +352,24 @@ export async function getFarmerProcurementProfile(contactId: string) {
     percentage: totalWeightKg > 0 ? Math.round((data.totalKg / totalWeightKg) * 1000) / 10 : 0,
   }))
 
+  const serializedPurchases = purchases.map((p) => ({
+    ...p,
+    totalWeightKg: Number(p.totalWeightKg),
+    referenceBagWeightKg: Number(p.referenceBagWeightKg),
+    equivalentBags: Number(p.equivalentBags),
+    ratePerBag: Number(p.ratePerBag),
+    totalAmount: Number(p.totalAmount),
+    amountPaid: Number(p.amountPaid),
+    amountDue: Number(p.amountDue),
+    sampleWeightGrams: p.sampleWeightGrams !== null ? Number(p.sampleWeightGrams) : null,
+    kernelWeightGrams: p.kernelWeightGrams !== null ? Number(p.kernelWeightGrams) : null,
+    kernelPercentage: p.kernelPercentage !== null ? Number(p.kernelPercentage) : null,
+    payments: p.payments.map((pm) => ({
+      ...pm,
+      amount: Number(pm.amount),
+    })),
+  }))
+
   return {
     contact,
     totalPurchases,
@@ -366,7 +384,7 @@ export async function getFarmerProcurementProfile(contactId: string) {
     qualityDistribution,
     villageHistory: Array.from(villageSet),
     lastPurchaseDate: purchases.length > 0 ? purchases[0].purchaseDate : null,
-    purchases,
+    purchases: serializedPurchases,
   }
 }
 

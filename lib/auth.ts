@@ -113,9 +113,24 @@ export async function getSession(): Promise<SessionPayload | null> {
     session.role = user.role as 'ADMIN' | 'DATA_ENTRY'
     session.name = user.name
     session.email = user.email
-  } catch (error) {
+  } catch (error: unknown) {
+    const err = error as { code?: string; message?: string }
+    const isConnectionError =
+      err?.code === 'P1001' ||
+      err?.code === 'P2024' ||
+      err?.message?.includes("Can't reach database server") ||
+      err?.message?.includes('Timed out') ||
+      err?.message?.includes('Closed')
+
+    if (isConnectionError) {
+      console.warn(
+        '[AUTH] Database temporarily waking up or unreachable; proceeding with cryptographically verified token claims.'
+      )
+      return session
+    }
+
     console.error('Session validation error:', error)
-    // If DB check fails, fallback safely
+    // If user record invalid or session revoked, fallback safely
     return null
   }
 

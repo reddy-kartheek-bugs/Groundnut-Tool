@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client'
 
 function createPrismaClient() {
   const client = new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+    log: process.env.NODE_ENV === 'development' ? ['warn'] : ['error'],
   })
 
   return client.$extends({

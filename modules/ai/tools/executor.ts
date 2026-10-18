@@ -17,6 +17,24 @@ export async function executeAITool(
 
   if (!tool) {
     const errorMsg = `Tool "${toolName}" is not an approved business tool.`
+    // Log security rejection for unknown / disallowed tool attempt
+    await recordAuditLog({
+      actor: {
+        id: context.userId,
+        name: context.userName,
+        email: context.userEmail,
+        role: context.userRole,
+      },
+      action: AuditAction.AI_QUERY,
+      entityType: 'AI_ASSISTANT',
+      description: `Security Check: Blocked unknown or unauthorized tool "${toolName}" for user with role ${context.userRole}`,
+      metadata: {
+        toolName,
+        attemptedRole: context.userRole,
+        status: 'DISALLOWED_TOOL_BLOCKED',
+      },
+    })
+
     return {
       result: { success: false, error: errorMsg },
       record: {

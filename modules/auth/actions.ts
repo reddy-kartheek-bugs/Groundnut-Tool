@@ -127,6 +127,21 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
       metadata: { clientIp },
     })
   } catch (error) {
+    const err = error as { code?: string; message?: string }
+    const isConnectionError =
+      err?.code === 'P1001' ||
+      err?.code === 'P2024' ||
+      err?.message?.includes("Can't reach database server") ||
+      err?.message?.includes('Timed out') ||
+      err?.message?.includes('Closed')
+
+    if (isConnectionError) {
+      console.warn('[AUTH] Database connection timeout during login action.')
+      return {
+        error: 'Database is waking up. Please wait a few seconds and try again.',
+      }
+    }
+
     console.error('Login action error:', error)
     return {
       error: 'An unexpected error occurred during login. Please try again.',

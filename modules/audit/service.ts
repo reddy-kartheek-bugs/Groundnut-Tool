@@ -22,6 +22,25 @@ export async function recordAuditLog(
   tx?: unknown
 ) {
   try {
+    if (process.env.SKIP_AUDIT_DB === 'true') {
+      return {
+        id: 'mock-audit-id',
+        actorUserId: params.actor?.id || null,
+        actorName: params.actor?.name || 'System',
+        actorEmail: params.actor?.email || null,
+        actorRole: params.actor?.role || null,
+        action: params.action,
+        entityType: params.entityType,
+        entityId: params.entityId || null,
+        entityCode: params.entityCode || null,
+        description: params.description,
+        beforeData: params.beforeData ? stripSensitiveFields(params.beforeData) : null,
+        afterData: params.afterData ? stripSensitiveFields(params.afterData) : null,
+        metadata: params.metadata ? stripSensitiveFields(params.metadata) : null,
+        createdAt: new Date(),
+      }
+    }
+
     let actor: AuditLogActor | null = params.actor || null
 
     if (!actor) {
@@ -53,11 +72,16 @@ export async function recordAuditLog(
 
     // Ensure actorUserId satisfies foreign key constraint
     if (actorUserId) {
-      const userExists = await client.user.findUnique({
-        where: { id: actorUserId },
-        select: { id: true },
-      })
-      if (!userExists) {
+      try {
+        const userExists = await client.user.findUnique({
+          where: { id: actorUserId },
+          select: { id: true },
+        })
+        if (!userExists) {
+          actorUserId = null
+        }
+      } catch {
+        // If DB cannot be reached or in test environment, clear actorUserId to prevent constraint violation
         actorUserId = null
       }
     }
