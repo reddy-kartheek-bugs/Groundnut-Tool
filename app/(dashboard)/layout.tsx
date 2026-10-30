@@ -25,6 +25,8 @@ export default async function DashboardLayout({
     <DashboardShell
       userName={session.name || 'Owner'}
       userRole={session.role}
+      isPlatformAdmin={session.isPlatformAdmin || false}
+      tenantName={session.tenantName || 'FarmSaaS'}
       unreadAlertCount={unreadAlertCount}
     >
       {children}

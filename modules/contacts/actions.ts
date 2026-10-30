@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { contactSchema, CreateContactInput, ContactType } from './rules'
 
@@ -17,7 +17,7 @@ export async function createContactAction(
   prevState: ContactFormState | null,
   formData: FormData
 ): Promise<ContactFormState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData: CreateContactInput = {
     name: (formData.get('name') as string) || '',
@@ -37,7 +37,7 @@ export async function createContactAction(
 
   if (validated.data.phone) {
     const existing = await db.contact.findFirst({
-      where: { phone: validated.data.phone },
+      where: { phone: validated.data.phone, tenantId: context.tenantId },
       select: { name: true, contactType: true },
     })
     if (existing) {
@@ -52,6 +52,7 @@ export async function createContactAction(
   try {
     const contact = await db.contact.create({
       data: {
+        tenantId: context.tenantId,
         name: validated.data.name,
         phone: validated.data.phone || null,
         location: validated.data.location || null,
@@ -61,6 +62,7 @@ export async function createContactAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'CREATE',
       entityType: 'CONTACT',
       entityId: contact.id,
@@ -89,7 +91,7 @@ export async function updateContactAction(
   prevState: ContactFormState | null,
   formData: FormData
 ): Promise<ContactFormState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData: CreateContactInput = {
     name: (formData.get('name') as string) || '',
@@ -108,12 +110,16 @@ export async function updateContactAction(
   }
 
   try {
-    const existing = await db.contact.findUnique({
-      where: { id: contactId },
+    const existing = await db.contact.findFirst({
+      where: { id: contactId, tenantId: context.tenantId },
     })
 
+    if (!existing) {
+      return { error: 'Contact record not found in your business.' }
+    }
+
     await db.contact.update({
-      where: { id: contactId },
+      where: { id: existing.id },
       data: {
         name: validated.data.name,
         phone: validated.data.phone || null,
@@ -124,19 +130,18 @@ export async function updateContactAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'UPDATE',
       entityType: 'CONTACT',
       entityId: contactId,
       entityCode: validated.data.name,
       description: `Contact updated: ${validated.data.name} (${validated.data.contactType})`,
-      beforeData: existing
-        ? {
-            name: existing.name,
-            phone: existing.phone,
-            location: existing.location,
-            contactType: existing.contactType,
-          }
-        : undefined,
+      beforeData: {
+        name: existing.name,
+        phone: existing.phone,
+        location: existing.location,
+        contactType: existing.contactType,
+      },
       afterData: {
         name: validated.data.name,
         phone: validated.data.phone,
@@ -172,7 +177,7 @@ export async function quickCreateContactAction(data: {
   }
   error?: string
 }> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const validated = contactSchema.safeParse({
     name: data.name,
@@ -189,7 +194,7 @@ export async function quickCreateContactAction(data: {
   try {
     if (validated.data.phone) {
       const existing = await db.contact.findFirst({
-        where: { phone: validated.data.phone },
+        where: { phone: validated.data.phone, tenantId: context.tenantId },
         select: {
           id: true,
           name: true,
@@ -207,6 +212,7 @@ export async function quickCreateContactAction(data: {
     }
     const contact = await db.contact.create({
       data: {
+        tenantId: context.tenantId,
         name: validated.data.name,
         phone: validated.data.phone || null,
         location: validated.data.location || null,
@@ -215,6 +221,7 @@ export async function quickCreateContactAction(data: {
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'CREATE',
       entityType: 'CONTACT',
       entityId: contact.id,
@@ -249,33 +256,28 @@ export async function quickCreateContactAction(data: {
 }
 
 export async function deleteContactAction(contactId: string): Promise<ContactFormState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const contactDelegate = (db as any).contact
-    const countInclude: Record<string, unknown> = {
-      _count: {
-        select: {
-          suppliedPurchases: true,
-          brokeredPurchases: true,
-          sales: true,
-          tasks: true,
+    const contact = await db.contact.findFirst({
+      where: { id: contactId, tenantId: context.tenantId },
+      include: {
+        _count: {
+          select: {
+            suppliedPurchases: true,
+            brokeredPurchases: true,
+            sales: true,
+            tasks: true,
+          },
         },
       },
-    }
-
-    const contact = await contactDelegate.findUnique({
-      where: { id: contactId },
-      include: countInclude,
     })
 
     if (!contact) {
       return { error: 'Contact record not found.' }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const counts = (contact as any)._count || {}
+    const counts = contact._count || {}
     const suppliedCount = Number(counts.suppliedPurchases || 0)
     const brokeredCount = Number(counts.brokeredPurchases || 0)
     const salesCount = Number(counts.sales || 0)
@@ -294,7 +296,16 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
     }
 
     await db.contact.delete({
-      where: { id: contactId },
+      where: { id: contact.id },
+    })
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'DELETE',
+      entityType: 'CONTACT',
+      entityId: contactId,
+      entityCode: contact.name,
+      description: `Contact deleted: ${contact.name}`,
     })
 
     revalidatePath('/contacts')

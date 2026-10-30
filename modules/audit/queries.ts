@@ -1,10 +1,11 @@
 import { db } from '@/lib/db'
-import { assertAdmin } from '@/lib/auth'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import { AuditLogFilters, AuditLogsResult, AuditLogItem } from './types'
 import { Prisma } from '@prisma/client'
 
 export async function getAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogsResult> {
-  await assertAdmin()
+  const context = await getTenantContext()
+  const tenantId = filters.tenantId || context.tenantId
 
   const {
     startDate,
@@ -22,7 +23,9 @@ export async function getAuditLogs(filters: AuditLogFilters = {}): Promise<Audit
   const safePageSize = Math.min(100, Math.max(1, pageSize))
   const skip = (safePage - 1) * safePageSize
 
-  const where: Prisma.AuditLogWhereInput = {}
+  const where: Prisma.AuditLogWhereInput = {
+    tenantId,
+  }
 
   if (startDate || endDate) {
     where.createdAt = {}
@@ -97,10 +100,10 @@ export async function getAuditLogs(filters: AuditLogFilters = {}): Promise<Audit
 }
 
 export async function getAuditLogById(id: string): Promise<AuditLogItem | null> {
-  await assertAdmin()
+  const context = await requireTenantAdmin()
 
-  const record = await db.auditLog.findUnique({
-    where: { id },
+  const record = await db.auditLog.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       actor: {
         select: {
@@ -117,19 +120,23 @@ export async function getAuditLogById(id: string): Promise<AuditLogItem | null> 
 }
 
 export async function getAuditActors(): Promise<{ id: string; name: string; email: string | null }[]> {
-  await assertAdmin()
+  const context = await requireTenantAdmin()
 
-  // Get users who exist plus distinct actor names/ids from audit logs
-  const users = await db.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
+  const members = await db.tenantMember.findMany({
+    where: { tenantId: context.tenantId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
     },
-    orderBy: { name: 'asc' },
+    orderBy: { user: { name: 'asc' } },
   })
 
-  return users
+  return members.map((m) => m.user)
 }
 
 export async function getAuditStats(): Promise<{
@@ -138,18 +145,20 @@ export async function getAuditStats(): Promise<{
   securityLogs: number
   operationalLogs: number
 }> {
-  await assertAdmin()
+  const context = await requireTenantAdmin()
+  const tenantId = context.tenantId
 
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
 
   const [totalLogs, todayLogs, securityLogs] = await Promise.all([
-    db.auditLog.count(),
+    db.auditLog.count({ where: { tenantId } }),
     db.auditLog.count({
-      where: { createdAt: { gte: startOfToday } },
+      where: { tenantId, createdAt: { gte: startOfToday } },
     }),
     db.auditLog.count({
       where: {
+        tenantId,
         action: {
           in: [
             'LOGIN',

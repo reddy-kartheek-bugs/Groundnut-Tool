@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { PaymentStatus } from '@prisma/client'
 
 export interface SaleItemData {
@@ -89,7 +90,10 @@ export async function getSales(filter?: {
   customerId?: string
   search?: string
 }): Promise<SaleListItem[]> {
-  const whereClause: Record<string, unknown> = {}
+  const context = await getTenantContext()
+  const whereClause: Record<string, unknown> = {
+    tenantId: context.tenantId,
+  }
 
   if (filter?.status) {
     whereClause.paymentStatus = filter.status
@@ -224,10 +228,11 @@ export async function getSales(filter?: {
 }
 
 export async function getSaleById(id: string) {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const saleDelegate = (db as any).sale
-  const sale = await saleDelegate.findUnique({
-    where: { id },
+  const sale = await saleDelegate.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       customer: {
         select: {
@@ -377,9 +382,11 @@ export async function getSaleById(id: string) {
 }
 
 export async function getCustomerReceivablesSummary(options?: { search?: string }) {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const saleDelegate = (db as any).sale
   const allSales = await saleDelegate.findMany({
+    where: { tenantId: context.tenantId },
     include: {
       customer: true,
       payments: {
@@ -499,10 +506,12 @@ export async function getCustomerReceivablesSummary(options?: { search?: string 
 }
 
 export async function getCustomersWithSales() {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const contactDelegate = (db as any).contact
   const contactInclude: Record<string, unknown> = {
     sales: {
+      where: { tenantId: context.tenantId },
       select: {
         id: true,
         totalAmount: true,
@@ -516,6 +525,7 @@ export async function getCustomersWithSales() {
 
   const customers = await contactDelegate.findMany({
     where: {
+      tenantId: context.tenantId,
       contactType: { in: ['CUSTOMER', 'BOTH', 'TRADER'] },
     },
     include: contactInclude,
@@ -547,8 +557,10 @@ export async function getCustomersWithSales() {
 }
 
 export async function getAvailableSaleStocks() {
+  const context = await getTenantContext()
   const stocks = await db.stock.findMany({
     where: {
+      tenantId: context.tenantId,
       quantityKg: { gt: 0 },
     },
     include: {

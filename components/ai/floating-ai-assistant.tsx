@@ -249,17 +249,20 @@ export default function FloatingAIAssistant({
       <div
         className={cn(
           'fixed z-40 transition-all duration-300 ease-in-out',
-          // Mobile: bottom-6 left-4
-          'bottom-6 left-4 max-sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))]',
-          // Desktop: bottom-6 dynamically offset to the right of the sidebar
-          isSidebarCollapsed ? 'md:left-20' : 'md:left-70'
+          'bottom-6 left-4',
+          isSidebarCollapsed ? 'md:left-20' : 'md:left-72'
         )}
+        style={{
+          position: 'fixed',
+          bottom: '1.5rem',
+          zIndex: 40,
+        }}
       >
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           className={cn(
-            'group relative flex items-center justify-center w-13 h-13 sm:w-14 sm:h-14 rounded-full transition-all duration-200 cursor-pointer shadow-lg hover:shadow-xl focus:outline-hidden focus:ring-3 focus:ring-[#C8943D]/60',
+            'group relative flex items-center justify-center w-14 h-14 rounded-full transition-all duration-200 cursor-pointer shadow-lg hover:shadow-xl focus:outline-hidden focus:ring-3 focus:ring-[#C8943D]/60',
             isOpen
               ? 'bg-[#2F562C] text-white rotate-90 scale-100 ring-2 ring-[#C8943D]'
               : 'bg-[#3F6B3A] hover:bg-[#2F562C] text-white hover:scale-105 active:scale-95'
@@ -296,7 +299,7 @@ export default function FloatingAIAssistant({
             // Mobile: responsive bottom sheet
             'inset-x-2 bottom-20 top-16 sm:inset-auto sm:top-auto sm:bottom-22',
             // Desktop: anchored on bottom-left next to the sidebar
-            isSidebarCollapsed ? 'md:left-20' : 'md:left-70',
+            isSidebarCollapsed ? 'md:left-20' : 'md:left-72',
             // Desktop dimensions: ~420px wide, ~600px tall, respecting viewport
             'sm:w-[420px] sm:h-[600px] sm:max-h-[calc(100vh-7.5rem)] sm:max-w-[calc(100vw-5rem)]'
           )}

@@ -35,6 +35,8 @@ export interface AIToolContext {
   userName: string
   userEmail: string
   userRole: 'ADMIN' | 'DATA_ENTRY'
+  tenantId?: string
+  tenantName?: string
 }
 
 export interface AIToolDefinition<TArgs = unknown, TResult = unknown> {

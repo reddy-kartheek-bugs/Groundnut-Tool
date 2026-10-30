@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   createWorkerSchema,
@@ -21,7 +21,7 @@ export async function createWorkerAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     name: (formData.get('name') as string) || '',
@@ -45,6 +45,7 @@ export async function createWorkerAction(
   try {
     const worker = await db.worker.create({
       data: {
+        tenantId: context.tenantId,
         name: data.name,
         phone: data.phone || null,
         workerType: data.workerType,
@@ -53,6 +54,16 @@ export async function createWorkerAction(
         notes: data.notes || null,
         active: true,
       },
+    })
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'CREATE',
+      entityType: 'WORKER',
+      entityId: worker.id,
+      entityCode: data.name,
+      description: `Worker "${data.name}" (${data.workerType}) registered`,
+      afterData: data,
     })
 
     revalidatePath('/workers')
@@ -72,7 +83,7 @@ export async function updateWorkerAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     id: (formData.get('id') as string) || '',
@@ -96,8 +107,8 @@ export async function updateWorkerAction(
   const data = validated.data
 
   try {
-    await db.worker.update({
-      where: { id: data.id },
+    await db.worker.updateMany({
+      where: { id: data.id, tenantId: context.tenantId },
       data: {
         name: data.name,
         phone: data.phone || null,
@@ -107,6 +118,16 @@ export async function updateWorkerAction(
         active: data.active,
         notes: data.notes || null,
       },
+    })
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'UPDATE',
+      entityType: 'WORKER',
+      entityId: data.id,
+      entityCode: data.name,
+      description: `Worker "${data.name}" details updated`,
+      afterData: data,
     })
 
     revalidatePath(`/workers/${data.id}`)
@@ -124,11 +145,11 @@ export async function updateWorkerAction(
 }
 
 export async function toggleWorkerStatusAction(workerId: string, currentActive: boolean) {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    await db.worker.update({
-      where: { id: workerId },
+    await db.worker.updateMany({
+      where: { id: workerId, tenantId: context.tenantId },
       data: { active: !currentActive },
     })
 
@@ -146,7 +167,7 @@ export async function recordWorkerPaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     workerId: (formData.get('workerId') as string) || '',
@@ -168,8 +189,8 @@ export async function recordWorkerPaymentAction(
   const data = validated.data
 
   try {
-    const worker = await db.worker.findUnique({
-      where: { id: data.workerId },
+    const worker = await db.worker.findFirst({
+      where: { id: data.workerId, tenantId: context.tenantId },
     })
 
     if (!worker) {
@@ -183,6 +204,7 @@ export async function recordWorkerPaymentAction(
     // Additive payment record
     const payment = await db.workerPayment.create({
       data: {
+        tenantId: context.tenantId,
         workerId: data.workerId,
         paymentDate: new Date(data.paymentDate),
         amount: data.amount,
@@ -193,6 +215,7 @@ export async function recordWorkerPaymentAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'PAYMENT_CREATED',
       entityType: 'WORKER_PAYMENT',
       entityId: payment.id,

@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 
 export type WorkerType = 'DAILY' | 'MONTHLY'
 
@@ -26,7 +27,10 @@ export async function getWorkers(options?: {
   active?: boolean
   search?: string
 }): Promise<WorkerListItem[]> {
-  const where: Record<string, unknown> = {}
+  const context = await getTenantContext()
+  const where: Record<string, unknown> = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.workerType && options.workerType !== 'ALL') {
     where.workerType = options.workerType
@@ -129,10 +133,11 @@ export interface WorkerDetail {
 }
 
 export async function getWorkerById(id: string): Promise<WorkerDetail | null> {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const workerDelegate = (db as any).worker
-  const worker = await workerDelegate.findUnique({
-    where: { id },
+  const worker = await workerDelegate.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       payments: {
         select: {
@@ -195,6 +200,7 @@ export async function getWorkerById(id: string): Promise<WorkerDetail | null> {
 }
 
 export async function getWorkforceSummary() {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const workerDelegate = (db as any).worker
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -202,6 +208,7 @@ export async function getWorkforceSummary() {
 
   const [workers, allPayments] = await Promise.all([
     workerDelegate.findMany({
+      where: { tenantId: context.tenantId },
       select: {
         id: true,
         workerType: true,
@@ -210,6 +217,7 @@ export async function getWorkforceSummary() {
       },
     }),
     workerPaymentDelegate.findMany({
+      where: { tenantId: context.tenantId },
       select: {
         amount: true,
         paymentDate: true,

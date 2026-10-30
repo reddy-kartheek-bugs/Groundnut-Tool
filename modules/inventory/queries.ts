@@ -1,11 +1,17 @@
 import { db } from '@/lib/db'
 import { StorageLocation, Stock } from '@prisma/client'
+import { getTenantContext } from '@/lib/tenant'
 
-export async function syncExistingPurchasesToStock() {
-  let defaultLoc = await db.storageLocation.findFirst()
+export async function syncExistingPurchasesToStock(overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
+  let defaultLoc = await db.storageLocation.findFirst({
+    where: { tenantId },
+  })
   if (!defaultLoc) {
     defaultLoc = await db.storageLocation.create({
       data: {
+        tenantId,
         name: 'Main Room 1',
         description: 'Primary storage room for raw and processed groundnut stock',
       },
@@ -14,6 +20,7 @@ export async function syncExistingPurchasesToStock() {
 
   const unlinkedPurchases = await db.purchase.findMany({
     where: {
+      tenantId,
       stocks: {
         none: {},
       },
@@ -35,6 +42,7 @@ export async function syncExistingPurchasesToStock() {
 
     await db.stock.create({
       data: {
+        tenantId,
         storageLocationId: locId,
         variety: p.variety,
         quantityKg: p.totalWeightKg,
@@ -49,15 +57,19 @@ export async function syncExistingPurchasesToStock() {
   return defaultLoc
 }
 
-export async function ensureDefaultStorageLocation() {
-  return await syncExistingPurchasesToStock()
+export async function ensureDefaultStorageLocation(overrideTenantId?: string) {
+  return await syncExistingPurchasesToStock(overrideTenantId)
 }
 
-export async function getStorageLocations() {
+export async function getStorageLocations(overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
   const locations = await db.storageLocation.findMany({
+    where: { tenantId },
     include: {
       stocks: {
         where: {
+          tenantId,
           quantityKg: { gt: 0 },
         },
       },
@@ -109,12 +121,14 @@ export async function getStorageLocations() {
   })
 }
 
-export async function getStorageLocationById(id: string) {
-  const location = await db.storageLocation.findUnique({
-    where: { id },
+export async function getStorageLocationById(id: string, overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
+  const location = await db.storageLocation.findFirst({
+    where: { id, tenantId },
     include: {
       stocks: {
-        where: { quantityKg: { gt: 0 } },
+        where: { tenantId, quantityKg: { gt: 0 } },
         include: {
           sourcePurchase: {
             select: { purchaseNumber: true, supplier: { select: { name: true } } },
@@ -190,9 +204,12 @@ export interface StockSummaryItem {
   sourceProcessingOutput?: { id: string; processingId: string; processing?: { processingNumber: string } } | null
 }
 
-export async function getStockSummary() {
+export async function getStockSummary(overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
   const stocks = await db.stock.findMany({
     where: {
+      tenantId,
       quantityKg: { gt: 0 },
     },
     include: {
@@ -250,9 +267,12 @@ export async function getStockSummary() {
   }
 }
 
-export async function getAvailableRawStock() {
+export async function getAvailableRawStock(overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
   const rawStocks = await db.stock.findMany({
     where: {
+      tenantId,
       status: 'RAW',
       quantityKg: { gt: 0 },
     },
@@ -293,10 +313,11 @@ export interface StockMovementItem {
   destinationLocation: { id: string; name: string }
 }
 
-export async function getStockMovements(limit = 50): Promise<StockMovementItem[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const delegate = (db as any).stockMovement
-  const movements = await delegate.findMany({
+export async function getStockMovements(limit = 50, overrideTenantId?: string): Promise<StockMovementItem[]> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
+  const movements = await db.stockMovement.findMany({
+    where: { tenantId },
     take: limit,
     orderBy: [{ movementDate: 'desc' }, { createdAt: 'desc' }],
     include: {
@@ -305,9 +326,9 @@ export async function getStockMovements(limit = 50): Promise<StockMovementItem[]
     },
   })
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return movements.map((m: any) => ({
+  return movements.map((m) => ({
     ...m,
+    userName: m.userName || 'System',
     quantityKg: Number(m.quantityKg),
     equivalentBags: Number(m.equivalentBags),
   }))
@@ -331,10 +352,11 @@ export interface StockAdjustmentItem {
   }
 }
 
-export async function getStockAdjustments(limit = 50): Promise<StockAdjustmentItem[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const delegate = (db as any).stockAdjustment
-  const adjustments = await delegate.findMany({
+export async function getStockAdjustments(limit = 50, overrideTenantId?: string): Promise<StockAdjustmentItem[]> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
+  const adjustments = await db.stockAdjustment.findMany({
+    where: { tenantId },
     take: limit,
     orderBy: [{ adjustmentDate: 'desc' }, { createdAt: 'desc' }],
     include: {
@@ -350,9 +372,9 @@ export async function getStockAdjustments(limit = 50): Promise<StockAdjustmentIt
     },
   })
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return adjustments.map((a: any) => ({
+  return adjustments.map((a) => ({
     ...a,
+    userName: a.userName || 'System',
     quantityKg: Number(a.quantityKg),
     equivalentBags: Number(a.equivalentBags),
   }))

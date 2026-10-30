@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { PaymentStatus, Prisma, StockState } from '@prisma/client'
 
 export async function getPurchases(options?: {
@@ -8,7 +9,10 @@ export async function getPurchases(options?: {
   search?: string
   limit?: number
 }) {
-  const where: Prisma.PurchaseWhereInput = {}
+  const context = await getTenantContext()
+  const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.supplierId) {
     where.supplierId = options.supplierId
@@ -51,8 +55,9 @@ export async function getPurchases(options?: {
 }
 
 export async function getPurchaseById(id: string) {
-  const purchase = await db.purchase.findUnique({
-    where: { id },
+  const context = await getTenantContext()
+  const purchase = await db.purchase.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       supplier: true,
       broker: true,
@@ -113,7 +118,10 @@ export async function getPurchaseById(id: string) {
 }
 
 export async function getProcurementSummary(options?: { stockState?: StockState | 'ALL' }) {
-  const where: Prisma.PurchaseWhereInput = {}
+  const context = await getTenantContext()
+  const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+  }
   if (options?.stockState && options.stockState !== 'ALL') {
     where.stockState = options.stockState
   }
@@ -140,7 +148,7 @@ export async function getProcurementSummary(options?: { stockState?: StockState 
       },
     }),
     db.purchase.aggregate({
-      where: { stockState: 'RAW' },
+      where: { tenantId: context.tenantId, stockState: 'RAW' },
       _sum: {
         totalWeightKg: true,
         equivalentBags: true,
@@ -153,7 +161,7 @@ export async function getProcurementSummary(options?: { stockState?: StockState 
       },
     }),
     db.purchase.aggregate({
-      where: { stockState: 'PROCESSED' },
+      where: { tenantId: context.tenantId, stockState: 'PROCESSED' },
       _sum: {
         totalWeightKg: true,
         equivalentBags: true,
@@ -207,8 +215,10 @@ export async function getProcurementSummary(options?: { stockState?: StockState 
 }
 
 export async function getSupplierBalances(options?: { search?: string }) {
+  const context = await getTenantContext()
   const supplierPurchases = await db.purchase.groupBy({
     by: ['supplierId'],
+    where: { tenantId: context.tenantId },
     _sum: {
       totalWeightKg: true,
       equivalentBags: true,
@@ -227,7 +237,7 @@ export async function getSupplierBalances(options?: { search?: string }) {
 
   const supplierIds = supplierPurchases.map((sp) => sp.supplierId)
   const contacts = await db.contact.findMany({
-    where: { id: { in: supplierIds } },
+    where: { id: { in: supplierIds }, tenantId: context.tenantId },
   })
 
   const contactMap = new Map(contacts.map((c) => [c.id, c]))
@@ -264,10 +274,11 @@ export async function getSupplierBalances(options?: { search?: string }) {
 }
 
 export async function getDistinctVarieties(): Promise<string[]> {
+  const context = await getTenantContext()
   try {
     const [purchaseVarieties, stockVarieties] = await Promise.all([
-      db.purchase.findMany({ select: { variety: true }, distinct: ['variety'] }),
-      db.stock.findMany({ select: { variety: true }, distinct: ['variety'] }),
+      db.purchase.findMany({ where: { tenantId: context.tenantId }, select: { variety: true }, distinct: ['variety'] }),
+      db.stock.findMany({ where: { tenantId: context.tenantId }, select: { variety: true }, distinct: ['variety'] }),
     ])
 
     const set = new Set<string>()
@@ -286,14 +297,15 @@ export async function getDistinctVarieties(): Promise<string[]> {
 }
 
 export async function getFarmerProcurementProfile(contactId: string) {
-  const contact = await db.contact.findUnique({
-    where: { id: contactId },
+  const context = await getTenantContext()
+  const contact = await db.contact.findFirst({
+    where: { id: contactId, tenantId: context.tenantId },
   })
 
   if (!contact) return null
 
   const purchases = await db.purchase.findMany({
-    where: { supplierId: contactId },
+    where: { supplierId: contactId, tenantId: context.tenantId },
     include: {
       procurementTrip: true,
       payments: { orderBy: { paymentDate: 'desc' } },
@@ -413,7 +425,10 @@ export async function getVillagesProcurementSummary(options?: {
   toDate?: string
   quality?: string
 }): Promise<VillageSummaryItem[]> {
-  const where: Prisma.PurchaseWhereInput = {}
+  const context = await getTenantContext()
+  const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.fromDate || options?.toDate) {
     where.purchaseDate = {}
@@ -576,10 +591,13 @@ export async function getVillageProcurementDetail(
   villageName: string,
   options?: { fromDate?: string; toDate?: string; quality?: string }
 ) {
+  const context = await getTenantContext()
   const decodedVillage = decodeURIComponent(villageName).trim()
   const isUnknown = decodedVillage.toLowerCase().includes('unknown') || decodedVillage.toLowerCase().includes('not recorded')
 
-  const where: Prisma.PurchaseWhereInput = {}
+  const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.fromDate || options?.toDate) {
     where.purchaseDate = {}
@@ -601,12 +619,16 @@ export async function getVillageProcurementDetail(
       },
     ]
   } else {
-    where.OR = [
-      { village: { equals: decodedVillage, mode: 'insensitive' } },
+    where.AND = [
       {
-        AND: [
-          { OR: [{ village: null }, { village: '' }] },
-          { supplier: { location: { equals: decodedVillage, mode: 'insensitive' } } },
+        OR: [
+          { village: { equals: decodedVillage, mode: 'insensitive' } },
+          {
+            AND: [
+              { OR: [{ village: null }, { village: '' }] },
+              { supplier: { location: { equals: decodedVillage, mode: 'insensitive' } } },
+            ],
+          },
         ],
       },
     ]
@@ -723,7 +745,10 @@ export async function getProcurementTrips(options?: {
   fromDate?: string
   toDate?: string
 }): Promise<ProcurementTripSummaryItem[]> {
-  const where: Prisma.ProcurementTripWhereInput = {}
+  const context = await getTenantContext()
+  const where: Prisma.ProcurementTripWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.village && options.village.trim() !== '') {
     where.village = { contains: options.village.trim(), mode: 'insensitive' }
@@ -806,8 +831,9 @@ export async function getProcurementTrips(options?: {
 }
 
 export async function getProcurementTripById(tripId: string) {
-  const trip = await db.procurementTrip.findUnique({
-    where: { id: tripId },
+  const context = await getTenantContext()
+  const trip = await db.procurementTrip.findFirst({
+    where: { id: tripId, tenantId: context.tenantId },
     include: {
       purchases: {
         include: {
@@ -901,7 +927,9 @@ export async function getFarmersProcurementDirectory(options?: {
   fromDate?: string
   toDate?: string
 }): Promise<FarmerDirectoryItem[]> {
+  const context = await getTenantContext()
   const whereContact: Prisma.ContactWhereInput = {
+    tenantId: context.tenantId,
     OR: [
       { contactType: 'FARMER' },
       { contactType: 'BOTH' },
@@ -928,6 +956,7 @@ export async function getFarmersProcurementDirectory(options?: {
     include: {
       suppliedPurchases: {
         where: {
+          tenantId: context.tenantId,
           ...(options?.quality && options.quality !== 'ALL' ? { quality: options.quality } : {}),
           ...(options?.fromDate || options?.toDate
             ? {
@@ -1002,8 +1031,9 @@ export type UnlinkedPurchaseItem = {
 }
 
 export async function getUnlinkedPurchases(): Promise<UnlinkedPurchaseItem[]> {
+  const context = await getTenantContext()
   const purchases = await db.purchase.findMany({
-    where: { procurementTripId: null },
+    where: { procurementTripId: null, tenantId: context.tenantId },
     include: {
       supplier: {
         select: { id: true, name: true },
@@ -1035,10 +1065,11 @@ export type UnlinkedExpenseItem = {
 }
 
 export async function getUnlinkedExpenses(): Promise<UnlinkedExpenseItem[]> {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
   const expenses = await expenseDelegate.findMany({
-    where: { procurementTripId: null },
+    where: { procurementTripId: null, tenantId: context.tenantId },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
   })
 

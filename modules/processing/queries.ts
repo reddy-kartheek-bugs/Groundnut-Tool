@@ -1,8 +1,12 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { Prisma, ProcessingStatus } from '@prisma/client'
 
 export async function getProcessingRuns(statusFilter?: string) {
-  const where: Prisma.ProcessingWhereInput = {}
+  const context = await getTenantContext()
+  const where: Prisma.ProcessingWhereInput = {
+    tenantId: context.tenantId,
+  }
   if (statusFilter && statusFilter !== 'ALL') {
     where.status = statusFilter as ProcessingStatus
   }
@@ -52,8 +56,9 @@ export async function getProcessingRuns(statusFilter?: string) {
 }
 
 export async function getProcessingRunById(id: string) {
-  const run = await db.processing.findUnique({
-    where: { id },
+  const context = await getTenantContext()
+  const run = await db.processing.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       sourceStock: {
         include: {

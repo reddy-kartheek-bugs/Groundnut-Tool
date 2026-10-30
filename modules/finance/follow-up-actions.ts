@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import {
   createFollowUpTaskSchema,
   updateFollowUpDateSchema,
@@ -21,7 +21,7 @@ export interface FollowUpActionResult {
 export async function updatePromisedDateAction(
   rawData: unknown
 ): Promise<FollowUpActionResult> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const parsed = updatePromisedDateSchema.safeParse(rawData)
   if (!parsed.success) {
@@ -38,24 +38,24 @@ export async function updatePromisedDateAction(
 
   try {
     if (targetType === 'CONTACT') {
-      await db.contact.update({
-        where: { id: targetId },
+      await db.contact.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
     } else if (targetType === 'SALE') {
-      await db.sale.update({
-        where: { id: targetId },
+      await db.sale.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
     } else if (targetType === 'PURCHASE') {
-      await db.purchase.update({
-        where: { id: targetId },
+      await db.purchase.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
     } else if (targetType === 'EXPENSE') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db as any).expense.update({
-        where: { id: targetId },
+      await (db as any).expense.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { dueDate: dateVal },
       })
     }
@@ -81,7 +81,7 @@ export async function updatePromisedDateAction(
 export async function updateFollowUpDateAction(
   rawData: unknown
 ): Promise<FollowUpActionResult> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const parsed = updateFollowUpDateSchema.safeParse(rawData)
   if (!parsed.success) {
@@ -98,24 +98,24 @@ export async function updateFollowUpDateAction(
 
   try {
     if (targetType === 'CONTACT') {
-      await db.contact.update({
-        where: { id: targetId },
+      await db.contact.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
     } else if (targetType === 'SALE') {
-      await db.sale.update({
-        where: { id: targetId },
+      await db.sale.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
     } else if (targetType === 'PURCHASE') {
-      await db.purchase.update({
-        where: { id: targetId },
+      await db.purchase.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
     } else if (targetType === 'EXPENSE') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db as any).expense.update({
-        where: { id: targetId },
+      await (db as any).expense.updateMany({
+        where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
     }
@@ -141,7 +141,7 @@ export async function updateFollowUpDateAction(
 export async function createFollowUpTaskAction(
   rawData: unknown
 ): Promise<FollowUpActionResult & { taskId?: string }> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const parsed = createFollowUpTaskSchema.safeParse(rawData)
   if (!parsed.success) {
@@ -170,6 +170,7 @@ export async function createFollowUpTaskAction(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const task = await (db as any).task.create({
       data: {
+        tenantId: context.tenantId,
         title,
         dueDate: taskDueDate,
         priority,
@@ -186,24 +187,24 @@ export async function createFollowUpTaskAction(
 
     // Also update the target's nextFollowUpDate so it reflects immediately
     if (relatedContactId) {
-      await db.contact.update({
-        where: { id: relatedContactId },
+      await db.contact.updateMany({
+        where: { id: relatedContactId, tenantId: context.tenantId },
         data: { nextFollowUpDate: taskDueDate },
       })
     } else if (relatedSaleId) {
-      await db.sale.update({
-        where: { id: relatedSaleId },
+      await db.sale.updateMany({
+        where: { id: relatedSaleId, tenantId: context.tenantId },
         data: { nextFollowUpDate: taskDueDate },
       })
     } else if (relatedPurchaseId) {
-      await db.purchase.update({
-        where: { id: relatedPurchaseId },
+      await db.purchase.updateMany({
+        where: { id: relatedPurchaseId, tenantId: context.tenantId },
         data: { nextFollowUpDate: taskDueDate },
       })
     } else if (relatedExpenseId) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db as any).expense.update({
-        where: { id: relatedExpenseId },
+      await (db as any).expense.updateMany({
+        where: { id: relatedExpenseId, tenantId: context.tenantId },
         data: { nextFollowUpDate: taskDueDate },
       })
     }

@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { StockState } from '@prisma/client'
+import { getTenantContext } from '@/lib/tenant'
 import {
   RAW_REFERENCE_BAG_WEIGHT_KG,
   PROCESSED_REFERENCE_BAG_WEIGHT_KG,
@@ -214,8 +215,11 @@ export function calculateLotValuation(params: {
 /**
  * Fetch raw market prices from DB and cast properly.
  */
-export async function getMarketPrices(limit = 100): Promise<MarketPriceItem[]> {
+export async function getMarketPrices(limit = 100, overrideTenantId?: string): Promise<MarketPriceItem[]> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
   const prices = await db.marketPrice.findMany({
+    where: { tenantId },
     take: limit,
     orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
   })
@@ -240,10 +244,12 @@ export async function getMarketPrices(limit = 100): Promise<MarketPriceItem[]> {
 /**
  * Fetch distinct current market prices (the latest applicable record for each active variety/quality/sizeGrade/stockState).
  */
-export async function getCurrentEffectiveMarketPrices(asOfDate?: Date): Promise<MarketPriceItem[]> {
+export async function getCurrentEffectiveMarketPrices(asOfDate?: Date, overrideTenantId?: string): Promise<MarketPriceItem[]> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
   const asOf = asOfDate || new Date()
   const allPrices = await db.marketPrice.findMany({
     where: {
+      tenantId,
       effectiveDate: { lte: asOf },
     },
     orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
@@ -287,13 +293,16 @@ export async function getCurrentEffectiveMarketPrices(asOfDate?: Date): Promise<
 /**
  * Query historical market prices with filtering and pagination.
  */
-export async function getMarketPriceHistory(filters: MarketPriceHistoryFilter = {}) {
+export async function getMarketPriceHistory(filters: MarketPriceHistoryFilter = {}, overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
   const page = Math.max(1, filters.page || 1)
   const limit = Math.max(1, Math.min(100, filters.limit || 20))
   const skip = (page - 1) * limit
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const where: any = {}
+  const where: any = {
+    tenantId,
+  }
 
   if (filters.stockState && filters.stockState !== 'ALL') {
     where.stockState = filters.stockState
@@ -373,19 +382,20 @@ export async function getMarketPriceHistory(filters: MarketPriceHistoryFilter = 
 /**
  * Authoritative unsold inventory valuation service for active godown stock.
  */
-export async function getInventoryValuation(asOfDate?: Date): Promise<InventoryValuationSummary> {
+export async function getInventoryValuation(asOfDate?: Date, overrideTenantId?: string): Promise<InventoryValuationSummary> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
   const asOf = asOfDate || new Date()
 
   const [activeStocks, marketPrices] = await Promise.all([
     db.stock.findMany({
-      where: { quantityKg: { gt: 0 } },
+      where: { tenantId, quantityKg: { gt: 0 } },
       include: {
         storageLocation: { select: { id: true, name: true } },
       },
       orderBy: [{ createdAt: 'desc' }],
     }),
     db.marketPrice.findMany({
-      where: { effectiveDate: { lte: asOf } },
+      where: { tenantId, effectiveDate: { lte: asOf } },
       orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
     }),
   ])

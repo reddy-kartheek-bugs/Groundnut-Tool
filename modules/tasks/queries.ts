@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { Priority, Prisma, TaskStatus, TaskType } from '@prisma/client'
 
 export interface TaskItem {
@@ -52,11 +53,14 @@ export async function getTasks(options?: {
   search?: string
   limit?: number
 }): Promise<TaskItem[]> {
+  const context = await getTenantContext()
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
-  const where: Prisma.TaskWhereInput = {}
+  const where: Prisma.TaskWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   // View-based filtering
   if (options?.view === 'TODAY') {
@@ -196,14 +200,15 @@ export async function getPendingTasks(limit = 5): Promise<PendingTaskItem[]> {
 }
 
 export async function getTaskById(id: string): Promise<TaskItem | null> {
+  const context = await getTenantContext()
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const taskModel = (db as any).task
-  const t = await taskModel.findUnique({
-    where: { id },
+  const t = await taskModel.findFirst({
+    where: { id, tenantId: context.tenantId },
     include: {
       relatedContact: { select: { id: true, name: true, phone: true, contactType: true } },
       relatedPurchase: { select: { id: true, purchaseNumber: true, totalAmount: true, amountDue: true } },
@@ -280,11 +285,13 @@ export async function getTaskById(id: string): Promise<TaskItem | null> {
 }
 
 export async function getTaskCounts() {
+  const context = await getTenantContext()
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
   const allTasks = await db.task.findMany({
+    where: { tenantId: context.tenantId },
     select: {
       status: true,
       dueDate: true,
@@ -357,19 +364,24 @@ export interface TodayOperationsSummary {
 }
 
 export async function getDashboardOperations(targetDate?: Date): Promise<TodayOperationsSummary> {
+  const context = await getTenantContext()
   const ref = targetDate ? new Date(targetDate) : new Date()
   const startOfDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 0, 0, 0, 0)
   const endOfDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 23, 59, 59, 999)
 
   const [purchases, processingRuns, sales, operationalTasks] = await Promise.all([
     db.purchase.findMany({
-      where: { purchaseDate: { gte: startOfDay, lte: endOfDay } },
+      where: {
+        tenantId: context.tenantId,
+        purchaseDate: { gte: startOfDay, lte: endOfDay },
+      },
       include: { supplier: { select: { name: true } } },
       orderBy: { purchaseDate: 'desc' },
       take: 5,
     }),
     db.processing.findMany({
       where: {
+        tenantId: context.tenantId,
         OR: [
           { processingDate: { gte: startOfDay, lte: endOfDay } },
           { status: 'IN_PROGRESS' },
@@ -380,7 +392,10 @@ export async function getDashboardOperations(targetDate?: Date): Promise<TodayOp
       take: 5,
     }),
     db.sale.findMany({
-      where: { saleDate: { gte: startOfDay, lte: endOfDay } },
+      where: {
+        tenantId: context.tenantId,
+        saleDate: { gte: startOfDay, lte: endOfDay },
+      },
       include: {
         customer: { select: { name: true } },
         items: { select: { quantityKg: true } },
@@ -509,33 +524,40 @@ interface ActivityExpensePayment {
 }
 
 export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> {
+  const context = await getTenantContext()
   const [purchases, sales, salePayments, purchasePayments, processings, expensePayments] = await Promise.all([
     db.purchase.findMany({
+      where: { tenantId: context.tenantId },
       include: { supplier: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
     }) as Promise<ActivityPurchase[]>,
     db.sale.findMany({
+      where: { tenantId: context.tenantId },
       include: { customer: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
     }) as Promise<ActivitySale[]>,
     db.salePayment.findMany({
+      where: { tenantId: context.tenantId },
       include: { sale: { include: { customer: { select: { name: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
     }) as Promise<ActivitySalePayment[]>,
     db.purchasePayment.findMany({
+      where: { tenantId: context.tenantId },
       include: { purchase: { include: { supplier: { select: { name: true } } } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
     }) as Promise<ActivityPurchasePayment[]>,
     db.processing.findMany({
+      where: { tenantId: context.tenantId },
       orderBy: { createdAt: 'desc' },
       take: limit,
     }) as Promise<ActivityProcessing[]>,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (((db as any).expensePayment || (db as any).ExpensePayment)?.findMany({
+      where: { tenantId: context.tenantId },
       include: { expense: { select: { category: true, description: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,

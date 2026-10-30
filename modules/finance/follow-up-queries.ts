@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import {
   calculateDueDateStatus,
   calculateFollowUpStatus,
@@ -172,11 +173,13 @@ export async function getCustomerFollowUps(options?: {
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
 }): Promise<CustomerFollowUpItem[]> {
+  const context = await getTenantContext()
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // Fetch all customers that have sales
   const customers = await db.contact.findMany({
     where: {
+      tenantId: context.tenantId,
       sales: {
         some: {},
       },
@@ -360,11 +363,13 @@ export async function getSupplierFollowUps(options?: {
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
 }): Promise<SupplierFollowUpItem[]> {
+  const context = await getTenantContext()
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // Fetch all suppliers that have purchases
   const suppliers = await db.contact.findMany({
     where: {
+      tenantId: context.tenantId,
       suppliedPurchases: {
         some: {},
       },
@@ -544,12 +549,14 @@ export async function getExpenseFollowUps(options?: {
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
 }): Promise<ExpenseFollowUpItem[]> {
+  const context = await getTenantContext()
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
   const expenses = await expenseDelegate.findMany({
     where: {
+      tenantId: context.tenantId,
       amountDue: { gt: 0 },
       ...(options?.search && options.search.trim() !== ''
         ? {
@@ -703,8 +710,10 @@ export async function getPaymentFollowUpSummary(
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
+  const context = await getTenantContext()
   const pendingTasks = await db.task.findMany({
     where: {
+      tenantId: context.tenantId,
       status: { in: ['PENDING', 'IN_PROGRESS'] },
       taskType: { in: ['COLLECT_PAYMENT', 'PAY_SUPPLIER', 'OTHER'] },
     },

@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 
 export type SafeUser = {
   id: string
@@ -11,44 +12,65 @@ export type SafeUser = {
 }
 
 export async function getAllUsers(): Promise<SafeUser[]> {
-  const users = await db.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-      updatedAt: true,
-    } as Record<string, boolean>,
+  const context = await getTenantContext()
+  const members = await db.tenantMember.findMany({
+    where: { tenantId: context.tenantId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+    },
     orderBy: { createdAt: 'desc' },
   })
 
-  return users as unknown as SafeUser[]
+  return members.map((m) => ({
+    ...m.user,
+    role: m.role as 'ADMIN' | 'DATA_ENTRY',
+  }))
 }
 
 export async function getUserById(id: string): Promise<SafeUser | null> {
-  const user = await db.user.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-      updatedAt: true,
-    } as Record<string, boolean>,
+  const context = await getTenantContext()
+  const member = await db.tenantMember.findFirst({
+    where: { userId: id, tenantId: context.tenantId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+    },
   })
 
-  return user as unknown as SafeUser | null
+  if (!member) return null
+
+  return {
+    ...member.user,
+    role: member.role as 'ADMIN' | 'DATA_ENTRY',
+  }
 }
 
 export async function getActiveAdminCount(): Promise<number> {
-  return db.user.count({
+  const context = await getTenantContext()
+  return db.tenantMember.count({
     where: {
+      tenantId: context.tenantId,
       role: 'ADMIN',
-      isActive: true,
-    } as Record<string, unknown>,
+      user: { isActive: true },
+    },
   })
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
@@ -34,14 +34,14 @@ export type ActionState = {
   processingId?: string
 }
 
-async function generateProcessingNumber(): Promise<string> {
-  const count = await db.processing.count()
+async function generateProcessingNumber(tenantId: string): Promise<string> {
+  const count = await db.processing.count({ where: { tenantId } })
   const nextNum = count + 1
   const padded = String(nextNum).padStart(5, '0')
   const candidate = `PR-${padded}`
 
-  const existing = await db.processing.findUnique({
-    where: { processingNumber: candidate },
+  const existing = await db.processing.findFirst({
+    where: { tenantId, processingNumber: candidate },
   })
 
   if (existing) {
@@ -55,7 +55,7 @@ export async function createProcessingRunAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     sourceStockId: (formData.get('sourceStockId') as string) || '',
@@ -78,8 +78,8 @@ export async function createProcessingRunAction(
 
   const data = validated.data
 
-  const sourceStock = await db.stock.findUnique({
-    where: { id: data.sourceStockId },
+  const sourceStock = await db.stock.findFirst({
+    where: { id: data.sourceStockId, tenantId: context.tenantId },
   })
 
   if (!sourceStock) {
@@ -102,8 +102,8 @@ export async function createProcessingRunAction(
   let resolvedContactId: string | null = null
   if (data.millType === 'EXTERNAL_MILL') {
     if (data.externalMillContactId) {
-      const contact = await db.contact.findUnique({
-        where: { id: data.externalMillContactId },
+      const contact = await db.contact.findFirst({
+        where: { id: data.externalMillContactId, tenantId: context.tenantId },
       })
       if (contact) {
         resolvedContactId = contact.id
@@ -125,11 +125,12 @@ export async function createProcessingRunAction(
   let createdId = ''
 
   try {
-    const processingNumber = await generateProcessingNumber()
+    const processingNumber = await generateProcessingNumber(context.tenantId)
     const processingDate = new Date(data.processingDate)
 
     const run = await db.processing.create({
       data: {
+        tenantId: context.tenantId,
         processingNumber,
         processingDate,
         sourceStockId: data.sourceStockId,
@@ -176,7 +177,7 @@ export async function addProcessingOutputAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     processingId: (formData.get('processingId') as string) || '',
@@ -196,8 +197,8 @@ export async function addProcessingOutputAction(
 
   const data = validated.data
 
-  const run = await db.processing.findUnique({
-    where: { id: data.processingId },
+  const run = await db.processing.findFirst({
+    where: { id: data.processingId, tenantId: context.tenantId },
   })
 
   if (!run) {
@@ -221,6 +222,7 @@ export async function addProcessingOutputAction(
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const createData: any = {
+      tenantId: context.tenantId,
       processingId: data.processingId,
       outputType: data.outputType,
       quality: data.quality,
@@ -234,8 +236,8 @@ export async function addProcessingOutputAction(
       data: createData,
     })
 
-    const parentRun = await db.processing.findUnique({
-      where: { id: data.processingId },
+    const parentRun = await db.processing.findFirst({
+      where: { id: data.processingId, tenantId: context.tenantId },
       select: { processingNumber: true },
     })
 
@@ -268,10 +270,10 @@ export async function deleteProcessingOutputAction(
   outputId: string,
   processingId: string
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
-  const run = await db.processing.findUnique({
-    where: { id: processingId },
+  const run = await db.processing.findFirst({
+    where: { id: processingId, tenantId: context.tenantId },
   })
 
   if (!run || run.status === 'COMPLETED') {
@@ -279,8 +281,8 @@ export async function deleteProcessingOutputAction(
   }
 
   try {
-    await db.processingOutput.delete({
-      where: { id: outputId },
+    await db.processingOutput.deleteMany({
+      where: { id: outputId, tenantId: context.tenantId },
     })
   } catch (err) {
     console.error('Failed to delete output:', err)
@@ -294,12 +296,12 @@ export async function deleteProcessingOutputAction(
 export async function completeProcessingRunAction(
   processingId: string
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
     await db.$transaction(async (tx) => {
-      const currentRun = await tx.processing.findUnique({
-        where: { id: processingId },
+      const currentRun = await tx.processing.findFirst({
+        where: { id: processingId, tenantId: context.tenantId },
         include: {
           sourceStock: true,
           outputs: true,
@@ -331,6 +333,7 @@ export async function completeProcessingRunAction(
       const deductionResult = await tx.stock.updateMany({
         where: {
           id: currentRun.sourceStockId,
+          tenantId: context.tenantId,
           quantityKg: { gte: inputKg },
         },
         data: {
@@ -374,6 +377,7 @@ export async function completeProcessingRunAction(
           if (currentRun.millType === 'OWN_MILL') {
             await tx.stock.create({
               data: {
+                tenantId: context.tenantId,
                 storageLocationId: output.storageLocationId,
                 variety: currentRun.sourceStock.variety,
                 quality: output.quality,
@@ -391,6 +395,7 @@ export async function completeProcessingRunAction(
         } else {
           await tx.stock.create({
             data: {
+              tenantId: context.tenantId,
               storageLocationId: output.storageLocationId,
               variety: currentRun.sourceStock.variety,
               quality: output.quality,
@@ -426,6 +431,7 @@ export async function completeProcessingRunAction(
         // Check if task already exists
         const existingTask = await tx.task.findFirst({
           where: {
+            tenantId: context.tenantId,
             taskType: 'PAY_SUPPLIER',
             title: { contains: currentRun.processingNumber },
           },
@@ -434,6 +440,7 @@ export async function completeProcessingRunAction(
         if (!existingTask) {
           await tx.task.create({
             data: {
+              tenantId: context.tenantId,
               title: `Pay milling fee ₹${cost.toLocaleString('en-IN')} to ${millName} (${currentRun.processingNumber})`,
               description: `Milling charges for ${currentRun.inputEquivalentBags} bags processed at ${millName}`,
               taskType: 'PAY_SUPPLIER',

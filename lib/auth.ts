@@ -22,6 +22,10 @@ export interface SessionPayload {
   role: 'ADMIN' | 'DATA_ENTRY'
   tokenVersion: number
   expiresAt: number
+  isPlatformAdmin?: boolean
+  tenantId?: string
+  tenantName?: string
+  tenantRole?: 'ADMIN' | 'DATA_ENTRY'
 }
 
 export async function encrypt(payload: SessionPayload): Promise<string> {
@@ -95,6 +99,14 @@ export async function getSession(): Promise<SessionPayload | null> {
         name: true,
         email: true,
         isActive: true,
+        isPlatformAdmin: true,
+        memberships: {
+          where: { status: 'ACTIVE' },
+          include: {
+            tenant: true,
+          },
+          take: 1,
+        },
       } as unknown as Record<string, boolean>,
     })) as {
       tokenVersion: number
@@ -102,6 +114,12 @@ export async function getSession(): Promise<SessionPayload | null> {
       name: string
       email: string
       isActive: boolean
+      isPlatformAdmin: boolean
+      memberships: Array<{
+        tenantId: string
+        role: string
+        tenant: { name: string; slug: string; status: string }
+      }>
     } | null
 
     if (!user || !user.isActive || user.tokenVersion !== (session.tokenVersion ?? 1)) {
@@ -113,6 +131,12 @@ export async function getSession(): Promise<SessionPayload | null> {
     session.role = user.role as 'ADMIN' | 'DATA_ENTRY'
     session.name = user.name
     session.email = user.email
+    session.isPlatformAdmin = user.isPlatformAdmin
+    if (user.memberships && user.memberships.length > 0) {
+      session.tenantId = user.memberships[0].tenantId
+      session.tenantName = user.memberships[0].tenant.name
+      session.tenantRole = user.memberships[0].role as 'ADMIN' | 'DATA_ENTRY'
+    }
   } catch (error: unknown) {
     const err = error as { code?: string; message?: string }
     const isConnectionError =

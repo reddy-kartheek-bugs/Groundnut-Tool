@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
@@ -22,14 +22,14 @@ export type ActionState = {
   tripId?: string
 }
 
-async function generatePurchaseNumber(): Promise<string> {
-  const count = await db.purchase.count()
+async function generatePurchaseNumber(tenantId: string): Promise<string> {
+  const count = await db.purchase.count({ where: { tenantId } })
   const nextNum = count + 1
   const padded = String(nextNum).padStart(5, '0')
   const candidate = `P-${padded}`
 
-  const existing = await db.purchase.findUnique({
-    where: { purchaseNumber: candidate },
+  const existing = await db.purchase.findFirst({
+    where: { tenantId, purchaseNumber: candidate },
   })
 
   if (existing) {
@@ -44,7 +44,7 @@ export async function createPurchaseAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     supplierId: (formData.get('supplierId') as string) || '',
@@ -101,11 +101,11 @@ export async function createPurchaseAction(
   let createdPurchaseId = ''
 
   try {
-    const purchaseNumber = await generatePurchaseNumber()
+    const purchaseNumber = await generatePurchaseNumber(context.tenantId)
     const purchaseDate = new Date(data.purchaseDate)
 
-    const supplier = await db.contact.findUnique({
-      where: { id: data.supplierId },
+    const supplier = await db.contact.findFirst({
+      where: { id: data.supplierId, tenantId: context.tenantId },
     })
 
     if (!supplier) {
@@ -125,10 +125,13 @@ export async function createPurchaseAction(
       // 0. Ensure a storage location exists
       let targetLocationId = data.storageLocationId
       if (!targetLocationId) {
-        let firstLoc = await tx.storageLocation.findFirst()
+        let firstLoc = await tx.storageLocation.findFirst({
+          where: { tenantId: context.tenantId },
+        })
         if (!firstLoc) {
           firstLoc = await tx.storageLocation.create({
             data: {
+              tenantId: context.tenantId,
               name: 'Main Room 1',
               description: 'Primary storage room for raw and processed groundnut stock',
             },
@@ -139,6 +142,7 @@ export async function createPurchaseAction(
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const purchaseData: any = {
+        tenantId: context.tenantId,
         purchaseNumber,
         supplierId: data.supplierId,
         sourceType: data.sourceType,
@@ -175,6 +179,7 @@ export async function createPurchaseAction(
       // 1. Create Stock entry for this purchase (immediately ready for sales if PROCESSED)
       await tx.stock.create({
         data: {
+          tenantId: context.tenantId,
           storageLocationId: targetLocationId,
           variety: data.variety,
           quality: resolvedQuality,
@@ -196,6 +201,7 @@ export async function createPurchaseAction(
       if (initialPayment > 0 && data.initialPaymentMethod) {
         const payment = await tx.purchasePayment.create({
           data: {
+            tenantId: context.tenantId,
             purchaseId: purchase.id,
             paymentDate: purchaseDate,
             amount: initialPayment,
@@ -224,6 +230,7 @@ export async function createPurchaseAction(
         const dueDate = new Date(purchaseDate.getTime() + 7 * 24 * 60 * 60 * 1000)
         await tx.task.create({
           data: {
+            tenantId: context.tenantId,
             title: `Pay balance ₹${amountDue.toLocaleString('en-IN')} to ${supplier.name}`,
             description: `Outstanding payment for Purchase ${purchaseNumber} (${equivalentBags} bags ${data.variety})`,
             taskType: 'PAY_SUPPLIER',
@@ -279,7 +286,7 @@ export async function recordPurchasePaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     purchaseId: (formData.get('purchaseId') as string) || '',
@@ -301,8 +308,8 @@ export async function recordPurchasePaymentAction(
 
   try {
     await db.$transaction(async (tx) => {
-      const purchase = await tx.purchase.findUnique({
-        where: { id: purchaseId },
+      const purchase = await tx.purchase.findFirst({
+        where: { id: purchaseId, tenantId: context.tenantId },
         include: { supplier: true },
       })
 
@@ -326,6 +333,7 @@ export async function recordPurchasePaymentAction(
       // Add additive payment record
       await tx.purchasePayment.create({
         data: {
+          tenantId: context.tenantId,
           purchaseId,
           paymentDate: new Date(paymentDate),
           amount,
@@ -422,7 +430,7 @@ export async function allocateSupplierPaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAuth()
+  const context = await getTenantContext()
 
   const supplierId = (formData.get('supplierId') as string) || ''
   const paymentDateStr = (formData.get('paymentDate') as string) || ''
@@ -439,7 +447,7 @@ export async function allocateSupplierPaymentAction(
   // If manual override is requested, verify caller is ADMIN
   let manualAllocations: Array<{ purchaseId: string; amount: number }> | null = null
   if (manualAllocationsJson) {
-    if (session.role !== 'ADMIN') {
+    if (context.role !== 'ADMIN') {
       return { error: 'Only administrators can manually override payment allocations.' }
     }
     try {
@@ -462,8 +470,8 @@ export async function allocateSupplierPaymentAction(
 
         for (const alloc of manualAllocations) {
           if (alloc.amount <= 0) continue
-          const purchase = await tx.purchase.findUnique({
-            where: { id: alloc.purchaseId },
+          const purchase = await tx.purchase.findFirst({
+            where: { id: alloc.purchaseId, tenantId: context.tenantId },
           })
           if (!purchase) throw new Error(`Purchase not found for ID ${alloc.purchaseId}`)
 
@@ -477,6 +485,7 @@ export async function allocateSupplierPaymentAction(
           // Create additive payment
           await tx.purchasePayment.create({
             data: {
+              tenantId: context.tenantId,
               purchaseId: purchase.id,
               paymentDate,
               amount: alloc.amount,
@@ -507,6 +516,7 @@ export async function allocateSupplierPaymentAction(
         const outstandingPurchases = await tx.purchase.findMany({
           where: {
             supplierId,
+            tenantId: context.tenantId,
             amountDue: { gt: 0 },
           },
           orderBy: [{ purchaseDate: 'asc' }, { createdAt: 'asc' }],
@@ -535,6 +545,7 @@ export async function allocateSupplierPaymentAction(
 
           await tx.purchasePayment.create({
             data: {
+              tenantId: context.tenantId,
               purchaseId: purchase.id,
               paymentDate,
               amount: allocAmount,
@@ -581,13 +592,13 @@ export async function allocateSupplierPaymentAction(
   }
 }
 
-async function generateTripNumber(): Promise<string> {
-  const count = await db.procurementTrip.count()
+async function generateTripNumber(tenantId: string): Promise<string> {
+  const count = await db.procurementTrip.count({ where: { tenantId } })
   const nextNum = count + 1
   const padded = String(nextNum).padStart(4, '0')
   const candidate = `TRIP-${padded}`
-  const existing = await db.procurementTrip.findUnique({
-    where: { tripNumber: candidate },
+  const existing = await db.procurementTrip.findFirst({
+    where: { tenantId, tripNumber: candidate },
   })
   if (existing) {
     return `TRIP-${Date.now().toString().slice(-6)}`
@@ -599,7 +610,7 @@ export async function createProcurementTripAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     tripDate: (formData.get('tripDate') as string) || '',
@@ -620,11 +631,12 @@ export async function createProcurementTripAction(
   }
 
   try {
-    const tripNumber = await generateTripNumber()
+    const tripNumber = await generateTripNumber(context.tenantId)
     const tripDate = new Date(validated.data.tripDate)
 
     const trip = await db.procurementTrip.create({
       data: {
+        tenantId: context.tenantId,
         tripNumber,
         tripDate,
         village: validated.data.village.trim(),
@@ -666,7 +678,7 @@ export async function updateProcurementTripAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     tripId: (formData.get('tripId') as string) || '',
@@ -688,9 +700,13 @@ export async function updateProcurementTripAction(
   }
 
   try {
-    const existingTrip = await db.procurementTrip.findUnique({
-      where: { id: validated.data.tripId },
+    const existingTrip = await db.procurementTrip.findFirst({
+      where: { id: validated.data.tripId, tenantId: context.tenantId },
     })
+
+    if (!existingTrip) {
+      return { error: 'Procurement trip not found.' }
+    }
 
     const trip = await db.procurementTrip.update({
       where: { id: validated.data.tripId },
@@ -706,27 +722,25 @@ export async function updateProcurementTripAction(
       },
     })
 
-    if (existingTrip) {
-      await recordAuditLog({
-        action: 'UPDATE',
-        entityType: 'PROCUREMENT_TRIP',
-        entityId: trip.id,
-        entityCode: existingTrip.tripNumber,
-        description: `Procurement trip ${existingTrip.tripNumber} updated`,
-        beforeData: {
-          village: existingTrip.village,
-          vehicle: existingTrip.vehicle,
-          driver: existingTrip.driver,
-          status: existingTrip.status,
-        },
-        afterData: {
-          village: trip.village,
-          vehicle: trip.vehicle,
-          driver: trip.driver,
-          status: trip.status,
-        },
-      })
-    }
+    await recordAuditLog({
+      action: 'UPDATE',
+      entityType: 'PROCUREMENT_TRIP',
+      entityId: trip.id,
+      entityCode: existingTrip.tripNumber,
+      description: `Procurement trip ${existingTrip.tripNumber} updated`,
+      beforeData: {
+        village: existingTrip.village,
+        vehicle: existingTrip.vehicle,
+        driver: existingTrip.driver,
+        status: existingTrip.status,
+      },
+      afterData: {
+        village: trip.village,
+        vehicle: trip.vehicle,
+        driver: trip.driver,
+        status: trip.status,
+      },
+    })
 
     revalidatePath('/purchases/trips')
     revalidatePath(`/purchases/trips/${trip.id}`)
@@ -742,12 +756,16 @@ export async function updateProcurementTripStatusAction(
   tripId: string,
   status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED'
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    const existingTrip = await db.procurementTrip.findUnique({
-      where: { id: tripId },
+    const existingTrip = await db.procurementTrip.findFirst({
+      where: { id: tripId, tenantId: context.tenantId },
     })
+
+    if (!existingTrip) {
+      return { error: 'Procurement trip not found.' }
+    }
 
     await db.procurementTrip.update({
       where: { id: tripId },
@@ -758,9 +776,9 @@ export async function updateProcurementTripStatusAction(
       action: 'STATUS_CHANGED',
       entityType: 'PROCUREMENT_TRIP',
       entityId: tripId,
-      entityCode: existingTrip?.tripNumber || tripId,
-      description: `Procurement trip status changed from ${existingTrip?.status} to ${status}`,
-      beforeData: { status: existingTrip?.status },
+      entityCode: existingTrip.tripNumber,
+      description: `Procurement trip status changed from ${existingTrip.status} to ${status}`,
+      beforeData: { status: existingTrip.status },
       afterData: { status },
     })
 
@@ -776,13 +794,26 @@ export async function linkPurchaseToTripAction(
   purchaseId: string,
   tripId: string | null
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    const existing = await db.purchase.findUnique({
-      where: { id: purchaseId },
+    const existing = await db.purchase.findFirst({
+      where: { id: purchaseId, tenantId: context.tenantId },
       select: { procurementTripId: true },
     })
+
+    if (!existing) {
+      return { error: 'Purchase not found.' }
+    }
+
+    if (tripId) {
+      const trip = await db.procurementTrip.findFirst({
+        where: { id: tripId, tenantId: context.tenantId },
+      })
+      if (!trip) {
+        return { error: 'Trip not found.' }
+      }
+    }
 
     await db.purchase.update({
       where: { id: purchaseId },
@@ -808,15 +839,28 @@ export async function linkExpenseToTripAction(
   expenseId: string,
   tripId: string | null
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const expenseDelegate = (db as any).expense
-    const existing = await expenseDelegate.findUnique({
-      where: { id: expenseId },
+    const existing = await expenseDelegate.findFirst({
+      where: { id: expenseId, tenantId: context.tenantId },
       select: { procurementTripId: true },
     })
+
+    if (!existing) {
+      return { error: 'Expense not found.' }
+    }
+
+    if (tripId) {
+      const trip = await db.procurementTrip.findFirst({
+        where: { id: tripId, tenantId: context.tenantId },
+      })
+      if (!trip) {
+        return { error: 'Trip not found.' }
+      }
+    }
 
     await expenseDelegate.update({
       where: { id: expenseId },

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { Priority, TaskStatus, TaskType } from '@prisma/client'
 import { createTaskSchema, updateTaskSchema } from './rules'
@@ -16,20 +16,25 @@ export interface TaskFormState {
 }
 
 export async function completeTaskAction(taskId: string) {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    const existing = await db.task.findUnique({
-      where: { id: taskId },
+    const existing = await db.task.findFirst({
+      where: { id: taskId, tenantId: context.tenantId },
       select: { title: true, status: true },
     })
 
-    await db.task.update({
-      where: { id: taskId },
+    if (!existing) {
+      return { error: 'Task not found.' }
+    }
+
+    await db.task.updateMany({
+      where: { id: taskId, tenantId: context.tenantId },
       data: { status: 'DONE' },
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'STATUS_CHANGED',
       entityType: 'TASK',
       entityId: taskId,
@@ -52,20 +57,25 @@ export async function updateTaskStatusAction(
   taskId: string,
   status: 'PENDING' | 'IN_PROGRESS' | 'DONE'
 ) {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    const existing = await db.task.findUnique({
-      where: { id: taskId },
+    const existing = await db.task.findFirst({
+      where: { id: taskId, tenantId: context.tenantId },
       select: { title: true, status: true },
     })
 
-    await db.task.update({
-      where: { id: taskId },
+    if (!existing) {
+      return { error: 'Task not found.' }
+    }
+
+    await db.task.updateMany({
+      where: { id: taskId, tenantId: context.tenantId },
       data: { status: status as TaskStatus },
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'STATUS_CHANGED',
       entityType: 'TASK',
       entityId: taskId,
@@ -89,7 +99,7 @@ export async function createTaskAction(
   _prevState: TaskFormState,
   formData: FormData
 ): Promise<TaskFormState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     title: formData.get('title'),
@@ -129,6 +139,7 @@ export async function createTaskAction(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const created = await (db as any).task.create({
       data: {
+        tenantId: context.tenantId,
         title,
         dueDate: new Date(dueDate),
         taskType: taskType as TaskType,
@@ -144,6 +155,7 @@ export async function createTaskAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'CREATE',
       entityType: 'TASK',
       entityId: created.id,
@@ -172,7 +184,7 @@ export async function updateTaskAction(
   _prevState: TaskFormState,
   formData: FormData
 ): Promise<TaskFormState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const taskId = formData.get('taskId') as string
   if (!taskId) {
@@ -214,12 +226,16 @@ export async function updateTaskAction(
   } = parsed.data
 
   try {
-    const existing = await db.task.findUnique({
-      where: { id: taskId },
+    const existing = await db.task.findFirst({
+      where: { id: taskId, tenantId: context.tenantId },
     })
 
-    await db.task.update({
-      where: { id: taskId },
+    if (!existing) {
+      return { error: 'Task not found.' }
+    }
+
+    await db.task.updateMany({
+      where: { id: taskId, tenantId: context.tenantId },
       data: {
         title,
         dueDate: new Date(dueDate),
@@ -235,19 +251,18 @@ export async function updateTaskAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'UPDATE',
       entityType: 'TASK',
       entityId: taskId,
       entityCode: title,
       description: `Task updated: "${title}"`,
-      beforeData: existing
-        ? {
-            title: existing.title,
-            dueDate: existing.dueDate,
-            priority: existing.priority,
-            status: existing.status,
-          }
-        : undefined,
+      beforeData: {
+        title: existing.title,
+        dueDate: existing.dueDate,
+        priority: existing.priority,
+        status: existing.status,
+      },
       afterData: {
         title,
         dueDate,
@@ -267,19 +282,24 @@ export async function updateTaskAction(
 }
 
 export async function deleteTaskAction(taskId: string) {
-  await requireAuth()
+  const context = await getTenantContext()
 
   try {
-    const existing = await db.task.findUnique({
-      where: { id: taskId },
+    const existing = await db.task.findFirst({
+      where: { id: taskId, tenantId: context.tenantId },
       select: { title: true },
     })
 
-    await db.task.delete({
-      where: { id: taskId },
+    if (!existing) {
+      return { error: 'Task not found.' }
+    }
+
+    await db.task.deleteMany({
+      where: { id: taskId, tenantId: context.tenantId },
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'DELETE',
       entityType: 'TASK',
       entityId: taskId,

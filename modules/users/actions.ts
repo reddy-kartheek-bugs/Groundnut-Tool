@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
-import { getSession } from '@/lib/auth'
+import { requireTenantAdmin } from '@/lib/tenant'
 import {
   createUserSchema,
   updateUserSchema,
@@ -33,18 +33,6 @@ export type UserActionState = {
   }
 }
 
-/**
- * Server-side authorization guard.
- * Strictly verifies that the authenticated caller has the ADMIN role.
- */
-async function requireAdminSession() {
-  const session = await getSession()
-  if (!session || session.role !== 'ADMIN') {
-    throw new Error('Unauthorized: Administrator privileges required.')
-  }
-  return session
-}
-
 interface DbUserRecord {
   id: string
   email: string
@@ -64,9 +52,9 @@ export async function createUserAction(
   prevState: UserActionState | null,
   formData: FormData
 ): Promise<UserActionState> {
-  let session
+  let context
   try {
-    session = await requireAdminSession()
+    context = await requireTenantAdmin()
   } catch {
     return { error: 'Unauthorized: Administrator privileges required.' }
   }
@@ -101,24 +89,34 @@ export async function createUserAction(
     // Hash password with bcrypt
     const passwordHash = await bcrypt.hash(password, 10)
 
-    const userCreator = db.user.create as unknown as (args: {
-      data: Record<string, unknown>
-    }) => Promise<DbUserRecord>
+    const newUser = await db.$transaction(async (tx) => {
+      const u = await tx.user.create({
+        data: {
+          name,
+          email,
+          passwordHash,
+          role,
+          tokenVersion: 1,
+          isActive,
+        },
+      })
 
-    const newUser = await userCreator({
-      data: {
-        name,
-        email,
-        passwordHash,
-        role,
-        tokenVersion: 1,
-        isActive,
-      },
+      await tx.tenantMember.create({
+        data: {
+          tenantId: context.tenantId,
+          userId: u.id,
+          role,
+          status: 'ACTIVE',
+        },
+      })
+
+      return u
     })
 
     // Structured auditable log (never logs passwords or hashes)
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
       action: 'USER_CREATED',
       entityType: 'USER',
       entityId: newUser.id,
@@ -156,9 +154,9 @@ export async function updateUserAction(
   prevState: UserActionState | null,
   formData: FormData
 ): Promise<UserActionState> {
-  let session
+  let context
   try {
-    session = await requireAdminSession()
+    context = await requireTenantAdmin()
   } catch {
     return { error: 'Unauthorized: Administrator privileges required.' }
   }
@@ -178,6 +176,14 @@ export async function updateUserAction(
   const { id, name, role, isActive } = validated.data
 
   try {
+    const membership = await db.tenantMember.findFirst({
+      where: { userId: id, tenantId: context.tenantId },
+    })
+
+    if (!membership) {
+      return { error: 'User not found in your organization.' }
+    }
+
     const targetUser = (await db.user.findUnique({
       where: { id },
     })) as DbUserRecord | null
@@ -187,7 +193,7 @@ export async function updateUserAction(
     }
 
     // Self-Protection Guard: Prevent disabling or demoting the last active Administrator
-    if (targetUser.role === 'ADMIN' && targetUser.isActive) {
+    if (membership.role === 'ADMIN' && targetUser.isActive) {
       const willLoseAdmin = role !== 'ADMIN' || !isActive
       if (willLoseAdmin) {
         const activeAdminCount = await getActiveAdminCount()
@@ -201,30 +207,37 @@ export async function updateUserAction(
     }
 
     // If role changed or status changed to disabled, increment tokenVersion to revoke/refresh active sessions
-    const roleChanged = targetUser.role !== role
+    const roleChanged = membership.role !== role
     const shouldRevokeSessions =
       roleChanged || (targetUser.isActive && !isActive)
 
-    const userUpdater = db.user.update as unknown as (args: {
-      where: { id: string }
-      data: Record<string, unknown>
-    }) => Promise<DbUserRecord>
+    const updatedUser = await db.$transaction(async (tx) => {
+      const u = (await tx.user.update({
+        where: { id },
+        data: {
+          name,
+          role,
+          isActive,
+          tokenVersion: shouldRevokeSessions
+            ? { increment: 1 }
+            : undefined,
+        },
+      })) as DbUserRecord
 
-    const updatedUser = await userUpdater({
-      where: { id },
-      data: {
-        name,
-        role,
-        isActive,
-        tokenVersion: shouldRevokeSessions
-          ? { increment: 1 }
-          : undefined,
-      },
+      if (roleChanged) {
+        await tx.tenantMember.updateMany({
+          where: { userId: id, tenantId: context.tenantId },
+          data: { role },
+        })
+      }
+
+      return u
     })
 
     // Structured auditable log
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
       action: roleChanged ? 'ROLE_CHANGED' : 'USER_UPDATED',
       entityType: 'USER',
       entityId: updatedUser.id,
@@ -269,14 +282,22 @@ export async function toggleUserStatusAction(userId: string): Promise<{
   error?: string
   isActive?: boolean
 }> {
-  let session
+  let context
   try {
-    session = await requireAdminSession()
+    context = await requireTenantAdmin()
   } catch {
     return { success: false, error: 'Unauthorized: Administrator privileges required.' }
   }
 
   try {
+    const membership = await db.tenantMember.findFirst({
+      where: { userId, tenantId: context.tenantId },
+    })
+
+    if (!membership) {
+      return { success: false, error: 'User not found in your organization.' }
+    }
+
     const targetUser = (await db.user.findUnique({
       where: { id: userId },
     })) as DbUserRecord | null
@@ -288,7 +309,7 @@ export async function toggleUserStatusAction(userId: string): Promise<{
     const nextStatus = !targetUser.isActive
 
     // Self-Protection Guard: Cannot disable the last active Administrator
-    if (targetUser.role === 'ADMIN' && targetUser.isActive && !nextStatus) {
+    if (membership.role === 'ADMIN' && targetUser.isActive && !nextStatus) {
       const activeAdminCount = await getActiveAdminCount()
       if (activeAdminCount <= 1) {
         return {
@@ -300,12 +321,7 @@ export async function toggleUserStatusAction(userId: string): Promise<{
     }
 
     // Increment tokenVersion when disabling so existing sessions are revoked immediately
-    const userUpdater = db.user.update as unknown as (args: {
-      where: { id: string }
-      data: Record<string, unknown>
-    }) => Promise<DbUserRecord>
-
-    const updatedUser = await userUpdater({
+    const updatedUser = await db.user.update({
       where: { id: userId },
       data: {
         isActive: nextStatus,
@@ -315,7 +331,8 @@ export async function toggleUserStatusAction(userId: string): Promise<{
 
     // Structured auditable log
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
       action: nextStatus ? 'USER_ENABLED' : 'USER_DISABLED',
       entityType: 'USER',
       entityId: updatedUser.id,
@@ -344,9 +361,9 @@ export async function resetPasswordAction(
   prevState: UserActionState | null,
   formData: FormData
 ): Promise<UserActionState> {
-  let session
+  let context
   try {
-    session = await requireAdminSession()
+    context = await requireTenantAdmin()
   } catch {
     return { error: 'Unauthorized: Administrator privileges required.' }
   }
@@ -364,6 +381,14 @@ export async function resetPasswordAction(
   const { id, newPassword } = validated.data
 
   try {
+    const membership = await db.tenantMember.findFirst({
+      where: { userId: id, tenantId: context.tenantId },
+    })
+
+    if (!membership) {
+      return { error: 'User not found in your organization.' }
+    }
+
     const targetUser = await db.user.findUnique({
       where: { id },
     })
@@ -386,7 +411,8 @@ export async function resetPasswordAction(
 
     // Structured auditable log (never logs password or hash)
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
       action: 'PASSWORD_RESET',
       entityType: 'USER',
       entityId: targetUser.id,

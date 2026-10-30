@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import {
   ReportPeriod,
   ProfitReportFilters,
@@ -66,6 +67,7 @@ import {
  * Clearly marked as an operational estimate, not formal tax or GAAP P&L.
  */
 export async function getProfitReport(filters: ProfitReportFilters = {}): Promise<ProfitReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
@@ -73,7 +75,10 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
     : undefined
 
   // Sales Query
-  const salesWhere: Prisma.SaleWhereInput = dateFilter ? { saleDate: dateFilter } : {}
+  const salesWhere: Prisma.SaleWhereInput = {
+    tenantId: context.tenantId,
+    ...(dateFilter ? { saleDate: dateFilter } : {}),
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const saleModel = (db as any).sale
   const sales = await saleModel.findMany({
@@ -105,7 +110,10 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
   }
 
   // Purchases Query
-  const purchasesWhere: Prisma.PurchaseWhereInput = dateFilter ? { purchaseDate: dateFilter } : {}
+  const purchasesWhere: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+    ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+  }
   const purchases = await db.purchase.findMany({
     where: purchasesWhere,
     select: {
@@ -130,6 +138,7 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
 
   // Processing Fees Query (Recorded milling fees from completed processing runs)
   const processingWhere: Prisma.ProcessingWhereInput = {
+    tenantId: context.tenantId,
     status: 'COMPLETED',
     ...(dateFilter ? { processingDate: dateFilter } : {}),
   }
@@ -146,7 +155,10 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
   }
 
   // Worker Payments (Labour wages & salaries)
-  const workerPaymentWhere: Prisma.WorkerPaymentWhereInput = dateFilter ? { paymentDate: dateFilter } : {}
+  const workerPaymentWhere: Prisma.WorkerPaymentWhereInput = {
+    tenantId: context.tenantId,
+    ...(dateFilter ? { paymentDate: dateFilter } : {}),
+  }
   const workerPayments = await db.workerPayment.findMany({
     where: workerPaymentWhere,
     select: { amount: true },
@@ -158,14 +170,20 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
   }
 
   // Direct Operating Expenses (Mill rent, fuel, transport, etc.)
-  const expenseWhere: Prisma.ExpenseWhereInput = dateFilter ? { expenseDate: dateFilter } : {}
+  const expenseWhere: Prisma.ExpenseWhereInput = {
+    tenantId: context.tenantId,
+    ...(dateFilter ? { expenseDate: dateFilter } : {}),
+  }
   const expenses = await db.expense.findMany({
     where: expenseWhere,
   })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expensePayments: any[] = await ((db as any).expensePayment || (db as any).ExpensePayment)?.findMany({
-    where: dateFilter ? { paymentDate: dateFilter } : {},
+    where: {
+      tenantId: context.tenantId,
+      ...(dateFilter ? { paymentDate: dateFilter } : {}),
+    },
     select: { amount: true },
   }) || []
 
@@ -259,13 +277,16 @@ export async function getProfitReport(filters: ProfitReportFilters = {}): Promis
  * Breaks down revenue, received, due, and physical KG.
  */
 export async function getSalesReport(filters: SalesReportFilters = {}): Promise<SalesReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
     ? { gte: dateRange.start, lte: dateRange.end }
     : undefined
 
-  const where: Prisma.SaleWhereInput = {}
+  const where: Prisma.SaleWhereInput = {
+    tenantId: context.tenantId,
+  }
   if (dateFilter) where.saleDate = dateFilter
   if (filters.customerId) where.customerId = filters.customerId
   if (filters.paymentStatus && filters.paymentStatus !== 'ALL') {
@@ -480,13 +501,16 @@ export async function getSalesReport(filters: SalesReportFilters = {}): Promise<
  * Filterable by Date Range, Supplier, Source Type (Farmer/Broker/Trader), and Stock State (Raw/Processed).
  */
 export async function getPurchasesReport(filters: PurchasesReportFilters = {}): Promise<PurchasesReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
     ? { gte: dateRange.start, lte: dateRange.end }
     : undefined
 
-  const where: Prisma.PurchaseWhereInput = {}
+  const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
+  }
   if (dateFilter) where.purchaseDate = dateFilter
   if (filters.supplierId) where.supplierId = filters.supplierId
   if (filters.sourceType && filters.sourceType !== 'ALL') {
@@ -630,7 +654,9 @@ export async function getPurchasesReport(filters: PurchasesReportFilters = {}): 
  * Live inventory snapshot organized by storage room / godown, stock state (RAW/PROCESSED), variety, and grade.
  */
 export async function getStockReport(filters: StockReportFilters = {}): Promise<StockReportData> {
+  const context = await getTenantContext()
   const where: Prisma.StockWhereInput = {
+    tenantId: context.tenantId,
     quantityKg: { gt: 0 },
   }
 
@@ -791,13 +817,16 @@ export async function getStockReport(filters: StockReportFilters = {}): Promise<
  * Non-negotiable rule: No invented yield or loss formulas.
  */
 export async function getProcessingReport(filters: ProcessingReportFilters = {}): Promise<ProcessingReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
     ? { gte: dateRange.start, lte: dateRange.end }
     : undefined
 
-  const where: Prisma.ProcessingWhereInput = {}
+  const where: Prisma.ProcessingWhereInput = {
+    tenantId: context.tenantId,
+  }
   if (dateFilter) where.processingDate = dateFilter
   if (filters.millType && filters.millType !== 'ALL') {
     where.millType = filters.millType as MillType
@@ -928,13 +957,16 @@ export async function getProcessingReport(filters: ProcessingReportFilters = {})
  * along with an auditable payment history ledger.
  */
 export async function getExpensesReport(filters: ExpensesReportFilters = {}): Promise<ExpensesReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
     ? { gte: dateRange.start, lte: dateRange.end }
     : undefined
 
-  const where: Record<string, unknown> = {}
+  const where: Record<string, unknown> = {
+    tenantId: context.tenantId,
+  }
   if (dateFilter) where.expenseDate = dateFilter
   if (filters.category && filters.category !== 'ALL') {
     where.category = filters.category as ExpenseCategory
@@ -1053,7 +1085,10 @@ interface RawRecentPayment extends RawExpensePayment {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recentPaymentsQuery: RawRecentPayment[] = await ((db as any).expensePayment || (db as any).ExpensePayment)?.findMany({
-    where: dateFilter ? { paymentDate: dateFilter } : {},
+    where: {
+      tenantId: context.tenantId,
+      ...(dateFilter ? { paymentDate: dateFilter } : {}),
+    },
     include: {
       expense: {
         select: {
@@ -1104,8 +1139,11 @@ interface RawRecentPayment extends RawExpensePayment {
 export async function getProcurementTripCostReport(
   filters: TripCostReportFilters = {}
 ): Promise<TripCostReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
-  const where: Prisma.ProcurementTripWhereInput = {}
+  const where: Prisma.ProcurementTripWhereInput = {
+    tenantId: context.tenantId,
+  }
 
   if (dateRange.start && dateRange.end) {
     where.tripDate = { gte: dateRange.start, lte: dateRange.end }
@@ -1240,10 +1278,12 @@ export async function getProcurementTripCostReport(
  * 8. SUPPLIER / FARMER REPORT
  */
 export async function getSupplierReport(filters: SupplierReportFilters = {}): Promise<SupplierReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
   const where: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
     ...(dateFilter ? { purchaseDate: dateFilter } : {}),
     ...(filters.supplierId ? { supplierId: filters.supplierId } : {}),
     ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
@@ -1370,10 +1410,12 @@ export async function getSupplierReport(filters: SupplierReportFilters = {}): Pr
  * 9. VILLAGE PROCUREMENT REPORT
  */
 export async function getVillageProcurementReport(filters: VillageReportFilters = {}): Promise<VillageProcurementReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
   const purchaseWhere: Prisma.PurchaseWhereInput = {
+    tenantId: context.tenantId,
     ...(dateFilter ? { purchaseDate: dateFilter } : {}),
     ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
   }
@@ -1393,6 +1435,7 @@ export async function getVillageProcurementReport(filters: VillageReportFilters 
     }),
     db.procurementTrip.findMany({
       where: {
+        tenantId: context.tenantId,
         ...(dateFilter ? { tripDate: dateFilter } : {}),
         ...(filters.village ? { village: { contains: filters.village, mode: 'insensitive' } } : {}),
       },
@@ -1518,6 +1561,7 @@ export async function getVillageProcurementReport(filters: VillageReportFilters 
  * 10. CUSTOMER RECEIVABLES REPORT
  */
 export async function getCustomerReceivablesReport(filters: CustomerReceivablesReportFilters = {}): Promise<CustomerReceivablesReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -1525,6 +1569,7 @@ export async function getCustomerReceivablesReport(filters: CustomerReceivablesR
   const saleModel = (db as any).sale
   const sales = await saleModel.findMany({
     where: {
+      tenantId: context.tenantId,
       ...(dateFilter ? { saleDate: dateFilter } : {}),
       ...(filters.customerId ? { customerId: filters.customerId } : {}),
       ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
@@ -1681,10 +1726,12 @@ export async function getCustomerReceivablesReport(filters: CustomerReceivablesR
  * 11. RAW STOCK REPORT
  */
 export async function getRawStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string } = {}): Promise<RawStockReportData> {
+  const context = await getTenantContext()
   const marketPrices = await getMarketPrices()
 
   const stocks = await db.stock.findMany({
     where: {
+      tenantId: context.tenantId,
       status: 'RAW',
       quantityKg: { gt: 0 },
       ...(filters.storageLocationId ? { storageLocationId: filters.storageLocationId } : {}),
@@ -1772,10 +1819,12 @@ export async function getRawStockReport(filters: { storageLocationId?: string; v
  * 12. PROCESSED STOCK REPORT
  */
 export async function getProcessedStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string; sizeGrade?: string } = {}): Promise<ProcessedStockReportData> {
+  const context = await getTenantContext()
   const marketPrices = await getMarketPrices()
 
   const stocks = await db.stock.findMany({
     where: {
+      tenantId: context.tenantId,
       status: 'PROCESSED',
       quantityKg: { gt: 0 },
       ...(filters.storageLocationId ? { storageLocationId: filters.storageLocationId } : {}),
@@ -1878,6 +1927,7 @@ export async function getProcessedStockReport(filters: { storageLocationId?: str
  * 13. STOCK MOVEMENT REPORT
  */
 export async function getStockMovementReport(filters: { storageLocationId?: string; variety?: string; status?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<StockMovementReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -1885,6 +1935,7 @@ export async function getStockMovementReport(filters: { storageLocationId?: stri
   const delegate = (db as any).stockMovement
   const movements = await delegate.findMany({
     where: {
+      tenantId: context.tenantId,
       ...(dateFilter ? { movementDate: dateFilter } : {}),
       ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
       ...(filters.status && filters.status !== 'ALL' ? { status: filters.status } : {}),
@@ -1945,12 +1996,15 @@ export async function getStockMovementReport(filters: { storageLocationId?: stri
  * 14. PROCESSING OUTPUT REPORT
  */
 export async function getProcessingOutputReport(filters: { millType?: MillType | 'ALL'; variety?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<ProcessingOutputReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
   const outputs = await db.processingOutput.findMany({
     where: {
+      tenantId: context.tenantId,
       processing: {
+        tenantId: context.tenantId,
         ...(dateFilter ? { processingDate: dateFilter } : {}),
         ...(filters.millType && filters.millType !== 'ALL' ? { millType: filters.millType } : {}),
       },
@@ -2036,6 +2090,7 @@ export async function getProcessingOutputReport(filters: { millType?: MillType |
  * 15. COMBINED PAYABLES REPORT (Trade Suppliers + External Mills + Operating Expenses)
  */
 export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIER' | 'EXTERNAL_MILL' | 'OPERATING_EXPENSE'; paymentStatus?: PaymentStatus | 'ALL'; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PayablesReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2043,6 +2098,7 @@ export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIE
     // Trade Payables (Farmers / Traders / Brokers / External Mills)
     db.purchase.findMany({
       where: {
+        tenantId: context.tenantId,
         amountDue: { gt: 0 },
         ...(dateFilter ? { purchaseDate: dateFilter } : {}),
         ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
@@ -2055,6 +2111,7 @@ export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIE
     // Operating Payables (Transport, Fuel, Mill Rent, Loading Labour, Repairs)
     db.expense.findMany({
       where: {
+        tenantId: context.tenantId,
         amountDue: { gt: 0 },
         ...(dateFilter ? { expenseDate: dateFilter } : {}),
         ...(filters.paymentStatus && filters.paymentStatus !== 'ALL' ? { paymentStatus: filters.paymentStatus } : {}),
@@ -2163,11 +2220,13 @@ export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIE
  * 16. PURCHASE PAYMENT REPORT
  */
 export async function getPurchasePaymentReport(filters: { supplierId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PurchasePaymentReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
   const payments = await db.purchasePayment.findMany({
     where: {
+      tenantId: context.tenantId,
       ...(dateFilter ? { paymentDate: dateFilter } : {}),
       ...(filters.paymentMethod && filters.paymentMethod !== 'ALL' ? { paymentMethod: filters.paymentMethod as PaymentMethod } : {}),
       ...(filters.supplierId ? { purchase: { supplierId: filters.supplierId } } : {}),
@@ -2222,11 +2281,13 @@ export async function getPurchasePaymentReport(filters: { supplierId?: string; p
  * 17. SALES PAYMENT REPORT
  */
 export async function getSalesPaymentReport(filters: { customerId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<SalesPaymentReportData> {
+  const context = await getTenantContext()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
   const payments = await db.salePayment.findMany({
     where: {
+      tenantId: context.tenantId,
       ...(dateFilter ? { paymentDate: dateFilter } : {}),
       ...(filters.paymentMethod && filters.paymentMethod !== 'ALL' ? { paymentMethod: filters.paymentMethod as PaymentMethod } : {}),
       ...(filters.customerId ? { sale: { customerId: filters.customerId } } : {}),

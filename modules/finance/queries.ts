@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { getSupplierBalances } from '@/modules/procurement/queries'
 
 export type ExpenseCategory =
@@ -54,7 +55,10 @@ export async function getExpenses(options?: {
   search?: string
   limit?: number
 }): Promise<ExpenseListItem[]> {
-  const where: Record<string, unknown> = {}
+  const context = await getTenantContext()
+  const where: Record<string, unknown> = {
+    tenantId: context.tenantId,
+  }
 
   if (options?.category && options.category !== 'ALL') {
     where.category = options.category
@@ -112,6 +116,7 @@ export async function getExpenses(options?: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const workerPaymentDelegate = (db as any).workerPayment
     const workerPayments = await workerPaymentDelegate.findMany({
+      where: { tenantId: context.tenantId },
       include: { worker: true },
       orderBy: [{ paymentDate: 'desc' }, { createdAt: 'desc' }],
     })
@@ -171,9 +176,11 @@ export async function getExpenses(options?: {
 }
 
 export async function getExpenseSummary(): Promise<ExpenseSummary> {
+  const context = await getTenantContext()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
   const allExpenses = await expenseDelegate.findMany({
+    where: { tenantId: context.tenantId },
     select: {
       amount: true,
       amountPaid: true,
@@ -187,6 +194,7 @@ export async function getExpenseSummary(): Promise<ExpenseSummary> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const workerPaymentDelegate = (db as any).workerPayment
   const allWorkerPayments = await workerPaymentDelegate.findMany({
+    where: { tenantId: context.tenantId },
     select: {
       amount: true,
       paymentDate: true,
@@ -323,6 +331,7 @@ export interface ExpensePayableItem {
 }
 
 export async function getPayablesSummary(options?: { search?: string }) {
+  const context = await getTenantContext()
   // 1. Supplier Balances from Phase 2 Purchases
   const supplierBalances = await getSupplierBalances({ search: options?.search })
   const supplierDebtors: SupplierPayableItem[] = supplierBalances
@@ -347,6 +356,7 @@ export async function getPayablesSummary(options?: { search?: string }) {
   const processingDelegate = (db as any).processing
   const externalProcessingRuns = await processingDelegate.findMany({
     where: {
+      tenantId: context.tenantId,
       millType: 'EXTERNAL_MILL',
       processingCost: { gt: 0 },
     },
@@ -373,7 +383,10 @@ export async function getPayablesSummary(options?: { search?: string }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
   const processingExpenses = await expenseDelegate.findMany({
-    where: { category: 'PROCESSING' },
+    where: {
+      tenantId: context.tenantId,
+      category: 'PROCESSING',
+    },
     select: {
       amount: true,
       description: true,
@@ -485,7 +498,10 @@ export async function getPayablesSummary(options?: { search?: string }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const workerDelegate = (db as any).worker
   const activeWorkers = await workerDelegate.findMany({
-    where: { active: true },
+    where: {
+      tenantId: context.tenantId,
+      active: true,
+    },
     include: {
       payments: {
         select: {
@@ -519,6 +535,7 @@ export async function getPayablesSummary(options?: { search?: string }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pendingExpenseRecords = await (db as any).expense.findMany({
     where: {
+      tenantId: context.tenantId,
       amountDue: { gt: 0 },
       ...(options?.search
         ? {

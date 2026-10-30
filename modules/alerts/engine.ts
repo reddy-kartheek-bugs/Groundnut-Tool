@@ -274,6 +274,11 @@ export async function syncUserAlerts(
     return { created: 0, skipped: 0 }
   }
 
+  const member = await db.tenantMember.findFirst({
+    where: { userId, status: 'ACTIVE' },
+    select: { tenantId: true },
+  })
+
   const pref = await db.notificationPreference.findUnique({
     where: { userId },
   })
@@ -339,6 +344,7 @@ export async function syncUserAlerts(
     try {
       await db.businessAlert.create({
         data: {
+          tenantId: member?.tenantId ?? null,
           userId,
           category: candidate.category,
           priority: candidate.priority,

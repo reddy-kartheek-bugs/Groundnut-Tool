@@ -1,6 +1,7 @@
 'use server'
 
 import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { askAssistant } from './service'
 import { ChatMessage, SourceReference, ToolCallRecord } from './types'
 
@@ -29,6 +30,7 @@ export async function sendAssistantMessageAction(
 ): Promise<SendAssistantMessageResponse> {
   try {
     const session = await requireAuth()
+    const tenantCtx = await getTenantContext()
 
     const result = await askAssistant({
       messages: history,
@@ -38,6 +40,8 @@ export async function sendAssistantMessageAction(
         userName: session.name,
         userEmail: session.email,
         userRole: session.role,
+        tenantId: tenantCtx.tenantId,
+        tenantName: tenantCtx.tenantName,
       },
     })
 

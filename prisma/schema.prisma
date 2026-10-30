@@ -109,17 +109,107 @@ enum AdjustmentType {
   DECREASE
 }
 
-model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  name         String
-  role         Role     @default(ADMIN)
-  isActive     Boolean  @default(true) @map("is_active")
-  tokenVersion Int      @default(1) @map("token_version")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
 
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+}
+
+model Tenant {
+  id                    String       @id @default(cuid())
+  name                  String
+  slug                  String       @unique
+  status                TenantStatus @default(ACTIVE)
+  rawBagWeightKg        Decimal      @default(43) @map("raw_bag_weight_kg") @db.Decimal(6, 2)
+  processedBagWeightKg  Decimal      @default(50) @map("processed_bag_weight_kg") @db.Decimal(6, 2)
+  lowStockThresholdBags Int?         @map("low_stock_threshold_bags")
+  createdAt             DateTime     @default(now()) @map("created_at")
+  updatedAt             DateTime     @updatedAt @map("updated_at")
+
+  members           TenantMember[]
+  invitations       TenantInvitation[]
+  contacts          Contact[]
+  storageLocations  StorageLocation[]
+  procurementTrips  ProcurementTrip[]
+  purchases         Purchase[]
+  stocks            Stock[]
+  processings       Processing[]
+  processingOutputs ProcessingOutput[]
+  purchasePayments  PurchasePayment[]
+  tasks             Task[]
+  sales             Sale[]
+  saleItems         SaleItem[]
+  salePayments      SalePayment[]
+  workers           Worker[]
+  workerPayments    WorkerPayment[]
+  expenses          Expense[]
+  expensePayments   ExpensePayment[]
+  stockMovements    StockMovement[]
+  stockAdjustments  StockAdjustment[]
+  salesReturns      SalesReturn[]
+  marketPrices      MarketPrice[]
+  businessAlerts    BusinessAlert[]
+  auditLogs         AuditLog[]
+
+  @@map("tenants")
+}
+
+model TenantMember {
+  id        String           @id @default(cuid())
+  tenantId  String           @map("tenant_id")
+  userId    String           @map("user_id")
+  role      Role             @default(DATA_ENTRY)
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("tenant_members")
+}
+
+model TenantInvitation {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  email      String
+  name       String?
+  role       Role     @default(ADMIN)
+  token      String   @unique
+  expiresAt  DateTime @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([email])
+  @@map("tenant_invitations")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  name            String
+  role            Role     @default(ADMIN)
+  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
+  isActive        Boolean  @default(true) @map("is_active")
+  tokenVersion    Int      @default(1) @map("token_version")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  memberships            TenantMember[]
   alerts                 BusinessAlert[]
   pushSubscriptions      PushSubscription[]
   notificationPreference NotificationPreference?
@@ -130,6 +220,7 @@ model User {
 
 model Contact {
   id                  String      @id @default(cuid())
+  tenantId            String?     @map("tenant_id")
   name                String
   phone               String?
   location            String?
@@ -140,6 +231,7 @@ model Contact {
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 
+  tenant                  Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   suppliedPurchases       Purchase[]    @relation("SupplierPurchases")
   brokeredPurchases       Purchase[]    @relation("BrokerPurchases")
   externalMillProcessings Processing[]  @relation("ExternalMillProcessings")
@@ -147,6 +239,7 @@ model Contact {
   salesReturns            SalesReturn[]
   tasks                   Task[]
 
+  @@index([tenantId])
   @@index([contactType])
   @@index([name])
   @@index([promisedPaymentDate])
@@ -156,11 +249,13 @@ model Contact {
 
 model StorageLocation {
   id          String   @id @default(cuid())
-  name        String   @unique
+  tenantId    String?  @map("tenant_id")
+  name        String
   description String?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  tenant               Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchases            Purchase[]
   stocks               Stock[]
   processingOutputs    ProcessingOutput[]
@@ -169,12 +264,15 @@ model StorageLocation {
   destinationMovements StockMovement[]    @relation("DestinationMovements")
   salesReturns         SalesReturn[]
 
+  @@unique([tenantId, name])
+  @@index([tenantId])
   @@map("storage_locations")
 }
 
 model ProcurementTrip {
   id             String           @id @default(cuid())
-  tripNumber     String           @unique @map("trip_number")
+  tenantId       String?          @map("tenant_id")
+  tripNumber     String           @map("trip_number")
   tripDate       DateTime         @default(now()) @map("trip_date")
   village        String
   vehicle        String?
@@ -186,9 +284,12 @@ model ProcurementTrip {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
+  tenant    Tenant?    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchases Purchase[]
   expenses  Expense[]
 
+  @@unique([tenantId, tripNumber])
+  @@index([tenantId])
   @@index([tripDate])
   @@index([village])
   @@map("procurement_trips")
@@ -196,7 +297,8 @@ model ProcurementTrip {
 
 model Purchase {
   id                   String           @id @default(cuid())
-  purchaseNumber       String           @unique @map("purchase_number")
+  tenantId             String?          @map("tenant_id")
+  purchaseNumber       String           @map("purchase_number")
   supplierId           String           @map("supplier_id")
   supplier             Contact          @relation("SupplierPurchases", fields: [supplierId], references: [id])
   purchaseDate         DateTime         @default(now()) @map("purchase_date")
@@ -230,10 +332,13 @@ model Purchase {
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
 
+  tenant   Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   payments PurchasePayment[]
   tasks    Task[]
   stocks   Stock[]
 
+  @@unique([tenantId, purchaseNumber])
+  @@index([tenantId])
   @@index([supplierId])
   @@index([purchaseDate])
   @@index([paymentStatus])
@@ -249,6 +354,7 @@ model Purchase {
 
 model Stock {
   id                       String            @id @default(cuid())
+  tenantId                 String?           @map("tenant_id")
   storageLocationId        String            @map("storage_location_id")
   storageLocation          StorageLocation   @relation(fields: [storageLocationId], references: [id])
   variety                  String
@@ -266,11 +372,13 @@ model Stock {
   createdAt                DateTime          @default(now()) @map("created_at")
   updatedAt                DateTime          @updatedAt @map("updated_at")
 
+  tenant      Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   processings Processing[]
   saleItems   SaleItem[]
   movements   StockMovement[]
   adjustments StockAdjustment[]
 
+  @@index([tenantId])
   @@index([storageLocationId])
   @@index([status])
   @@index([variety])
@@ -280,7 +388,8 @@ model Stock {
 
 model Processing {
   id                    String           @id @default(cuid())
-  processingNumber      String           @unique @map("processing_number")
+  tenantId              String?          @map("tenant_id")
+  processingNumber      String           @map("processing_number")
   processingDate        DateTime         @default(now()) @map("processing_date")
   sourceStockId         String           @map("source_stock_id")
   sourceStock           Stock            @relation(fields: [sourceStockId], references: [id])
@@ -297,8 +406,11 @@ model Processing {
   createdAt             DateTime         @default(now()) @map("created_at")
   updatedAt             DateTime         @updatedAt @map("updated_at")
 
+  tenant  Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outputs ProcessingOutput[]
 
+  @@unique([tenantId, processingNumber])
+  @@index([tenantId])
   @@index([processingDate])
   @@index([status])
   @@index([millType])
@@ -308,6 +420,7 @@ model Processing {
 
 model ProcessingOutput {
   id                String               @id @default(cuid())
+  tenantId          String?              @map("tenant_id")
   processingId      String               @map("processing_id")
   processing        Processing           @relation(fields: [processingId], references: [id], onDelete: Cascade)
   outputType        ProcessingOutputType @default(KERNEL) @map("output_type")
@@ -320,8 +433,10 @@ model ProcessingOutput {
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   stocks Stock[]
 
+  @@index([tenantId])
   @@index([processingId])
   @@index([storageLocationId])
   @@map("processing_outputs")
@@ -329,6 +444,7 @@ model ProcessingOutput {
 
 model PurchasePayment {
   id            String        @id @default(cuid())
+  tenantId      String?       @map("tenant_id")
   purchaseId    String        @map("purchase_id")
   purchase      Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   paymentDate   DateTime      @default(now()) @map("payment_date")
@@ -338,6 +454,9 @@ model PurchasePayment {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([purchaseId])
   @@index([paymentDate])
   @@map("purchase_payments")
@@ -345,6 +464,7 @@ model PurchasePayment {
 
 model Task {
   id                String     @id @default(cuid())
+  tenantId          String?    @map("tenant_id")
   title             String
   description       String?
   taskType          TaskType   @map("task_type")
@@ -363,6 +483,9 @@ model Task {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([dueDate])
   @@index([status])
   @@index([taskType])
@@ -374,14 +497,15 @@ model Task {
 }
 
 model Sale {
-  id            String        @id @default(cuid())
-  saleNumber    String        @unique @map("sale_number")
-  customerId    String        @map("customer_id")
-  customer      Contact       @relation("CustomerSales", fields: [customerId], references: [id])
-  saleDate      DateTime      @default(now()) @map("sale_date")
-  totalAmount   Decimal       @map("total_amount") @db.Decimal(14, 2)
-  amountPaid    Decimal       @default(0) @map("amount_paid") @db.Decimal(14, 2)
-  amountDue     Decimal       @map("amount_due") @db.Decimal(14, 2)
+  id                  String        @id @default(cuid())
+  tenantId            String?       @map("tenant_id")
+  saleNumber          String        @map("sale_number")
+  customerId          String        @map("customer_id")
+  customer            Contact       @relation("CustomerSales", fields: [customerId], references: [id])
+  saleDate            DateTime      @default(now()) @map("sale_date")
+  totalAmount         Decimal       @map("total_amount") @db.Decimal(14, 2)
+  amountPaid          Decimal       @default(0) @map("amount_paid") @db.Decimal(14, 2)
+  amountDue           Decimal       @map("amount_due") @db.Decimal(14, 2)
   paymentStatus       PaymentStatus @default(UNPAID) @map("payment_status")
   promisedPaymentDate DateTime?     @map("promised_payment_date")
   nextFollowUpDate    DateTime?     @map("next_follow_up_date")
@@ -389,11 +513,14 @@ model Sale {
   createdAt           DateTime      @default(now()) @map("created_at")
   updatedAt           DateTime      @updatedAt @map("updated_at")
 
+  tenant   Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   items    SaleItem[]
   payments SalePayment[]
   returns  SalesReturn[]
   tasks    Task[]
 
+  @@unique([tenantId, saleNumber])
+  @@index([tenantId])
   @@index([customerId])
   @@index([saleDate])
   @@index([paymentStatus])
@@ -403,25 +530,29 @@ model Sale {
 }
 
 model SaleItem {
-  id                String          @id @default(cuid())
-  saleId            String          @map("sale_id")
-  sale              Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  storageLocationId String          @map("storage_location_id")
-  storageLocation   StorageLocation @relation(fields: [storageLocationId], references: [id])
-  stockId           String?         @map("stock_id")
-  stock             Stock?          @relation(fields: [stockId], references: [id], onDelete: SetNull)
-  variety           String
-  quality           String
-  sizeGrade         String          @map("size_grade")
-  stockState        StockState      @default(PROCESSED) @map("stock_state")
+  id                   String          @id @default(cuid())
+  tenantId             String?         @map("tenant_id")
+  saleId               String          @map("sale_id")
+  sale                 Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  storageLocationId    String          @map("storage_location_id")
+  storageLocation      StorageLocation @relation(fields: [storageLocationId], references: [id])
+  stockId              String?         @map("stock_id")
+  stock                Stock?          @relation(fields: [stockId], references: [id], onDelete: SetNull)
+  variety              String
+  quality              String
+  sizeGrade            String          @map("size_grade")
+  stockState           StockState      @default(PROCESSED) @map("stock_state")
   quantityKg           Decimal         @map("quantity_kg") @db.Decimal(12, 3)
   equivalentBags       Decimal         @map("equivalent_bags") @db.Decimal(12, 4)
   referenceBagWeightKg Decimal?        @map("reference_bag_weight_kg") @db.Decimal(6, 2)
   ratePerBag           Decimal         @map("rate_per_bag") @db.Decimal(12, 2)
-  amount            Decimal         @db.Decimal(14, 2)
-  createdAt         DateTime        @default(now()) @map("created_at")
-  updatedAt         DateTime        @updatedAt @map("updated_at")
+  amount               Decimal         @db.Decimal(14, 2)
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([saleId])
   @@index([storageLocationId])
   @@index([stockId])
@@ -430,6 +561,7 @@ model SaleItem {
 
 model SalePayment {
   id            String        @id @default(cuid())
+  tenantId      String?       @map("tenant_id")
   saleId        String        @map("sale_id")
   sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
   paymentDate   DateTime      @default(now()) @map("payment_date")
@@ -439,6 +571,9 @@ model SalePayment {
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([saleId])
   @@index([paymentDate])
   @@map("sale_payments")
@@ -446,6 +581,7 @@ model SalePayment {
 
 model Worker {
   id            String          @id @default(cuid())
+  tenantId      String?         @map("tenant_id")
   name          String
   phone         String?
   workerType    WorkerType      @map("worker_type")
@@ -456,14 +592,17 @@ model Worker {
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
+  tenant   Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   payments WorkerPayment[]
   expenses Expense[]
 
+  @@index([tenantId])
   @@map("workers")
 }
 
 model WorkerPayment {
   id            String            @id @default(cuid())
+  tenantId      String?           @map("tenant_id")
   workerId      String            @map("worker_id")
   worker        Worker            @relation(fields: [workerId], references: [id], onDelete: Cascade)
   paymentDate   DateTime          @default(now()) @map("payment_date")
@@ -474,21 +613,25 @@ model WorkerPayment {
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([workerId])
   @@index([paymentDate])
   @@map("worker_payments")
 }
 
 model Expense {
-  id            String          @id @default(cuid())
-  expenseDate   DateTime        @default(now()) @map("expense_date")
-  category      ExpenseCategory
-  description   String
-  amount        Decimal         @db.Decimal(12, 2)
-  amountPaid    Decimal         @default(0) @map("amount_paid") @db.Decimal(12, 2)
-  amountDue     Decimal         @default(0) @map("amount_due") @db.Decimal(12, 2)
-  paymentStatus PaymentStatus   @default(UNPAID) @map("payment_status")
-  paymentMethod PaymentMethod   @default(CASH) @map("payment_method")
+  id                String           @id @default(cuid())
+  tenantId          String?          @map("tenant_id")
+  expenseDate       DateTime         @default(now()) @map("expense_date")
+  category          ExpenseCategory
+  description       String
+  amount            Decimal          @db.Decimal(12, 2)
+  amountPaid        Decimal          @default(0) @map("amount_paid") @db.Decimal(12, 2)
+  amountDue         Decimal          @default(0) @map("amount_due") @db.Decimal(12, 2)
+  paymentStatus     PaymentStatus    @default(UNPAID) @map("payment_status")
+  paymentMethod     PaymentMethod    @default(CASH) @map("payment_method")
   procurementTripId String?          @map("procurement_trip_id")
   procurementTrip   ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
   workerId          String?          @map("worker_id")
@@ -496,12 +639,14 @@ model Expense {
   dueDate           DateTime?        @map("due_date")
   nextFollowUpDate  DateTime?        @map("next_follow_up_date")
   notes             String?
-  createdAt         DateTime        @default(now()) @map("created_at")
-  updatedAt         DateTime        @updatedAt @map("updated_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
 
+  tenant   Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   payments ExpensePayment[]
   tasks    Task[]
 
+  @@index([tenantId])
   @@index([expenseDate])
   @@index([category])
   @@index([paymentStatus])
@@ -514,6 +659,7 @@ model Expense {
 
 model ExpensePayment {
   id            String        @id @default(cuid())
+  tenantId      String?       @map("tenant_id")
   expenseId     String        @map("expense_id")
   expense       Expense       @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   paymentDate   DateTime      @default(now()) @map("payment_date")
@@ -523,6 +669,9 @@ model ExpensePayment {
   notes         String?
   createdAt     DateTime      @default(now()) @map("created_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([expenseId])
   @@index([paymentDate])
   @@map("expense_payments")
@@ -538,6 +687,7 @@ model SystemSetting {
 
 model StockMovement {
   id                    String          @id @default(cuid())
+  tenantId              String?         @map("tenant_id")
   movementDate          DateTime        @default(now()) @map("movement_date")
   sourceLocationId      String          @map("source_location_id")
   sourceLocation        StorageLocation @relation("SourceMovements", fields: [sourceLocationId], references: [id])
@@ -556,6 +706,9 @@ model StockMovement {
   userName              String?         @map("user_name")
   createdAt             DateTime        @default(now()) @map("created_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([sourceLocationId])
   @@index([destinationLocationId])
   @@index([movementDate])
@@ -564,6 +717,7 @@ model StockMovement {
 
 model StockAdjustment {
   id             String         @id @default(cuid())
+  tenantId       String?        @map("tenant_id")
   adjustmentDate DateTime       @default(now()) @map("adjustment_date")
   stockId        String         @map("stock_id")
   stock          Stock          @relation(fields: [stockId], references: [id], onDelete: Cascade)
@@ -575,6 +729,9 @@ model StockAdjustment {
   userName       String         @map("user_name")
   createdAt      DateTime       @default(now()) @map("created_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([stockId])
   @@index([adjustmentDate])
   @@map("stock_adjustments")
@@ -582,7 +739,8 @@ model StockAdjustment {
 
 model SalesReturn {
   id                    String          @id @default(cuid())
-  returnNumber          String          @unique @map("return_number")
+  tenantId              String?         @map("tenant_id")
+  returnNumber          String          @map("return_number")
   returnDate            DateTime        @default(now()) @map("return_date")
   saleId                String          @map("sale_id")
   sale                  Sale            @relation(fields: [saleId], references: [id])
@@ -604,6 +762,10 @@ model SalesReturn {
   userName              String          @map("user_name")
   createdAt             DateTime        @default(now()) @map("created_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, returnNumber])
+  @@index([tenantId])
   @@index([saleId])
   @@index([customerId])
   @@index([returnDate])
@@ -612,6 +774,7 @@ model SalesReturn {
 
 model MarketPrice {
   id             String     @id @default(cuid())
+  tenantId       String?    @map("tenant_id")
   variety        String
   quality        String?
   sizeGrade      String?    @map("size_grade")
@@ -625,6 +788,9 @@ model MarketPrice {
   createdAt      DateTime   @default(now()) @map("created_at")
   updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
   @@index([variety, quality, sizeGrade, stockState, effectiveDate])
   @@index([effectiveDate])
   @@map("market_prices")
@@ -646,6 +812,7 @@ enum AlertPriority {
 
 model BusinessAlert {
   id         String        @id @default(cuid())
+  tenantId   String?       @map("tenant_id")
   userId     String        @map("user_id")
   user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   category   AlertCategory @default(BUSINESS)
@@ -660,7 +827,10 @@ model BusinessAlert {
   readAt     DateTime?     @map("read_at")
   createdAt  DateTime      @default(now()) @map("created_at")
 
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@unique([userId, eventKey])
+  @@index([tenantId])
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([category])
@@ -725,6 +895,7 @@ enum AuditAction {
 
 model AuditLog {
   id          String      @id @default(cuid())
+  tenantId    String?     @map("tenant_id")
   actorUserId String?     @map("actor_user_id")
   actorName   String      @map("actor_name")
   actorEmail  String?     @map("actor_email")
@@ -739,8 +910,10 @@ model AuditLog {
   metadata    Json?
   createdAt   DateTime    @default(now()) @map("created_at")
 
+  tenant      Tenant?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
+  @@index([tenantId])
   @@index([actorUserId])
   @@index([action])
   @@index([entityType, entityId])

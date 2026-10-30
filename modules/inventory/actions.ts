@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { requireAuth, requireAdmin } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   createStorageLocationSchema,
@@ -24,7 +24,7 @@ export async function createStorageLocationAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     name: (formData.get('name') as string) || '',
@@ -40,19 +40,20 @@ export async function createStorageLocationAction(
 
   const data = validated.data
 
-  const existing = await db.storageLocation.findUnique({
-    where: { name: data.name },
+  const existing = await db.storageLocation.findFirst({
+    where: { name: data.name, tenantId: context.tenantId },
   })
 
   if (existing) {
     return {
-      error: `Storage location "${data.name}" already exists.`,
+      error: `Storage location "${data.name}" already exists in your business.`,
     }
   }
 
   try {
     await db.storageLocation.create({
       data: {
+        tenantId: context.tenantId,
         name: data.name,
         description: data.description || null,
       },
@@ -73,7 +74,7 @@ export async function recordStockMovementAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     stockId: (formData.get('stockId') as string) || '',
@@ -93,17 +94,24 @@ export async function recordStockMovementAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
-      const sourceStock = await tx.stock.findUnique({
-        where: { id: stockId },
+      const sourceStock = await tx.stock.findFirst({
+        where: { id: stockId, tenantId: context.tenantId },
         include: { storageLocation: true },
       })
 
       if (!sourceStock) {
-        throw new Error('Selected stock lot not found.')
+        throw new Error('Selected stock lot not found in your business.')
       }
 
       if (sourceStock.storageLocationId === destinationLocationId) {
         throw new Error('Source and destination storage rooms cannot be identical.')
+      }
+
+      const destLocation = await tx.storageLocation.findFirst({
+        where: { id: destinationLocationId, tenantId: context.tenantId },
+      })
+      if (!destLocation) {
+        throw new Error('Destination storage room not found in your business.')
       }
 
       const availableKg = Number(sourceStock.quantityKg)
@@ -168,6 +176,7 @@ export async function recordStockMovementAction(
       } else {
         await tx.stock.create({
           data: {
+            tenantId: context.tenantId,
             storageLocationId: destinationLocationId,
             variety: sourceStock.variety,
             quality: sourceStock.quality,
@@ -182,14 +191,10 @@ export async function recordStockMovementAction(
         })
       }
 
-      const destLocation = await tx.storageLocation.findUnique({
-        where: { id: destinationLocationId },
-      })
-
       // Record movement audit log
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (tx as any).stockMovement.create({
+      await tx.stockMovement.create({
         data: {
+          tenantId: context.tenantId,
           sourceLocationId: sourceStock.storageLocationId,
           destinationLocationId,
           stockId: sourceStock.id,
@@ -200,25 +205,26 @@ export async function recordStockMovementAction(
           quantityKg,
           equivalentBags: movedBags,
           reason: reason || 'Internal warehouse stock transfer',
-          userId: session.userId,
-          userName: session.name || session.email,
+          userId: context.userId,
+          userName: context.userName,
         },
       })
 
       await recordAuditLog({
-        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        tenantId: context.tenantId,
+        actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.role },
         action: 'STOCK_MOVEMENT',
         entityType: 'STOCK',
         entityId: sourceStock.id,
         entityCode: `${sourceStock.variety} [${sourceStock.status}]`,
-        description: `Moved ${quantityKg} KG (${movedBags} bags) of ${sourceStock.variety} from ${sourceStock.storageLocation.name} to ${destLocation?.name || 'Destination'}. Reason: ${reason || 'Internal warehouse stock transfer'}`,
+        description: `Moved ${quantityKg} KG (${movedBags} bags) of ${sourceStock.variety} from ${sourceStock.storageLocation.name} to ${destLocation.name}. Reason: ${reason || 'Internal warehouse stock transfer'}`,
         beforeData: {
           fromLocation: sourceStock.storageLocation.name,
           quantityKg: Number(sourceStock.quantityKg),
         },
         afterData: {
           movedKg: quantityKg,
-          toLocation: destLocation?.name || 'Destination',
+          toLocation: destLocation.name,
           remainingSourceKg: Number(updatedSource.quantityKg),
         },
       }, tx)
@@ -236,7 +242,10 @@ export async function adjustStockAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin()
+  const context = await getTenantContext()
+  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
+    throw new Error('Unauthorized: Admin access required.')
+  }
 
   const rawData = {
     stockId: (formData.get('stockId') as string) || '',
@@ -256,13 +265,13 @@ export async function adjustStockAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
-      const stock = await tx.stock.findUnique({
-        where: { id: stockId },
+      const stock = await tx.stock.findFirst({
+        where: { id: stockId, tenantId: context.tenantId },
         include: { storageLocation: true },
       })
 
       if (!stock) {
-        throw new Error('Stock lot not found.')
+        throw new Error('Stock lot not found in your business.')
       }
 
       const refWeight = Number(
@@ -308,21 +317,22 @@ export async function adjustStockAction(
         data: { equivalentBags: newBags },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (tx as any).stockAdjustment.create({
+      await tx.stockAdjustment.create({
         data: {
+          tenantId: context.tenantId,
           stockId: stock.id,
           adjustmentType,
           quantityKg,
           equivalentBags: adjBags,
           reason,
-          userId: session.userId,
-          userName: session.name || session.email,
+          userId: context.userId,
+          userName: context.userName,
         },
       })
 
       await recordAuditLog({
-        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        tenantId: context.tenantId,
+        actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.role },
         action: 'STOCK_MOVEMENT',
         entityType: 'STOCK',
         entityId: stock.id,
@@ -354,7 +364,10 @@ export async function recordMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin()
+  const context = await getTenantContext()
+  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
+    throw new Error('Unauthorized: Admin access required.')
+  }
 
   const rawData = {
     variety: (formData.get('variety') as string) || '',
@@ -377,6 +390,7 @@ export async function recordMarketPriceAction(
   try {
     const created = await db.marketPrice.create({
       data: {
+        tenantId: context.tenantId,
         variety: data.variety.trim(),
         quality: data.quality,
         sizeGrade: data.sizeGrade,
@@ -385,13 +399,14 @@ export async function recordMarketPriceAction(
         maxPricePerBag: data.maxPricePerBag,
         effectiveDate: new Date(data.effectiveDate),
         notes: data.notes,
-        userId: session.userId,
-        userName: session.name || session.email,
+        userId: context.userId,
+        userName: context.userName,
       },
     })
 
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.role },
       action: 'MARKET_PRICE_CREATED',
       entityType: 'MARKET_PRICE',
       entityId: created.id,
@@ -423,7 +438,10 @@ export async function updateMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin()
+  const context = await getTenantContext()
+  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
+    throw new Error('Unauthorized: Admin access required.')
+  }
 
   const rawData = {
     id: (formData.get('id') as string) || '',
@@ -445,16 +463,16 @@ export async function updateMarketPriceAction(
   const data = validated.data
 
   try {
-    const existing = await db.marketPrice.findUnique({
-      where: { id: data.id },
+    const existing = await db.marketPrice.findFirst({
+      where: { id: data.id, tenantId: context.tenantId },
     })
 
     if (!existing) {
-      return { error: 'Market price record not found.' }
+      return { error: 'Market price record not found in your business.' }
     }
 
     await db.marketPrice.update({
-      where: { id: data.id },
+      where: { id: existing.id },
       data: {
         variety: data.variety.trim(),
         quality: data.quality,
@@ -464,13 +482,14 @@ export async function updateMarketPriceAction(
         maxPricePerBag: data.maxPricePerBag,
         effectiveDate: new Date(data.effectiveDate),
         notes: data.notes,
-        userId: session.userId,
-        userName: session.name || session.email,
+        userId: context.userId,
+        userName: context.userName,
       },
     })
 
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.role },
       action: 'MARKET_PRICE_UPDATED',
       entityType: 'MARKET_PRICE',
       entityId: data.id,
@@ -503,7 +522,10 @@ export async function deleteMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin()
+  const context = await getTenantContext()
+  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
+    throw new Error('Unauthorized: Admin access required.')
+  }
 
   const id = formData.get('id') as string
   if (!id) {
@@ -511,29 +533,27 @@ export async function deleteMarketPriceAction(
   }
 
   try {
-    const existing = await db.marketPrice.findUnique({
-      where: { id },
+    const existing = await db.marketPrice.findFirst({
+      where: { id, tenantId: context.tenantId },
     })
 
+    if (!existing) {
+      return { error: 'Market price record not found in your business.' }
+    }
+
     await db.marketPrice.delete({
-      where: { id },
+      where: { id: existing.id },
     })
 
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.role },
       action: 'DELETE',
       entityType: 'MARKET_PRICE',
       entityId: id,
-      entityCode: existing ? `${existing.variety} [${existing.stockState}]` : id,
-      description: `Market price record deleted for ${existing?.variety || id}`,
-      beforeData: existing
-        ? {
-            variety: existing.variety,
-            stockState: existing.stockState,
-            minPricePerBag: Number(existing.minPricePerBag),
-            maxPricePerBag: Number(existing.maxPricePerBag),
-          }
-        : undefined,
+      entityCode: `${existing.variety} [${existing.stockState}]`,
+      description: `Market price record deleted for ${existing.variety}`,
+      beforeData: existing,
     })
 
     revalidatePath('/stock')

@@ -19,6 +19,7 @@ export async function executeAITool(
     const errorMsg = `Tool "${toolName}" is not an approved business tool.`
     // Log security rejection for unknown / disallowed tool attempt
     await recordAuditLog({
+      tenantId: context.tenantId,
       actor: {
         id: context.userId,
         name: context.userName,
@@ -50,6 +51,7 @@ export async function executeAITool(
     const errorMsg = `Unauthorized: Execution of tool "${toolName}" is restricted to Administrator role.`
     // Log security rejection in audit
     await recordAuditLog({
+      tenantId: context.tenantId,
       actor: {
         id: context.userId,
         name: context.userName,
@@ -97,6 +99,7 @@ export async function executeAITool(
 
     // Audit log successful tool execution
     await recordAuditLog({
+      tenantId: context.tenantId,
       actor: {
         id: context.userId,
         name: context.userName,

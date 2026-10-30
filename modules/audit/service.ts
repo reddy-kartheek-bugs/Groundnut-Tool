@@ -42,16 +42,22 @@ export async function recordAuditLog(
     }
 
     let actor: AuditLogActor | null = params.actor || null
+    let tenantId: string | null = params.tenantId || null
 
-    if (!actor) {
+    if (!actor || !tenantId) {
       try {
         const session = await getSession()
         if (session) {
-          actor = {
-            id: session.userId,
-            name: session.name,
-            email: session.email,
-            role: session.role,
+          if (!actor) {
+            actor = {
+              id: session.userId,
+              name: session.name,
+              email: session.email,
+              role: session.role,
+            }
+          }
+          if (!tenantId && session.tenantId) {
+            tenantId = session.tenantId
           }
         }
       } catch {
@@ -88,6 +94,7 @@ export async function recordAuditLog(
 
     const result = await client.auditLog.create({
       data: {
+        tenantId,
         actorUserId,
         actorName,
         actorEmail,

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { requireAdmin } from '@/lib/auth'
+import { requireTenantAdmin } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 
 export type SettingsActionState = {
@@ -14,7 +14,7 @@ export async function updateReferenceBagWeightsAction(
   prevState: SettingsActionState | null,
   formData: FormData
 ): Promise<SettingsActionState> {
-  const session = await requireAdmin()
+  const context = await requireTenantAdmin()
 
   const rawBagWeightKg = parseFloat(formData.get('rawBagWeightKg') as string)
   const processedBagWeightKg = parseFloat(formData.get('processedBagWeightKg') as string)
@@ -28,21 +28,17 @@ export async function updateReferenceBagWeightsAction(
   }
 
   try {
-    await db.$transaction([
-      db.systemSetting.upsert({
-        where: { key: 'RAW_REFERENCE_BAG_WEIGHT_KG' },
-        update: { value: rawBagWeightKg.toString() },
-        create: { key: 'RAW_REFERENCE_BAG_WEIGHT_KG', value: rawBagWeightKg.toString() },
-      }),
-      db.systemSetting.upsert({
-        where: { key: 'PROCESSED_REFERENCE_BAG_WEIGHT_KG' },
-        update: { value: processedBagWeightKg.toString() },
-        create: { key: 'PROCESSED_REFERENCE_BAG_WEIGHT_KG', value: processedBagWeightKg.toString() },
-      }),
-    ])
+    await db.tenant.update({
+      where: { id: context.tenantId },
+      data: {
+        rawBagWeightKg,
+        processedBagWeightKg,
+      },
+    })
 
     await recordAuditLog({
-      actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
       action: 'UPDATE',
       entityType: 'SETTINGS',
       entityCode: 'REFERENCE_BAG_WEIGHTS',

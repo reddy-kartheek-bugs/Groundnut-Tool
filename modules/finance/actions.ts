@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { createExpenseSchema, recordExpensePaymentSchema } from './rules'
 
@@ -25,7 +25,7 @@ export async function createExpenseAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     expenseDate: (formData.get('expenseDate') as string) || '',
@@ -60,6 +60,7 @@ export async function createExpenseAction(
     await db.$transaction(async (tx) => {
       const expense = await tx.expense.create({
         data: {
+          tenantId: context.tenantId,
           expenseDate: new Date(data.expenseDate),
           category: data.category,
           description: data.description,
@@ -78,6 +79,7 @@ export async function createExpenseAction(
       if (initialPayment > 0) {
         const payment = await tx.expensePayment.create({
           data: {
+            tenantId: context.tenantId,
             expenseId: expense.id,
             paymentDate: new Date(data.expenseDate),
             amount: initialPayment,
@@ -88,6 +90,7 @@ export async function createExpenseAction(
         })
 
         await recordAuditLog({
+          tenantId: context.tenantId,
           action: 'PAYMENT_CREATED',
           entityType: 'PAYMENT',
           entityId: payment.id,
@@ -102,6 +105,7 @@ export async function createExpenseAction(
       }
 
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'CREATE',
         entityType: 'EXPENSE',
         entityId: expense.id,
@@ -140,7 +144,7 @@ export async function recordExpensePaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     expenseId: (formData.get('expenseId') as string) || '',
@@ -165,8 +169,8 @@ export async function recordExpensePaymentAction(
 
   try {
     await db.$transaction(async (tx) => {
-      const expense = await tx.expense.findUnique({
-        where: { id: data.expenseId },
+      const expense = await tx.expense.findFirst({
+        where: { id: data.expenseId, tenantId: context.tenantId },
       })
 
       if (!expense) {
@@ -187,6 +191,7 @@ export async function recordExpensePaymentAction(
       // Additive historical payment record
       await tx.expensePayment.create({
         data: {
+          tenantId: context.tenantId,
           expenseId: expense.id,
           paymentDate,
           amount: paymentAmount,
@@ -210,6 +215,7 @@ export async function recordExpensePaymentAction(
       })
 
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'PAYMENT_CREATED',
         entityType: 'PAYMENT',
         entityId: expense.id,
@@ -248,7 +254,7 @@ export async function recordMillPaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const millName = ((formData.get('millName') as string) || '').trim()
   const amountStr = formData.get('amount')
@@ -273,8 +279,8 @@ export async function recordMillPaymentAction(
   try {
     let runNumber = ''
     if (processingId) {
-      const run = await db.processing.findUnique({
-        where: { id: processingId },
+      const run = await db.processing.findFirst({
+        where: { id: processingId, tenantId: context.tenantId },
         select: { processingNumber: true, externalMillContactId: true },
       })
       if (run) {
@@ -303,6 +309,7 @@ export async function recordMillPaymentAction(
       // 1. Create the Expense row with category PROCESSING and status PAID
       const millExpense = await tx.expense.create({
         data: {
+          tenantId: context.tenantId,
           expenseDate: paymentDate,
           category: 'PROCESSING',
           description,
@@ -318,6 +325,7 @@ export async function recordMillPaymentAction(
       // Record additive ExpensePayment entry
       await tx.expensePayment.create({
         data: {
+          tenantId: context.tenantId,
           expenseId: millExpense.id,
           paymentDate,
           amount,
@@ -329,6 +337,7 @@ export async function recordMillPaymentAction(
       // 2. Look for open PAY_SUPPLIER task for this mill or processing run
       const externalRuns = await tx.processing.findMany({
         where: {
+          tenantId: context.tenantId,
           millType: 'EXTERNAL_MILL',
           externalMillName: { equals: millName, mode: 'insensitive' },
         },
@@ -339,6 +348,7 @@ export async function recordMillPaymentAction(
 
       const allMillExpenses = await tx.expense.findMany({
         where: {
+          tenantId: context.tenantId,
           category: 'PROCESSING',
           OR: [
             { description: { contains: millName, mode: 'insensitive' } },
@@ -354,6 +364,7 @@ export async function recordMillPaymentAction(
       // Find any pending PAY_SUPPLIER tasks referencing this mill
       const tasks = await tx.task.findMany({
         where: {
+          tenantId: context.tenantId,
           taskType: 'PAY_SUPPLIER',
           status: 'PENDING',
           OR: [
@@ -386,6 +397,21 @@ export async function recordMillPaymentAction(
           })
         }
       }
+
+      await recordAuditLog({
+        tenantId: context.tenantId,
+        action: 'PAYMENT_CREATED',
+        entityType: 'PAYMENT',
+        entityId: millExpense.id,
+        entityCode: millName,
+        description: `External mill payment of ₹${amount} recorded for "${millName}" via ${paymentMethod}`,
+        afterData: {
+          millName,
+          amount,
+          paymentMethod,
+          expenseId: millExpense.id,
+        },
+      }, tx)
     })
 
     safeRevalidatePath('/expenses')

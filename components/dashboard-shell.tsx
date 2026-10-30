@@ -31,6 +31,7 @@ import {
   Download,
   History,
   Sparkles,
+  Shield,
 } from 'lucide-react'
 import { logoutAction } from '@/modules/auth/actions'
 import { cn } from '@/lib/utils'
@@ -62,11 +63,15 @@ export default function DashboardShell({
   userName,
   userRole = 'ADMIN',
   unreadAlertCount = 0,
+  isPlatformAdmin = false,
+  tenantName = 'FarmSaaS',
 }: {
   children: React.ReactNode
   userName: string
   userRole?: 'ADMIN' | 'DATA_ENTRY'
   unreadAlertCount?: number
+  isPlatformAdmin?: boolean
+  tenantName?: string
 }) {
   const pathname = usePathname()
   const { t } = useTranslation()
@@ -121,10 +126,17 @@ export default function DashboardShell({
   }
 
   const adminOnlyPaths = ['/', '/reports', '/settings', '/audit']
+  const baseNavItems = isPlatformAdmin
+    ? [
+        ...navItems,
+        { key: 'platformAdmin', name: 'Platform Admin', href: '/platform-admin', icon: Shield },
+      ]
+    : navItems
+
   const visibleNavItems =
     userRole === 'DATA_ENTRY'
-      ? navItems.filter((item) => !adminOnlyPaths.includes(item.href))
-      : navItems
+      ? baseNavItems.filter((item) => !adminOnlyPaths.includes(item.href))
+      : baseNavItems
 
   const activeItem = visibleNavItems.find(
     (item) => pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))
@@ -157,7 +169,7 @@ export default function DashboardShell({
               <Store className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold text-[#283128] text-base leading-tight block">FarmSaaS</span>
+              <span className="font-bold text-[#283128] text-base leading-tight block truncate max-w-[200px] sm:max-w-xs">{tenantName || 'FarmSaaS'}</span>
               <span className="text-[10px] text-[#C8943D] font-bold tracking-wide uppercase">{t('common.tagline')}</span>
             </div>
           </Link>

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { requireAuth, requireAdmin } from '@/lib/auth'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   createSaleSchema,
@@ -24,12 +24,12 @@ export type ActionState = {
   saleId?: string
 }
 
-export async function generateSaleNumber(): Promise<string> {
-  const count = await db.sale.count()
+export async function generateSaleNumber(tenantId: string): Promise<string> {
+  const count = await db.sale.count({ where: { tenantId } })
   const candidate = `S-${String(count + 1).padStart(5, '0')}`
 
-  const existing = await db.sale.findUnique({
-    where: { saleNumber: candidate },
+  const existing = await db.sale.findFirst({
+    where: { tenantId, saleNumber: candidate },
   })
 
   if (existing) {
@@ -43,7 +43,7 @@ export async function createSaleAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   let rawItems = []
   const itemsJson = formData.get('itemsJson') as string
@@ -119,11 +119,11 @@ export async function createSaleAction(
   let createdSaleId = ''
 
   try {
-    const saleNumber = await generateSaleNumber()
+    const saleNumber = await generateSaleNumber(context.tenantId)
     const saleDate = new Date(data.saleDate)
 
-    const customer = await db.contact.findUnique({
-      where: { id: data.customerId },
+    const customer = await db.contact.findFirst({
+      where: { id: data.customerId, tenantId: context.tenantId },
     })
 
     if (!customer) {
@@ -138,8 +138,8 @@ export async function createSaleAction(
         // Find matching available stock
         let stock: StockWithLocation | null = null
         if (item.stockId) {
-          stock = await tx.stock.findUnique({
-            where: { id: item.stockId },
+          stock = await tx.stock.findFirst({
+            where: { id: item.stockId, tenantId: context.tenantId },
             include: { storageLocation: true },
           })
         }
@@ -147,6 +147,7 @@ export async function createSaleAction(
         if (!stock) {
           stock = await tx.stock.findFirst({
             where: {
+              tenantId: context.tenantId,
               storageLocationId: item.storageLocationId,
               variety: item.variety,
               quality: item.quality,
@@ -174,6 +175,7 @@ export async function createSaleAction(
         const updateResult = await tx.stock.updateMany({
           where: {
             id: stock.id,
+            tenantId: context.tenantId,
             quantityKg: { gte: item.quantityKg },
           },
           data: {
@@ -214,6 +216,7 @@ export async function createSaleAction(
       // 2. Insert Sale record
       const sale = await tx.sale.create({
         data: {
+          tenantId: context.tenantId,
           saleNumber,
           customerId: data.customerId,
           saleDate,
@@ -232,6 +235,7 @@ export async function createSaleAction(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (tx as any).saleItem.create({
           data: {
+            tenantId: context.tenantId,
             saleId: sale.id,
             storageLocationId: item.storageLocationId,
             stockId: item.stockId,
@@ -252,6 +256,7 @@ export async function createSaleAction(
       if (initialPayment > 0 && data.initialPaymentMethod) {
         const payment = await tx.salePayment.create({
           data: {
+            tenantId: context.tenantId,
             saleId: sale.id,
             paymentDate: saleDate,
             amount: initialPayment,
@@ -282,6 +287,7 @@ export async function createSaleAction(
 
         await tx.task.create({
           data: {
+            tenantId: context.tenantId,
             title: `Collect balance ₹${amountDue.toLocaleString('en-IN')} from ${customer.name}`,
             description: `Payment follow-up for Sale ${saleNumber}. Outstanding balance: ₹${amountDue.toLocaleString('en-IN')}`,
             taskType: 'COLLECT_PAYMENT',
@@ -332,7 +338,7 @@ export async function recordSalePaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  await requireAuth()
+  const context = await getTenantContext()
 
   const rawData = {
     saleId: (formData.get('saleId') as string) || '',
@@ -354,115 +360,118 @@ export async function recordSalePaymentAction(
   const paymentAmount = data.amount
 
   try {
-    await db.$transaction(async (tx) => {
-      const sale = await tx.sale.findUnique({
-        where: { id: data.saleId },
-        include: { customer: true, payments: true },
-      })
+    await db.$transaction(
+      async (tx) => {
+        const sale = await tx.sale.findFirst({
+          where: { id: data.saleId, tenantId: context.tenantId },
+          include: { customer: true, payments: true },
+        })
 
-      if (!sale) {
-        throw new Error('Sale record not found.')
-      }
-
-      const currentDue = Number(sale.amountDue)
-      if (currentDue <= 0) {
-        throw new Error('This sale is already fully paid.')
-      }
-
-      if (paymentAmount > currentDue) {
-        throw new Error(
-          `Payment amount (₹${paymentAmount.toLocaleString('en-IN')}) exceeds the outstanding balance (₹${currentDue.toLocaleString('en-IN')}).`
-        )
-      }
-
-      // 1. Add additive payment record
-      await tx.salePayment.create({
-        data: {
-          saleId: data.saleId,
-          paymentDate: new Date(data.paymentDate),
-          amount: paymentAmount,
-          paymentMethod: data.paymentMethod,
-          notes: data.notes || null,
-        },
-      })
-
-      // 2. Recalculate totals directly from database table (strictly additive & self-healing)
-      const paymentsSum = await tx.salePayment.aggregate({
-        where: { saleId: data.saleId },
-        _sum: { amount: true },
-      })
-      const newTotalPaid = Math.round(Number(paymentsSum._sum.amount || 0) * 100) / 100
-      const newAmountDue = Math.max(
-        0,
-        Math.round((Number(sale.totalAmount) - newTotalPaid) * 100) / 100
-      )
-
-      let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'PARTIAL'
-      if (newAmountDue === 0) {
-        newStatus = 'PAID'
-      }
-
-      // 3. Update Sale
-      await tx.sale.update({
-        where: { id: data.saleId },
-        data: {
-          amountPaid: newTotalPaid,
-          amountDue: newAmountDue,
-          paymentStatus: newStatus,
-        },
-      })
-
-      // 4. Update or complete linked task
-      const linkedTask = await tx.task.findFirst({
-        where: {
-          relatedSaleId: data.saleId,
-          taskType: 'COLLECT_PAYMENT',
-          status: 'PENDING',
-        },
-      })
-
-      if (linkedTask) {
-        if (newStatus === 'PAID') {
-          await tx.task.update({
-            where: { id: linkedTask.id },
-            data: {
-              status: 'DONE',
-              notes: `Fully settled with final payment of ₹${paymentAmount.toLocaleString('en-IN')}`,
-            },
-          })
-        } else {
-          await tx.task.update({
-            where: { id: linkedTask.id },
-            data: {
-              title: `Collect balance ₹${newAmountDue.toLocaleString('en-IN')} from ${sale.customer.name}`,
-              description: `Sale ${sale.saleNumber} remaining balance due: ₹${newAmountDue.toLocaleString('en-IN')}`,
-            },
-          })
+        if (!sale) {
+          throw new Error('Sale record not found.')
         }
-      }
 
-      await recordAuditLog({
-        action: 'PAYMENT_CREATED',
-        entityType: 'PAYMENT',
-        entityId: data.saleId,
-        entityCode: sale.saleNumber,
-        description: `Payment of ₹${paymentAmount} recorded for sale ${sale.saleNumber} (${sale.customer.name}) via ${data.paymentMethod}. New balance: ₹${newAmountDue}`,
-        beforeData: {
-          amountPaid: sale.amountPaid,
-          amountDue: sale.amountDue,
-          paymentStatus: sale.paymentStatus,
-        },
-        afterData: {
-          paymentAmount,
-          paymentMethod: data.paymentMethod,
-          amountPaid: newTotalPaid,
-          amountDue: newAmountDue,
-          paymentStatus: newStatus,
-        },
-      }, tx)
-    },
-    { maxWait: 10000, timeout: 25000 }
-  )
+        const currentDue = Number(sale.amountDue)
+        if (currentDue <= 0) {
+          throw new Error('This sale is already fully paid.')
+        }
+
+        if (paymentAmount > currentDue) {
+          throw new Error(
+            `Payment amount (₹${paymentAmount.toLocaleString('en-IN')}) exceeds the outstanding balance (₹${currentDue.toLocaleString('en-IN')}).`
+          )
+        }
+
+        // 1. Add additive payment record
+        await tx.salePayment.create({
+          data: {
+            tenantId: context.tenantId,
+            saleId: data.saleId,
+            paymentDate: new Date(data.paymentDate),
+            amount: paymentAmount,
+            paymentMethod: data.paymentMethod,
+            notes: data.notes || null,
+          },
+        })
+
+        // 2. Recalculate totals directly from database table (strictly additive & self-healing)
+        const paymentsSum = await tx.salePayment.aggregate({
+          where: { saleId: data.saleId },
+          _sum: { amount: true },
+        })
+        const newTotalPaid = Math.round(Number(paymentsSum._sum.amount || 0) * 100) / 100
+        const newAmountDue = Math.max(
+          0,
+          Math.round((Number(sale.totalAmount) - newTotalPaid) * 100) / 100
+        )
+
+        let newStatus: 'UNPAID' | 'PARTIAL' | 'PAID' = 'PARTIAL'
+        if (newAmountDue === 0) {
+          newStatus = 'PAID'
+        }
+
+        // 3. Update Sale
+        await tx.sale.update({
+          where: { id: data.saleId },
+          data: {
+            amountPaid: newTotalPaid,
+            amountDue: newAmountDue,
+            paymentStatus: newStatus,
+          },
+        })
+
+        // 4. Update or complete linked task
+        const linkedTask = await tx.task.findFirst({
+          where: {
+            tenantId: context.tenantId,
+            relatedSaleId: data.saleId,
+            taskType: 'COLLECT_PAYMENT',
+            status: 'PENDING',
+          },
+        })
+
+        if (linkedTask) {
+          if (newStatus === 'PAID') {
+            await tx.task.update({
+              where: { id: linkedTask.id },
+              data: {
+                status: 'DONE',
+                notes: `Fully settled with final payment of ₹${paymentAmount.toLocaleString('en-IN')}`,
+              },
+            })
+          } else {
+            await tx.task.update({
+              where: { id: linkedTask.id },
+              data: {
+                title: `Collect balance ₹${newAmountDue.toLocaleString('en-IN')} from ${sale.customer.name}`,
+                description: `Sale ${sale.saleNumber} remaining balance due: ₹${newAmountDue.toLocaleString('en-IN')}`,
+              },
+            })
+          }
+        }
+
+        await recordAuditLog({
+          action: 'PAYMENT_CREATED',
+          entityType: 'PAYMENT',
+          entityId: data.saleId,
+          entityCode: sale.saleNumber,
+          description: `Payment of ₹${paymentAmount} recorded for sale ${sale.saleNumber} (${sale.customer.name}) via ${data.paymentMethod}. New balance: ₹${newAmountDue}`,
+          beforeData: {
+            amountPaid: sale.amountPaid,
+            amountDue: sale.amountDue,
+            paymentStatus: sale.paymentStatus,
+          },
+          afterData: {
+            paymentAmount,
+            paymentMethod: data.paymentMethod,
+            amountPaid: newTotalPaid,
+            amountDue: newAmountDue,
+            paymentStatus: newStatus,
+          },
+        }, tx)
+      },
+      { maxWait: 10000, timeout: 25000 }
+    )
   } catch (err) {
     console.error('Failed to record sale payment:', err)
     return {
@@ -492,7 +501,7 @@ export async function recordSalesReturnAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAdmin()
+  const context = await requireTenantAdmin()
 
   const rawData = {
     saleId: (formData.get('saleId') as string) || '',
@@ -516,8 +525,8 @@ export async function recordSalesReturnAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
-      const sale = await tx.sale.findUnique({
-        where: { id: data.saleId },
+      const sale = await tx.sale.findFirst({
+        where: { id: data.saleId, tenantId: context.tenantId },
         include: { items: true, returns: true },
       })
 
@@ -544,7 +553,7 @@ export async function recordSalesReturnAction(
         )
       }
 
-      const count = await tx.salesReturn.count()
+      const count = await tx.salesReturn.count({ where: { tenantId: context.tenantId } })
       const returnNumber = `RET-${String(count + 1).padStart(5, '0')}`
 
       const stockState = (saleItem as unknown as { stockState?: 'RAW' | 'PROCESSED' }).stockState || 'PROCESSED'
@@ -560,6 +569,7 @@ export async function recordSalesReturnAction(
       // Find or create stock lot in ADMIN-selected storage room
       const existingStock = await tx.stock.findFirst({
         where: {
+          tenantId: context.tenantId,
           storageLocationId: data.destinationLocationId,
           variety: data.variety,
           quality: data.quality,
@@ -582,6 +592,7 @@ export async function recordSalesReturnAction(
       } else {
         await tx.stock.create({
           data: {
+            tenantId: context.tenantId,
             storageLocationId: data.destinationLocationId,
             variety: data.variety,
             quality: data.quality,
@@ -600,6 +611,7 @@ export async function recordSalesReturnAction(
       const txAny = tx as any
       await txAny.salesReturn.create({
         data: {
+          tenantId: context.tenantId,
           returnNumber,
           saleId: sale.id,
           saleItemId: saleItem.id,
@@ -614,8 +626,8 @@ export async function recordSalesReturnAction(
           ratePerBag,
           deductedAmount,
           reason: data.reason,
-          userId: session.userId,
-          userName: session.name || session.email,
+          userId: context.userId,
+          userName: context.userName || context.userEmail,
         },
       })
 
@@ -680,7 +692,7 @@ export async function allocateCustomerPaymentAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const session = await requireAuth()
+  const context = await getTenantContext()
 
   const customerId = (formData.get('customerId') as string) || ''
   const paymentDateStr = (formData.get('paymentDate') as string) || ''
@@ -697,7 +709,7 @@ export async function allocateCustomerPaymentAction(
   // If manual override is requested, verify caller is ADMIN
   let manualAllocations: Array<{ saleId: string; amount: number }> | null = null
   if (manualAllocationsJson) {
-    if (session.role !== 'ADMIN') {
+    if (context.role !== 'ADMIN') {
       return { error: 'Only administrators can manually override payment allocations.' }
     }
     try {
@@ -720,8 +732,8 @@ export async function allocateCustomerPaymentAction(
 
         for (const alloc of manualAllocations) {
           if (alloc.amount <= 0) continue
-          const sale = await tx.sale.findUnique({
-            where: { id: alloc.saleId },
+          const sale = await tx.sale.findFirst({
+            where: { id: alloc.saleId, tenantId: context.tenantId },
           })
           if (!sale) throw new Error(`Sale not found for ID ${alloc.saleId}`)
 
@@ -735,6 +747,7 @@ export async function allocateCustomerPaymentAction(
           // Create additive payment
           await tx.salePayment.create({
             data: {
+              tenantId: context.tenantId,
               saleId: sale.id,
               paymentDate,
               amount: alloc.amount,
@@ -765,6 +778,7 @@ export async function allocateCustomerPaymentAction(
         const outstandingSales = await tx.sale.findMany({
           where: {
             customerId,
+            tenantId: context.tenantId,
             amountDue: { gt: 0 },
           },
           orderBy: [{ saleDate: 'asc' }, { createdAt: 'asc' }],
@@ -793,6 +807,7 @@ export async function allocateCustomerPaymentAction(
 
           await tx.salePayment.create({
             data: {
+              tenantId: context.tenantId,
               saleId: sale.id,
               paymentDate,
               amount: allocAmount,

@@ -1,18 +1,23 @@
 import { db } from '@/lib/db'
 import { Prisma } from '@prisma/client'
 import { Contact, ContactType } from './rules'
+import { getTenantContext } from '@/lib/tenant'
 
 export type { Contact, ContactType }
 
 export interface GetContactsOptions {
   search?: string
   contactType?: ContactType | 'ALL'
+  tenantId?: string
 }
 
 export async function getContacts(options: GetContactsOptions = {}): Promise<Contact[]> {
-  const { search, contactType } = options
+  const { search, contactType, tenantId: explicitTenantId } = options
+  const tenantId = explicitTenantId || (await getTenantContext()).tenantId
 
-  const where: Prisma.ContactWhereInput = {}
+  const where: Prisma.ContactWhereInput = {
+    tenantId,
+  }
 
   if (contactType && contactType !== 'ALL') {
     where.contactType = contactType as unknown as Prisma.ContactWhereInput['contactType']
@@ -38,9 +43,11 @@ export async function getContacts(options: GetContactsOptions = {}): Promise<Con
   }))
 }
 
-export async function getContactById(id: string): Promise<Contact | null> {
-  const contact = await db.contact.findUnique({
-    where: { id },
+export async function getContactById(id: string, overrideTenantId?: string): Promise<Contact | null> {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
+  const contact = await db.contact.findFirst({
+    where: { id, tenantId },
   })
 
   if (!contact) return null
@@ -51,9 +58,12 @@ export async function getContactById(id: string): Promise<Contact | null> {
   }
 }
 
-export async function getContactCounts() {
+export async function getContactCounts(overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+
   const counts = await db.contact.groupBy({
     by: ['contactType'],
+    where: { tenantId },
     _count: {
       _all: true,
     },

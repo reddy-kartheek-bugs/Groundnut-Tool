@@ -34,6 +34,7 @@ export interface AuditLogActor {
 }
 
 export interface RecordAuditParams {
+  tenantId?: string | null
   actor?: AuditLogActor | null
   action: AuditAction
   entityType: AuditEntityType | string
@@ -46,6 +47,7 @@ export interface RecordAuditParams {
 }
 
 export interface AuditLogFilters {
+  tenantId?: string
   startDate?: string | Date
   endDate?: string | Date
   actorUserId?: string
