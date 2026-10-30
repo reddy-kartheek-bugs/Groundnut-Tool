@@ -21,9 +21,6 @@ import {
   Settings,
   Receipt,
   Bell,
-  ChevronDown,
-  ChevronUp,
-  Info,
   PanelLeftClose,
   PanelLeftOpen,
   ChevronLeft,
@@ -78,7 +75,6 @@ export default function DashboardShell({
   const { isInstallable, promptInstall } = usePWA()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isFooterCollapsed, setIsFooterCollapsed] = useState(false)
 
   // Hydrate preferences from localStorage safely
   useEffect(() => {
@@ -88,12 +84,6 @@ export default function DashboardShell({
       if (isDesktop && savedSidebar === 'true') {
         window.requestAnimationFrame(() => {
           setIsSidebarCollapsed(true)
-        })
-      }
-      const savedFooter = localStorage.getItem('farmsaas_sidebar_footer_collapsed')
-      if (savedFooter === 'true') {
-        window.requestAnimationFrame(() => {
-          setIsFooterCollapsed(true)
         })
       }
     } catch {
@@ -106,18 +96,6 @@ export default function DashboardShell({
       const next = !prev
       try {
         localStorage.setItem('farmsaas_sidebar_collapsed', String(next))
-      } catch {
-        // Ignore
-      }
-      return next
-    })
-  }
-
-  const toggleFooter = () => {
-    setIsFooterCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('farmsaas_sidebar_footer_collapsed', String(next))
       } catch {
         // Ignore
       }
@@ -364,23 +342,9 @@ export default function DashboardShell({
 
         {/* Sidebar Footer Section */}
         <div className="border-t border-[#DDD8C9] bg-[#FFFDF7] p-2 shrink-0 transition-all">
-          {/* Collapsed Sidebar Mode (Desktop Only): Icon Button */}
+          {/* Collapsed Sidebar Mode (Desktop Only): Quick Expand Toggle */}
           {isSidebarCollapsed && (
-            <div className="hidden md:flex flex-col items-center gap-2 py-1">
-              {/* Specs Tooltip Indicator */}
-              <div
-                className="relative group p-2 text-[#65705F] hover:text-[#3F6B3A] hover:bg-[#F7F4EA] rounded-lg transition-colors cursor-pointer"
-                title="Ref: 43kg Raw · 50kg Processed"
-              >
-                <Info className="w-4 h-4 text-[#3F6B3A]" />
-                <div className="hidden md:group-hover:block absolute left-full ml-3 bottom-0 p-2.5 bg-[#283128] text-white text-xs rounded-lg shadow-lg whitespace-nowrap z-50 pointer-events-none">
-                  <p className="font-bold text-[#D9AD55] mb-0.5">Reference Specs</p>
-                  <p className="text-[11px] text-stone-200">Raw Bag: 43 KG</p>
-                  <p className="text-[11px] text-stone-200">Processed: 50 KG</p>
-                </div>
-              </div>
-
-              {/* Quick Expand Toggle */}
+            <div className="hidden md:flex flex-col items-center py-1">
               <button
                 type="button"
                 onClick={toggleSidebar}
@@ -393,63 +357,10 @@ export default function DashboardShell({
             </div>
           )}
 
-          {/* Expanded Sidebar Mode (Always shown on mobile, on desktop when not collapsed) */}
+          {/* Expanded Sidebar Mode */}
           <div className={cn('space-y-2', isSidebarCollapsed && 'md:hidden')}>
-            {isFooterCollapsed ? (
-              /* Collapsed Footer Bar */
-              <button
-                type="button"
-                onClick={toggleFooter}
-                className="w-full flex items-center justify-between px-2 py-1.5 text-xs text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-lg transition-colors group cursor-pointer"
-                title={t('settings.refWeightsTitle')}
-              >
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-[#3F6B3A]" />
-                  <span className="text-[11px] font-medium text-[#283128]">Ref: 43kg / 50kg</span>
-                </div>
-                <ChevronUp className="w-3.5 h-3.5 text-[#65705F] group-hover:text-[#3F6B3A]" />
-              </button>
-            ) : (
-              /* Expanded Footer Details */
-              <div className="space-y-2 p-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-[#3F6B3A]" />
-                    <span className="text-[11px] font-bold text-[#283128] uppercase tracking-wider">
-                      {t('settings.refWeightsTitle')}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={toggleFooter}
-                    className="p-1 text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-md transition-colors cursor-pointer"
-                    title="Collapse footer"
-                    aria-label="Collapse footer"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-[#F7F4EA]/80 rounded-lg p-2 border border-[#DDD8C9]/60">
-                  <div>
-                    <span className="text-[10px] text-[#65705F] block">{t('stock.rawStock')}</span>
-                    <span className="font-bold text-[#283128]">43 KG</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-[#65705F] block">{t('stock.processedStock')}</span>
-                    <span className="font-bold text-[#283128]">50 KG</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] text-[#65705F] pt-0.5 px-0.5">
-                  <span className="font-medium text-[#3F6B3A]">FarmSaaS</span>
-                  <span className="text-[9px] text-[#65705F]/80">{t('navigation.systemStatus')}</span>
-                </div>
-              </div>
-            )}
-
             {/* Mobile User Profile Section */}
-            <div className="md:hidden pt-2 border-t border-[#DDD8C9]/60 flex items-center justify-between px-1">
+            <div className="md:hidden pt-1 flex items-center justify-between px-1">
               <div>
                 <p className="text-xs font-bold text-[#283128]">{userName}</p>
                 <p className="text-[10px] text-[#65705F]">
@@ -467,11 +378,11 @@ export default function DashboardShell({
               </form>
             </div>
 
-            {/* Bottom Quick Collapse Sidebar Action (Desktop Only) */}
+            {/* Quick Collapse Sidebar Action (Desktop Only) */}
             <button
               type="button"
               onClick={toggleSidebar}
-              className="hidden md:flex w-full items-center justify-center gap-1.5 py-1.5 text-[11px] text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-lg transition-colors border-t border-[#DDD8C9]/40 mt-1 cursor-pointer"
+              className="hidden md:flex w-full items-center justify-center gap-1.5 py-2 text-[11px] font-medium text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] rounded-lg transition-colors cursor-pointer"
               title={t('navigation.collapseSidebar')}
             >
               <ChevronLeft className="w-3.5 h-3.5" />
