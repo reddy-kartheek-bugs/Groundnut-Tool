@@ -34,30 +34,54 @@ export async function getTenants(options?: {
               id: true,
               name: true,
               email: true,
+              phone: true,
+              createdAt: true,
             },
           },
         },
       },
       invitations: {
-        where: { acceptedAt: null },
+        orderBy: { createdAt: 'desc' },
       },
     },
     orderBy: { createdAt: 'desc' },
   })
 
   return tenants.map((t) => {
+    const pendingInvites = t.invitations.filter((i) => !i.acceptedAt)
+    const latestInviteRaw = t.invitations[0] || null
+
+    const latestInvitation = latestInviteRaw
+      ? {
+          id: latestInviteRaw.id,
+          token: latestInviteRaw.token,
+          email: latestInviteRaw.email,
+          name: latestInviteRaw.name,
+          phone: latestInviteRaw.phone,
+          role: latestInviteRaw.role,
+          expiresAt: latestInviteRaw.expiresAt,
+          acceptedAt: latestInviteRaw.acceptedAt,
+          createdAt: latestInviteRaw.createdAt,
+          isExpired: new Date() > latestInviteRaw.expiresAt,
+          isAccepted: Boolean(latestInviteRaw.acceptedAt),
+        }
+      : null
+
     const owners = t.members
       .filter((m) => m.role === 'ADMIN')
       .map((m) => ({
         userId: m.user.id,
         name: m.user.name,
         email: m.user.email,
+        phone: m.user.phone,
+        joinedAt: m.createdAt,
       }))
 
     return {
       id: t.id,
       name: t.name,
       slug: t.slug,
+      phone: t.phone,
       status: t.status,
       rawBagWeightKg: Number(t.rawBagWeightKg),
       processedBagWeightKg: Number(t.processedBagWeightKg),
@@ -66,7 +90,8 @@ export async function getTenants(options?: {
       updatedAt: t.updatedAt,
       membersCount: t.members.length,
       owners,
-      pendingInvitationsCount: t.invitations.length,
+      pendingInvitationsCount: pendingInvites.length,
+      latestInvitation,
     }
   })
 }
@@ -85,15 +110,38 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
               id: true,
               name: true,
               email: true,
+              phone: true,
+              createdAt: true,
             },
           },
         },
       },
-      invitations: true,
+      invitations: {
+        orderBy: { createdAt: 'desc' },
+      },
     },
   })
 
   if (!t) return null
+
+  const pendingInvites = t.invitations.filter((i) => !i.acceptedAt)
+  const latestInviteRaw = t.invitations[0] || null
+
+  const latestInvitation = latestInviteRaw
+    ? {
+        id: latestInviteRaw.id,
+        token: latestInviteRaw.token,
+        email: latestInviteRaw.email,
+        name: latestInviteRaw.name,
+        phone: latestInviteRaw.phone,
+        role: latestInviteRaw.role,
+        expiresAt: latestInviteRaw.expiresAt,
+        acceptedAt: latestInviteRaw.acceptedAt,
+        createdAt: latestInviteRaw.createdAt,
+        isExpired: new Date() > latestInviteRaw.expiresAt,
+        isAccepted: Boolean(latestInviteRaw.acceptedAt),
+      }
+    : null
 
   const owners = t.members
     .filter((m) => m.role === 'ADMIN')
@@ -101,12 +149,15 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
       userId: m.user.id,
       name: m.user.name,
       email: m.user.email,
+      phone: m.user.phone,
+      joinedAt: m.createdAt,
     }))
 
   return {
     id: t.id,
     name: t.name,
     slug: t.slug,
+    phone: t.phone,
     status: t.status,
     rawBagWeightKg: Number(t.rawBagWeightKg),
     processedBagWeightKg: Number(t.processedBagWeightKg),
@@ -115,7 +166,8 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
     updatedAt: t.updatedAt,
     membersCount: t.members.length,
     owners,
-    pendingInvitationsCount: t.invitations.filter((i) => !i.acceptedAt).length,
+    pendingInvitationsCount: pendingInvites.length,
+    latestInvitation,
   }
 }
 
@@ -131,6 +183,8 @@ export async function getTenantInvitations(tenantId: string): Promise<TenantInvi
     id: i.id,
     tenantId: i.tenantId,
     email: i.email,
+    name: i.name,
+    phone: i.phone,
     role: i.role,
     token: i.token,
     expiresAt: i.expiresAt,

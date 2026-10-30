@@ -18,6 +18,7 @@ const createTenantSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'Slug must only contain lowercase letters, numbers, and hyphens'),
   ownerName: z.string().min(2, 'Owner name must be at least 2 characters').max(100),
   ownerEmail: z.string().email('Please provide a valid email address'),
+  ownerPhone: z.string().optional(),
   rawBagWeightKg: z.coerce.number().positive().default(43),
   processedBagWeightKg: z.coerce.number().positive().default(50),
   lowStockThresholdBags: z.coerce.number().int().positive().nullable().optional(),
@@ -43,6 +44,7 @@ export async function createTenantAction(
     slug: (formData.get('slug') as string) || '',
     ownerName: (formData.get('ownerName') as string) || '',
     ownerEmail: (formData.get('ownerEmail') as string) || '',
+    ownerPhone: (formData.get('ownerPhone') as string) || '',
     rawBagWeightKg: formData.get('rawBagWeightKg') || 43,
     processedBagWeightKg: formData.get('processedBagWeightKg') || 50,
     lowStockThresholdBags: formData.get('lowStockThresholdBags') || null,
@@ -59,6 +61,7 @@ export async function createTenantAction(
   const data = parsed.data
   const normalizedSlug = data.slug.toLowerCase().trim()
   const normalizedEmail = data.ownerEmail.toLowerCase().trim()
+  const phone = data.ownerPhone?.trim() || null
 
   try {
     // Check slug collision
@@ -82,6 +85,7 @@ export async function createTenantAction(
         data: {
           name: data.name.trim(),
           slug: normalizedSlug,
+          phone,
           status: TenantStatus.ACTIVE,
           rawBagWeightKg: data.rawBagWeightKg,
           processedBagWeightKg: data.processedBagWeightKg,
@@ -94,6 +98,8 @@ export async function createTenantAction(
         data: {
           tenantId: tenant.id,
           email: normalizedEmail,
+          name: data.ownerName.trim(),
+          phone,
           role: Role.ADMIN,
           token,
           expiresAt,
@@ -305,6 +311,63 @@ export async function createTenantInvitationAction(
   }
 }
 
+/**
+ * Resend/Regenerate an active invitation for a tenant owner.
+ * Creates a fresh 7-day token for the specified tenant's owner email.
+ */
+export async function resendInvitationAction(tenantId: string): Promise<{
+  success?: boolean
+  error?: string
+  invitationUrl?: string
+}> {
+  await requirePlatformAdmin()
+
+  try {
+    const tenant = await db.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        invitations: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    })
+
+    if (!tenant) {
+      return { error: 'Business workspace not found.' }
+    }
+
+    const latestInvite = tenant.invitations[0]
+    if (!latestInvite) {
+      return { error: 'No invitation record found for this workspace.' }
+    }
+
+    const token = crypto.randomBytes(32).toString('hex')
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+
+    await db.tenantInvitation.create({
+      data: {
+        tenantId: tenant.id,
+        email: latestInvite.email,
+        name: latestInvite.name,
+        phone: latestInvite.phone,
+        role: Role.ADMIN,
+        token,
+        expiresAt,
+      },
+    })
+
+    revalidatePath('/platform-admin')
+
+    return {
+      success: true,
+      invitationUrl: `/accept-invitation?token=${token}`,
+    }
+  } catch (error) {
+    console.error('Failed to regenerate invitation:', error)
+    return { error: 'Failed to generate invitation link.' }
+  }
+}
+
 const acceptInvitationSchema = z.object({
   token: z.string().min(10, 'Invalid invitation token'),
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -373,6 +436,7 @@ export async function acceptTenantInvitationAction(
           data: {
             email: normalizedEmail,
             name: name.trim(),
+            phone: invitation.phone || null,
             passwordHash,
             role: invitation.role,
             isActive: true,
@@ -386,6 +450,7 @@ export async function acceptTenantInvitationAction(
           data: {
             name: name.trim(),
             passwordHash,
+            ...(invitation.phone ? { phone: invitation.phone } : {}),
             isActive: true,
             tokenVersion: { increment: 1 },
           },

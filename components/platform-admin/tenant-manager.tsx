@@ -13,6 +13,13 @@ import {
   Loader2,
   Trash2,
   AlertTriangle,
+  Eye,
+  Phone,
+  Mail,
+  Clock,
+  UserCheck,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react'
 import { TenantListItem } from '@/modules/tenants/types'
 import {
@@ -20,6 +27,7 @@ import {
   updateTenantStatusAction,
   updateTenantProfileAction,
   deleteTenantAction,
+  resendInvitationAction,
 } from '@/modules/tenants/actions'
 import { TenantStatus } from '@prisma/client'
 import { cn } from '@/lib/utils'
@@ -41,10 +49,12 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [selectedTenant, setSelectedTenant] = useState<TenantListItem | null>(null)
+  const [viewingTenant, setViewingTenant] = useState<TenantListItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<TenantListItem | null>(null)
   const [copiedToken, setCopiedToken] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [currentTimestamp] = useState(() => Date.now())
 
   // Creation form state
   const [createForm, setCreateForm] = useState({
@@ -52,6 +62,7 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
     slug: '',
     ownerName: '',
     ownerEmail: '',
+    ownerPhone: '',
     rawBagWeightKg: 43,
     processedBagWeightKg: 50,
     lowStockThresholdBags: '',
@@ -121,6 +132,60 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
     })
   }
 
+  const handleResendInvite = (tenantId: string) => {
+    startTransition(async () => {
+      const res = await resendInvitationAction(tenantId)
+      if (res.success && res.invitationUrl) {
+        const fullUrl = `${window.location.origin}${res.invitationUrl}`
+        const token = res.invitationUrl.split('token=')[1] || ''
+        setGeneratedInvite({
+          tenantName: tenants.find((t) => t.id === tenantId)?.name || 'Business Workspace',
+          url: fullUrl,
+        })
+        setFeedback({
+          type: 'success',
+          message: 'New 7-day invitation link generated! You can copy and send it.',
+        })
+
+        setTenants((prev) =>
+          prev.map((t) => {
+            if (t.id === tenantId && t.latestInvitation) {
+              return {
+                ...t,
+                latestInvitation: {
+                  ...t.latestInvitation,
+                  token,
+                  isAccepted: false,
+                  isExpired: false,
+                  expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+                },
+              }
+            }
+            return t
+          })
+        )
+
+        if (viewingTenant && viewingTenant.id === tenantId && viewingTenant.latestInvitation) {
+          setViewingTenant({
+            ...viewingTenant,
+            latestInvitation: {
+              ...viewingTenant.latestInvitation,
+              token,
+              isAccepted: false,
+              isExpired: false,
+              expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            },
+          })
+        }
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res.error || 'Failed to regenerate invitation link.',
+        })
+      }
+    })
+  }
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const fd = new FormData()
@@ -128,6 +193,7 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
     fd.set('slug', createForm.slug)
     fd.set('ownerName', createForm.ownerName)
     fd.set('ownerEmail', createForm.ownerEmail)
+    fd.set('ownerPhone', createForm.ownerPhone)
     fd.set('rawBagWeightKg', String(createForm.rawBagWeightKg))
     fd.set('processedBagWeightKg', String(createForm.processedBagWeightKg))
     if (createForm.lowStockThresholdBags) {
@@ -152,6 +218,7 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
           slug: '',
           ownerName: '',
           ownerEmail: '',
+          ownerPhone: '',
           rawBagWeightKg: 43,
           processedBagWeightKg: 50,
           lowStockThresholdBags: '',
@@ -321,15 +388,29 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="font-medium text-[#283128]">
-                        {t.owners[0]?.name || 'Pending Invite'}
+                      <div className="font-medium text-[#283128] flex items-center gap-1.5">
+                        <span>{t.owners[0]?.name || t.latestInvitation?.name || 'Pending Invite'}</span>
+                        {t.latestInvitation?.isAccepted ? (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded-full border border-emerald-300">
+                            <Check className="w-2.5 h-2.5" />
+                            <span>Active</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded-full border border-amber-300">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>Pending</span>
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-[#65705F]">
-                        {t.owners[0]?.email || `${t.pendingInvitationsCount} invite(s) pending`}
+                        {t.owners[0]?.email || t.latestInvitation?.email || 'N/A'}
                       </div>
-                      <div className="text-[10px] text-[#65705F]/80">
-                        {t.membersCount} active member(s)
-                      </div>
+                      {(t.owners[0]?.phone || t.latestInvitation?.phone || t.phone) && (
+                        <div className="text-[10px] text-[#3F6B3A] font-semibold flex items-center gap-1 mt-0.5">
+                          <Phone className="w-2.5 h-2.5" />
+                          <span>{t.owners[0]?.phone || t.latestInvitation?.phone || t.phone}</span>
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4">
@@ -351,6 +432,16 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingTenant(t)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 text-[#3F6B3A] rounded-lg text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                          title="View customer details, invitation link, and usage"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Details</span>
+                        </button>
+
                         {t.status === 'ACTIVE' ? (
                           <button
                             type="button"
@@ -384,18 +475,6 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                         >
                           <Settings className="w-4 h-4" />
                         </button>
-
-                        {t.id !== 'tenant-primary-001' && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => setDeleteTarget(t)}
-                            className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Delete business workspace"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -492,6 +571,19 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-[#283128] mb-1">
+                  Owner Phone / WhatsApp Number (Optional)
+                </label>
+                <input
+                  type="tel"
+                  placeholder="e.g. +91 9876543210"
+                  value={createForm.ownerPhone}
+                  onChange={(e) => setCreateForm((p) => ({ ...p, ownerPhone: e.target.value }))}
+                  className="w-full text-xs px-3 py-2 bg-white border border-[#DDD8C9] rounded-lg focus:outline-hidden focus:border-[#3F6B3A]"
+                />
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#283128] mb-1">
@@ -553,6 +645,319 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Customer View Details Modal */}
+      {viewingTenant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 bg-[#F7F4EA] border-b border-[#DDD8C9] shrink-0">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-[#3F6B3A] text-white">
+                  <Building2 className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-base text-[#283128] flex items-center gap-2">
+                    <span>{viewingTenant.name}</span>
+                    <span
+                      className={cn(
+                        'text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider',
+                        statusBadgeStyles[viewingTenant.status]
+                      )}
+                    >
+                      {viewingTenant.status}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-[#65705F] font-mono mt-0.5">
+                    slug: {viewingTenant.slug}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingTenant(null)}
+                className="text-[#65705F] hover:text-[#283128] p-1.5 rounded-lg hover:bg-[#DDD8C9]/40 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {/* Customer / Owner Card */}
+              <div className="bg-white border border-[#DDD8C9] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-[#DDD8C9]/60 pb-2.5">
+                  <h4 className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-[#3F6B3A]" />
+                    <span>Customer & Account Contact</span>
+                  </h4>
+                  <span className="text-[11px] font-semibold text-[#65705F]">
+                    Role: Business Owner
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-[11px] text-[#65705F] block font-medium">Customer Name</span>
+                    <span className="font-bold text-[#283128] text-sm">
+                      {viewingTenant.owners[0]?.name || viewingTenant.latestInvitation?.name || 'Onboarding Contact'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] text-[#65705F] block font-medium">Login Email</span>
+                    <span className="font-medium text-[#283128] flex items-center gap-1 mt-0.5">
+                      <Mail className="w-3.5 h-3.5 text-[#65705F]" />
+                      <a
+                        href={`mailto:${viewingTenant.owners[0]?.email || viewingTenant.latestInvitation?.email}`}
+                        className="hover:underline text-[#3F6B3A]"
+                      >
+                        {viewingTenant.owners[0]?.email || viewingTenant.latestInvitation?.email || 'N/A'}
+                      </a>
+                    </span>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <span className="text-[11px] text-[#65705F] block font-medium">Phone / WhatsApp Number</span>
+                    {viewingTenant.owners[0]?.phone || viewingTenant.latestInvitation?.phone || viewingTenant.phone ? (
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="font-semibold text-[#283128] flex items-center gap-1">
+                          <Phone className="w-3.5 h-3.5 text-[#3F6B3A]" />
+                          <span>{viewingTenant.owners[0]?.phone || viewingTenant.latestInvitation?.phone || viewingTenant.phone}</span>
+                        </span>
+                        <a
+                          href={`https://wa.me/${(viewingTenant.owners[0]?.phone || viewingTenant.latestInvitation?.phone || viewingTenant.phone || '').replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-semibold border border-emerald-300 transition-colors"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>Message on WhatsApp</span>
+                        </a>
+                      </div>
+                    ) : (
+                      <span className="text-[#65705F] italic">No phone number recorded</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Login Invitation & Usage Status Card */}
+              {(() => {
+                const isAccepted = Boolean(viewingTenant.owners.length > 0 || viewingTenant.latestInvitation?.isAccepted)
+                const joinedDate = viewingTenant.owners[0]?.joinedAt || viewingTenant.latestInvitation?.acceptedAt
+                const inviteUrl = viewingTenant.latestInvitation?.token
+                  ? `${typeof window !== 'undefined' ? window.location.origin : ''}/accept-invitation?token=${viewingTenant.latestInvitation.token}`
+                  : null
+
+                if (isAccepted) {
+                  const daysActive = joinedDate
+                    ? Math.max(0, Math.floor((currentTimestamp - new Date(joinedDate).getTime()) / (1000 * 60 * 60 * 24)))
+                    : 0
+
+                  return (
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between border-b border-emerald-200/80 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                          <h4 className="text-xs font-bold text-emerald-900 uppercase tracking-wider">
+                            Active Customer (Invitation Accepted)
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
+                          {daysActive === 0 ? 'Joined Today' : `Using for ${daysActive} day${daysActive > 1 ? 's' : ''}`}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <span className="text-[11px] text-emerald-800 block font-medium">Using System Since</span>
+                          <span className="font-bold text-emerald-950 text-sm flex items-center gap-1.5 mt-0.5">
+                            <Clock className="w-3.5 h-3.5 text-emerald-700" />
+                            {joinedDate
+                              ? new Date(joinedDate).toLocaleDateString('en-IN', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : 'Active'}
+                          </span>
+                        </div>
+
+                        <div>
+                          <span className="text-[11px] text-emerald-800 block font-medium">Onboarded Members</span>
+                          <span className="font-bold text-emerald-950 text-sm mt-0.5 block">
+                            {viewingTenant.membersCount} active user{viewingTenant.membersCount === 1 ? '' : 's'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-emerald-800 leading-relaxed bg-emerald-100/60 p-2.5 rounded-lg border border-emerald-200">
+                        Customer has successfully completed account onboarding and has active, isolated access to purchases, inventory, sales, milling operations, and reports.
+                      </p>
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="bg-amber-50/80 border border-amber-300 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-amber-700" />
+                        <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
+                          Invitation Pending Acceptance
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
+                        Awaiting First Sign-In
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-amber-900 leading-relaxed">
+                      The customer has been provisioned but has not activated their login yet. Share the invitation link below with them to set up their password.
+                    </p>
+
+                    {inviteUrl ? (
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-bold text-amber-900">
+                          Direct Customer Login Invitation Link:
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={inviteUrl}
+                            className="w-full text-xs font-mono px-3 py-2 bg-white border border-amber-300 rounded-lg text-amber-950 select-all"
+                            onClick={(e) => (e.target as HTMLInputElement).select()}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(inviteUrl)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition-colors shadow-2xs"
+                          >
+                            {copiedToken === inviteUrl ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy Link</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-amber-800">
+                          <span>
+                            {viewingTenant.latestInvitation?.expiresAt
+                              ? `Valid until: ${new Date(viewingTenant.latestInvitation.expiresAt).toLocaleDateString('en-IN', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}`
+                              : 'Expires in 7 days'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleResendInvite(viewingTenant.id)}
+                            className="inline-flex items-center gap-1 text-amber-900 font-bold hover:underline cursor-pointer"
+                          >
+                            <RefreshCw className={cn('w-3 h-3', isPending && 'animate-spin')} />
+                            <span>Regenerate Fresh 7-Day Link</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs text-amber-800 italic">No active invite token found.</span>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleResendInvite(viewingTenant.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-700 text-white rounded-lg text-xs font-semibold cursor-pointer hover:bg-amber-800 shadow-2xs"
+                        >
+                          <RefreshCw className={cn('w-3.5 h-3.5', isPending && 'animate-spin')} />
+                          <span>Generate Fresh Invitation</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+
+              {/* Workspace Bag Standards & Alert Thresholds */}
+              <div className="bg-white border border-[#DDD8C9] rounded-xl p-4 space-y-2.5">
+                <h4 className="text-xs font-bold text-[#283128] uppercase tracking-wider">
+                  Workspace Standards & Rules
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-2.5 bg-[#F7F4EA] rounded-lg">
+                    <span className="text-[10px] text-[#65705F] block font-semibold">Raw Groundnut Ref</span>
+                    <span className="font-bold text-[#3F6B3A] text-sm">
+                      {viewingTenant.rawBagWeightKg} KG / bag
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#F7F4EA] rounded-lg">
+                    <span className="text-[10px] text-[#65705F] block font-semibold">Processed Kernel Ref</span>
+                    <span className="font-bold text-[#C8943D] text-sm">
+                      {viewingTenant.processedBagWeightKg} KG / bag
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#F7F4EA] rounded-lg col-span-2 sm:col-span-1">
+                    <span className="text-[10px] text-[#65705F] block font-semibold">Low Stock Threshold</span>
+                    <span className="font-bold text-[#283128] text-sm">
+                      {viewingTenant.lowStockThresholdBags ? `${viewingTenant.lowStockThresholdBags} Bags` : 'Not Set'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Discreet Workspace Deletion Zone */}
+              <div className="pt-2 border-t border-[#DDD8C9]/80 flex items-center justify-between text-xs">
+                {viewingTenant.id === 'tenant-primary-001' ? (
+                  <span className="text-[11px] text-[#65705F] italic">
+                    Primary business organization (protected from deletion)
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-[11px] text-[#65705F]">
+                      Danger zone:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = viewingTenant
+                        setViewingTenant(null)
+                        setDeleteTarget(target)
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-rose-700 hover:text-white hover:bg-rose-600 rounded-lg text-xs font-semibold transition-colors cursor-pointer border border-rose-200"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Workspace</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3 bg-[#F7F4EA] border-t border-[#DDD8C9] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewingTenant(null)}
+                className="px-4 py-2 text-xs font-semibold text-[#283128] bg-white border border-[#DDD8C9] hover:bg-[#DDD8C9]/20 rounded-xl transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

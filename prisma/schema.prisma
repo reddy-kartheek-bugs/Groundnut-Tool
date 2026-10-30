@@ -126,6 +126,7 @@ model Tenant {
   id                    String       @id @default(cuid())
   name                  String
   slug                  String       @unique
+  phone                 String?
   status                TenantStatus @default(ACTIVE)
   rawBagWeightKg        Decimal      @default(43) @map("raw_bag_weight_kg") @db.Decimal(6, 2)
   processedBagWeightKg  Decimal      @default(50) @map("processed_bag_weight_kg") @db.Decimal(6, 2)
@@ -184,6 +185,7 @@ model TenantInvitation {
   tenantId   String   @map("tenant_id")
   email      String
   name       String?
+  phone      String?
   role       Role     @default(ADMIN)
   token      String   @unique
   expiresAt  DateTime @map("expires_at")
@@ -202,6 +204,7 @@ model User {
   email           String   @unique
   passwordHash    String   @map("password_hash")
   name            String
+  phone           String?
   role            Role     @default(ADMIN)
   isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
   isActive        Boolean  @default(true) @map("is_active")
