@@ -20,6 +20,8 @@ import {
   Scale,
   Settings,
   Trash2,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { SafeUser } from '@/modules/users/queries'
 import {
@@ -30,6 +32,7 @@ import {
   deleteUserAction,
   UserActionState,
 } from '@/modules/users/actions'
+import { generatePasswordResetLinkAction } from '@/modules/auth/password-reset'
 
 interface UsersClientViewProps {
   users: SafeUser[]
@@ -76,6 +79,9 @@ export function UsersClientView({
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
+  const [resetLink, setResetLink] = useState<string | null>(null)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false)
 
   // Derived counts
   const totalUsers = users.length
@@ -113,7 +119,22 @@ export function UsersClientView({
     setFormError(null)
     setFormSuccess(null)
     setShowNewPassword(false)
+    setResetLink(null)
+    setCopiedLink(false)
     setIsResetPasswordOpen(true)
+  }
+
+  const handleGenerateLink = async () => {
+    if (!selectedUser) return
+    setIsGeneratingLink(true)
+    setFormError(null)
+    const res = await generatePasswordResetLinkAction(selectedUser.id)
+    setIsGeneratingLink(false)
+    if (res.success && res.resetUrl) {
+      setResetLink(`${window.location.origin}${res.resetUrl}`)
+    } else {
+      setFormError(res.error || 'Failed to generate reset link.')
+    }
   }
 
   const openDisableConfirmModal = (user: SafeUser) => {
@@ -963,6 +984,51 @@ export function UsersClientView({
                   placeholder="Re-type new password"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                 />
+              </div>
+
+              {/* Or Send Link via WhatsApp/SMS */}
+              <div className="pt-2 border-t border-[#DDD8C9] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#283128]">Prefer sending a link?</span>
+                  <button
+                    type="button"
+                    disabled={isGeneratingLink}
+                    onClick={handleGenerateLink}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 text-[#3F6B3A] rounded-lg text-xs font-semibold cursor-pointer border border-[#3F6B3A]/20 transition-colors"
+                  >
+                    {isGeneratingLink ? <Loader2 className="w-3 h-3 animate-spin" /> : <KeyRound className="w-3 h-3" />}
+                    <span>Generate Reset Link (24h)</span>
+                  </button>
+                </div>
+
+                {resetLink && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-2 animate-in fade-in">
+                    <span className="text-[11px] font-bold text-amber-900 block">
+                      Share this link with {selectedUser.name}:
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={resetLink}
+                        className="w-full text-xs font-mono px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-amber-950 select-all"
+                        onClick={(e) => (e.target as HTMLInputElement).select()}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(resetLink)
+                          setCopiedLink(true)
+                          setTimeout(() => setCopiedLink(false), 2000)
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
+                      >
+                        {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedLink ? 'Copied!' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Buttons */}
