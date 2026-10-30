@@ -19,6 +19,7 @@ import {
   EyeOff,
   Scale,
   Settings,
+  Trash2,
 } from 'lucide-react'
 import { SafeUser } from '@/modules/users/queries'
 import {
@@ -26,6 +27,7 @@ import {
   updateUserAction,
   resetPasswordAction,
   toggleUserStatusAction,
+  deleteUserAction,
   UserActionState,
 } from '@/modules/users/actions'
 
@@ -47,6 +49,7 @@ export function UsersClientView({
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false)
   const [isDisableConfirmOpen, setIsDisableConfirmOpen] = useState(false)
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
 
   // Selected user for Edit / Reset Password / Status Toggle
   const [selectedUser, setSelectedUser] = useState<SafeUser | null>(null)
@@ -117,6 +120,29 @@ export function UsersClientView({
     setSelectedUser(user)
     setFormError(null)
     setIsDisableConfirmOpen(true)
+  }
+
+  const openDeleteConfirmModal = (user: SafeUser) => {
+    setSelectedUser(user)
+    setFormError(null)
+    setIsDeleteConfirmOpen(true)
+  }
+
+  const handleDeleteUser = async () => {
+    if (!selectedUser) return
+    setFormLoading(true)
+    setFormError(null)
+
+    const res = await deleteUserAction(selectedUser.id)
+    setFormLoading(false)
+
+    if (res.error) {
+      setFormError(res.error)
+    } else {
+      setUsers((prev) => prev.filter((u) => u.id !== selectedUser.id))
+      setIsDeleteConfirmOpen(false)
+      setFormSuccess(`User ${selectedUser.name} (${selectedUser.email}) was removed from your business workspace.`)
+    }
   }
 
   // Handle Create User Submit
@@ -526,6 +552,17 @@ export function UsersClientView({
                               title="Enable user access"
                             >
                               <Unlock className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {!isCurrentUser && !isLastAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => openDeleteConfirmModal(u)}
+                              className="p-1.5 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
+                              title="Delete user"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -993,6 +1030,76 @@ export function UsersClientView({
               >
                 {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirm Disable Account</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 5. DELETE CONFIRMATION MODAL */}
+      {/* ========================================================================= */}
+      {isDeleteConfirmOpen && selectedUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-[#FFFDF7] border border-rose-200 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden p-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-sm text-[#283128]">
+                  Delete User: {selectedUser.name}?
+                </h3>
+                <span className="text-xs text-[#65705F] block font-mono">{selectedUser.email}</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#283128] leading-relaxed">
+              Are you sure you want to permanently remove <strong>{selectedUser.name}</strong> from your business workspace?
+            </p>
+
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <span>⚠️ Immediate Access Revocation</span>
+              </p>
+              <p className="text-[11px] leading-snug">
+                The user will be immediately logged out and will no longer be able to log in to your business. Historical transaction records created by them will be preserved in audit logs.
+              </p>
+            </div>
+
+            {formError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DDD8C9]/60">
+              <button
+                type="button"
+                disabled={formLoading}
+                onClick={() => setIsDeleteConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#65705F] hover:bg-[#F7F4EA] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={formLoading}
+                onClick={handleDeleteUser}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                {formLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete User</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

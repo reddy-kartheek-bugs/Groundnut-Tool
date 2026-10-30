@@ -436,3 +436,116 @@ export async function acceptTenantInvitationAction(
     return { error: 'Failed to activate your account. Please try again.' }
   }
 }
+
+/**
+ * Permanently deletes a business tenant and cascades all associated isolated records.
+ * Strictly restricted to Platform Administrators.
+ * Guarded against deleting the primary business tenant ('tenant-primary-001').
+ */
+export async function deleteTenantAction(tenantId: string): Promise<{ success?: boolean; error?: string }> {
+  let admin
+  try {
+    admin = await requirePlatformAdmin()
+  } catch {
+    return { error: 'Unauthorized: Platform Administrator privileges required.' }
+  }
+
+  if (tenantId === 'tenant-primary-001') {
+    return { error: 'The primary business workspace (Sri Venkateswara Groundnut Traders) is permanently protected and cannot be deleted.' }
+  }
+
+  try {
+    const tenant = await db.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        members: {
+          select: { userId: true },
+        },
+      },
+    })
+
+    if (!tenant) {
+      return { error: 'Business workspace not found.' }
+    }
+
+    const tenantMemberUserIds = tenant.members.map((m) => m.userId)
+
+    await db.$transaction(async (tx) => {
+      // 1. Audit logs & alerts
+      await tx.auditLog.deleteMany({ where: { tenantId } })
+      await tx.businessAlert.deleteMany({ where: { tenantId } })
+
+      // 2. Market prices & stock ledger
+      await tx.marketPrice.deleteMany({ where: { tenantId } })
+      await tx.salesReturn.deleteMany({ where: { tenantId } })
+      await tx.stockAdjustment.deleteMany({ where: { tenantId } })
+      await tx.stockMovement.deleteMany({ where: { tenantId } })
+
+      // 3. Operating expenses
+      await tx.expensePayment.deleteMany({ where: { tenantId } })
+      await tx.expense.deleteMany({ where: { tenantId } })
+
+      // 4. Workforce
+      await tx.workerPayment.deleteMany({ where: { tenantId } })
+      await tx.worker.deleteMany({ where: { tenantId } })
+
+      // 5. Sales
+      await tx.salePayment.deleteMany({ where: { tenantId } })
+      await tx.saleItem.deleteMany({ where: { tenantId } })
+      await tx.sale.deleteMany({ where: { tenantId } })
+
+      // 6. Tasks
+      await tx.task.deleteMany({ where: { tenantId } })
+
+      // 7. Purchases & Processing
+      await tx.purchasePayment.deleteMany({ where: { tenantId } })
+      await tx.processingOutput.deleteMany({ where: { tenantId } })
+      await tx.processing.deleteMany({ where: { tenantId } })
+      await tx.stock.deleteMany({ where: { tenantId } })
+      await tx.purchase.deleteMany({ where: { tenantId } })
+      await tx.procurementTrip.deleteMany({ where: { tenantId } })
+
+      // 8. Storage Locations & Contacts
+      await tx.storageLocation.deleteMany({ where: { tenantId } })
+      await tx.contact.deleteMany({ where: { tenantId } })
+
+      // 9. Invitations & Members
+      await tx.tenantInvitation.deleteMany({ where: { tenantId } })
+      await tx.tenantMember.deleteMany({ where: { tenantId } })
+
+      // 10. Clean up orphaned users that don't belong to any other tenant and are not platform admin
+      for (const uid of tenantMemberUserIds) {
+        const remainingMemberships = await tx.tenantMember.count({
+          where: { userId: uid },
+        })
+        if (remainingMemberships === 0) {
+          const userRec = await tx.user.findUnique({ where: { id: uid }, select: { isPlatformAdmin: true } })
+          if (userRec && !userRec.isPlatformAdmin) {
+            await tx.user.delete({ where: { id: uid } }).catch(() => {})
+          }
+        }
+      }
+
+      // 11. Delete Tenant
+      await tx.tenant.delete({ where: { id: tenantId } })
+
+      // 12. Record platform-level audit log under primary tenant
+      await recordAuditLog({
+        tenantId: 'tenant-primary-001',
+        actor: { id: admin.userId, name: admin.name, email: admin.email, role: 'ADMIN' },
+        action: 'DELETE',
+        entityType: 'TENANT',
+        entityId: tenant.id,
+        entityCode: tenant.slug,
+        description: `Business workspace "${tenant.name}" (${tenant.slug}) permanently deleted by Platform Admin ${admin.name}.`,
+      }, tx)
+    })
+
+    revalidatePath('/platform-admin')
+
+    return { success: true }
+  } catch (error) {
+    console.error('Failed to delete tenant workspace:', error)
+    return { error: 'Failed to delete business workspace. Please check foreign relations and try again.' }
+  }
+}

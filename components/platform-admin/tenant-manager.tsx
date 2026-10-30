@@ -11,12 +11,15 @@ import {
   Settings,
   X,
   Loader2,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react'
 import { TenantListItem } from '@/modules/tenants/types'
 import {
   createTenantAction,
   updateTenantStatusAction,
   updateTenantProfileAction,
+  deleteTenantAction,
 } from '@/modules/tenants/actions'
 import { TenantStatus } from '@prisma/client'
 import { cn } from '@/lib/utils'
@@ -38,6 +41,7 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [selectedTenant, setSelectedTenant] = useState<TenantListItem | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<TenantListItem | null>(null)
   const [copiedToken, setCopiedToken] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -90,6 +94,28 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
         setFeedback({
           type: 'error',
           message: res.error || 'Failed to update tenant status.',
+        })
+      }
+    })
+  }
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return
+    const targetId = deleteTarget.id
+    const targetName = deleteTarget.name
+    startTransition(async () => {
+      const res = await deleteTenantAction(targetId)
+      if (res.success) {
+        setTenants((prev) => prev.filter((t) => t.id !== targetId))
+        setFeedback({
+          type: 'success',
+          message: `Business workspace "${targetName}" and its isolated data were permanently deleted.`,
+        })
+        setDeleteTarget(null)
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res.error || 'Failed to delete workspace.',
         })
       }
     })
@@ -358,6 +384,18 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                         >
                           <Settings className="w-4 h-4" />
                         </button>
+
+                        {t.id !== 'tenant-primary-001' && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => setDeleteTarget(t)}
+                            className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete business workspace"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -641,6 +679,56 @@ export default function TenantManager({ initialTenants }: TenantManagerProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-[#FFFDF7] border border-rose-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#283128]">Delete Business Workspace</h3>
+                <p className="text-xs text-[#65705F]">Permanent deletion</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#283128] leading-relaxed">
+              Are you sure you want to permanently delete <strong className="text-rose-700 font-bold">{deleteTarget.name}</strong> (<code className="font-mono text-[11px] bg-[#F7F4EA] px-1 py-0.5 rounded border border-[#DDD8C9]">{deleteTarget.slug}</code>)?
+            </p>
+
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <span>⚠️ Warning: Irreversible Action</span>
+              </p>
+              <p className="text-[11px] leading-snug">
+                All data under this business (inventory, purchases, sales, contacts, payments, and member logins) will be permanently purged from the database.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-[#DDD8C9] hover:bg-[#F7F4EA] text-xs font-semibold text-[#283128] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+              >
+                {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                <span>Delete Workspace</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

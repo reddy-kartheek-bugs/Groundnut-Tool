@@ -427,3 +427,82 @@ export async function resetPasswordAction(
     return { error: 'An unexpected error occurred while resetting the password.' }
   }
 }
+
+/**
+ * Delete a user from this organization (Admin-only).
+ * Prevents deleting your own account or the last active admin.
+ */
+export async function deleteUserAction(userId: string): Promise<{ success: boolean; error?: string }> {
+  let context
+  try {
+    context = await requireTenantAdmin()
+  } catch {
+    return { success: false, error: 'Unauthorized: Administrator privileges required.' }
+  }
+
+  if (context.userId === userId) {
+    return { success: false, error: 'Self-Protection Guard: You cannot delete your own account.' }
+  }
+
+  try {
+    const membership = await db.tenantMember.findFirst({
+      where: { userId, tenantId: context.tenantId },
+    })
+
+    if (!membership) {
+      return { success: false, error: 'User is not a member of your business workspace.' }
+    }
+
+    if (membership.role === 'ADMIN') {
+      const activeAdminCount = await getActiveAdminCount()
+      if (activeAdminCount <= 1) {
+        return {
+          success: false,
+          error: 'Self-Protection Guard: Cannot delete the last active Administrator account.',
+        }
+      }
+    }
+
+    const targetUser = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, isPlatformAdmin: true },
+    })
+
+    if (!targetUser) {
+      return { success: false, error: 'User not found.' }
+    }
+
+    await db.$transaction(async (tx) => {
+      // Remove tenant membership
+      await tx.tenantMember.deleteMany({
+        where: { userId, tenantId: context.tenantId },
+      })
+
+      // If user has no other tenant memberships and is not a platform admin, delete user record
+      const remainingCount = await tx.tenantMember.count({
+        where: { userId },
+      })
+
+      if (remainingCount === 0 && !targetUser.isPlatformAdmin) {
+        await tx.user.delete({ where: { id: userId } }).catch(() => {})
+      }
+
+      await recordAuditLog({
+        tenantId: context.tenantId,
+        actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
+        action: 'DELETE',
+        entityType: 'USER',
+        entityId: userId,
+        entityCode: targetUser.email,
+        description: `User "${targetUser.name}" (${targetUser.email}) removed from business workspace by ${context.userName}.`,
+      }, tx)
+    })
+
+    safeRevalidate('/settings/users')
+
+    return { success: true }
+  } catch (error) {
+    console.error('Failed to delete user:', error)
+    return { success: false, error: 'Failed to delete user. Please try again.' }
+  }
+}
