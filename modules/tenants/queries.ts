@@ -34,7 +34,6 @@ export async function getTenants(options?: {
               id: true,
               name: true,
               email: true,
-              phone: true,
               createdAt: true,
             },
           },
@@ -73,7 +72,7 @@ export async function getTenants(options?: {
         userId: m.user.id,
         name: m.user.name,
         email: m.user.email,
-        phone: m.user.phone,
+        phone: t.phone || latestInvitation?.phone || null,
         joinedAt: m.createdAt,
       }))
 
@@ -110,7 +109,6 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
               id: true,
               name: true,
               email: true,
-              phone: true,
               createdAt: true,
             },
           },
@@ -149,7 +147,7 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
       userId: m.user.id,
       name: m.user.name,
       email: m.user.email,
-      phone: m.user.phone,
+      phone: t.phone || latestInvitation?.phone || null,
       joinedAt: m.createdAt,
     }))
 
