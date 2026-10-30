@@ -81,29 +81,31 @@ export async function createTenantAction(
 
     const result = await db.$transaction(async (tx) => {
       // 1. Create Tenant
+      const tenantData: Record<string, unknown> = {
+        name: data.name.trim(),
+        slug: normalizedSlug,
+        phone,
+        status: TenantStatus.ACTIVE,
+        rawBagWeightKg: data.rawBagWeightKg,
+        processedBagWeightKg: data.processedBagWeightKg,
+        lowStockThresholdBags: data.lowStockThresholdBags || null,
+      }
       const tenant = await tx.tenant.create({
-        data: {
-          name: data.name.trim(),
-          slug: normalizedSlug,
-          phone,
-          status: TenantStatus.ACTIVE,
-          rawBagWeightKg: data.rawBagWeightKg,
-          processedBagWeightKg: data.processedBagWeightKg,
-          lowStockThresholdBags: data.lowStockThresholdBags || null,
-        },
+        data: tenantData as unknown as Parameters<typeof tx.tenant.create>[0]['data'],
       })
 
       // 2. Create Initial Owner Invitation
+      const inviteData: Record<string, unknown> = {
+        tenantId: tenant.id,
+        email: normalizedEmail,
+        name: data.ownerName.trim(),
+        phone,
+        role: Role.ADMIN,
+        token,
+        expiresAt,
+      }
       const invitation = await tx.tenantInvitation.create({
-        data: {
-          tenantId: tenant.id,
-          email: normalizedEmail,
-          name: data.ownerName.trim(),
-          phone,
-          role: Role.ADMIN,
-          token,
-          expiresAt,
-        },
+        data: inviteData as unknown as Parameters<typeof tx.tenantInvitation.create>[0]['data'],
       })
 
       // 3. Create Default Storage Locations for the new tenant
@@ -344,16 +346,19 @@ export async function resendInvitationAction(tenantId: string): Promise<{
     const token = crypto.randomBytes(32).toString('hex')
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 
+    const latestInvitePhone = (latestInvite as unknown as { phone?: string | null })?.phone || null
+    const resendInviteData: Record<string, unknown> = {
+      tenantId: tenant.id,
+      email: latestInvite.email,
+      name: latestInvite.name,
+      phone: latestInvitePhone,
+      role: Role.ADMIN,
+      token,
+      expiresAt,
+    }
+
     await db.tenantInvitation.create({
-      data: {
-        tenantId: tenant.id,
-        email: latestInvite.email,
-        name: latestInvite.name,
-        phone: latestInvite.phone,
-        role: Role.ADMIN,
-        token,
-        expiresAt,
-      },
+      data: resendInviteData as unknown as Parameters<typeof db.tenantInvitation.create>[0]['data'],
     })
 
     revalidatePath('/platform-admin')
@@ -431,29 +436,33 @@ export async function acceptTenantInvitationAction(
         where: { email: normalizedEmail },
       })
 
+      const invitePhone = (invitation as unknown as { phone?: string | null })?.phone || null
+
       if (!user) {
+        const userData: Record<string, unknown> = {
+          email: normalizedEmail,
+          name: name.trim(),
+          phone: invitePhone,
+          passwordHash,
+          role: invitation.role,
+          isActive: true,
+          tokenVersion: 1,
+        }
         user = await tx.user.create({
-          data: {
-            email: normalizedEmail,
-            name: name.trim(),
-            phone: invitation.phone || null,
-            passwordHash,
-            role: invitation.role,
-            isActive: true,
-            tokenVersion: 1,
-          },
+          data: userData as unknown as Parameters<typeof tx.user.create>[0]['data'],
         })
       } else {
         // Update password and ensure active
+        const userUpdateData: Record<string, unknown> = {
+          name: name.trim(),
+          passwordHash,
+          ...(invitePhone ? { phone: invitePhone } : {}),
+          isActive: true,
+          tokenVersion: { increment: 1 },
+        }
         user = await tx.user.update({
           where: { id: user.id },
-          data: {
-            name: name.trim(),
-            passwordHash,
-            ...(invitation.phone ? { phone: invitation.phone } : {}),
-            isActive: true,
-            tokenVersion: { increment: 1 },
-          },
+          data: userUpdateData as unknown as Parameters<typeof tx.user.update>[0]['data'],
         })
       }
 

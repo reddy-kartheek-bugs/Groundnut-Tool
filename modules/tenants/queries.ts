@@ -1,7 +1,47 @@
 import { db } from '@/lib/db'
 import { requirePlatformAdmin } from '@/lib/tenant'
-import { TenantStatus } from '@prisma/client'
+import { TenantStatus, Role } from '@prisma/client'
 import { TenantListItem, TenantInvitationItem } from './types'
+
+interface RawInvitationRecord {
+  id: string
+  tenantId?: string
+  token: string
+  email: string
+  name: string | null
+  phone: string | null
+  role: Role
+  expiresAt: Date
+  acceptedAt: Date | null
+  createdAt: Date
+}
+
+interface RawMemberRecord {
+  role: Role
+  createdAt: Date
+  user: {
+    id: string
+    name: string
+    email: string
+    phone?: string | null
+    createdAt: Date
+  }
+}
+
+interface RawTenantRecord {
+  id: string
+  name: string
+  slug: string
+  phone: string | null
+  status: TenantStatus
+  rawBagWeightKg: unknown
+  processedBagWeightKg: unknown
+  lowStockThresholdBags: number | null
+  createdAt: Date
+  updatedAt: Date
+  members: RawMemberRecord[]
+  invitations: RawInvitationRecord[]
+}
 
 export async function getTenants(options?: {
   search?: string
@@ -46,7 +86,7 @@ export async function getTenants(options?: {
     orderBy: { createdAt: 'desc' },
   })
 
-  return tenants.map((t) => {
+  return (tenants as unknown as RawTenantRecord[]).map((t) => {
     const pendingInvites = t.invitations.filter((i) => !i.acceptedAt)
     const latestInviteRaw = t.invitations[0] || null
 
@@ -72,7 +112,7 @@ export async function getTenants(options?: {
         userId: m.user.id,
         name: m.user.name,
         email: m.user.email,
-        phone: t.phone || latestInvitation?.phone || null,
+        phone: m.user.phone || t.phone || latestInvitation?.phone || null,
         joinedAt: m.createdAt,
       }))
 
@@ -98,7 +138,7 @@ export async function getTenants(options?: {
 export async function getTenantById(id: string): Promise<TenantListItem | null> {
   await requirePlatformAdmin()
 
-  const t = await db.tenant.findUnique({
+  const tRaw = await db.tenant.findUnique({
     where: { id },
     include: {
       members: {
@@ -120,8 +160,9 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
     },
   })
 
-  if (!t) return null
+  if (!tRaw) return null
 
+  const t = tRaw as unknown as RawTenantRecord
   const pendingInvites = t.invitations.filter((i) => !i.acceptedAt)
   const latestInviteRaw = t.invitations[0] || null
 
@@ -147,7 +188,7 @@ export async function getTenantById(id: string): Promise<TenantListItem | null> 
       userId: m.user.id,
       name: m.user.name,
       email: m.user.email,
-      phone: t.phone || latestInvitation?.phone || null,
+      phone: m.user.phone || t.phone || latestInvitation?.phone || null,
       joinedAt: m.createdAt,
     }))
 
@@ -177,9 +218,9 @@ export async function getTenantInvitations(tenantId: string): Promise<TenantInvi
     orderBy: { createdAt: 'desc' },
   })
 
-  return invitations.map((i) => ({
+  return (invitations as unknown as RawInvitationRecord[]).map((i) => ({
     id: i.id,
-    tenantId: i.tenantId,
+    tenantId: i.tenantId || tenantId,
     email: i.email,
     name: i.name,
     phone: i.phone,
@@ -192,7 +233,7 @@ export async function getTenantInvitations(tenantId: string): Promise<TenantInvi
 }
 
 export async function getInvitationByToken(token: string) {
-  const invitation = await db.tenantInvitation.findUnique({
+  const invitationRaw = await db.tenantInvitation.findUnique({
     where: { token },
     include: {
       tenant: {
@@ -206,7 +247,16 @@ export async function getInvitationByToken(token: string) {
     },
   })
 
-  if (!invitation) return null
+  if (!invitationRaw) return null
+
+  const invitation = invitationRaw as unknown as RawInvitationRecord & {
+    tenant: {
+      id: string
+      name: string
+      slug: string
+      status: TenantStatus
+    }
+  }
 
   const isExpired = new Date() > invitation.expiresAt
   const isUsed = Boolean(invitation.acceptedAt)
@@ -214,6 +264,8 @@ export async function getInvitationByToken(token: string) {
   return {
     id: invitation.id,
     email: invitation.email,
+    name: invitation.name,
+    phone: invitation.phone,
     role: invitation.role,
     tenant: invitation.tenant,
     isExpired,
