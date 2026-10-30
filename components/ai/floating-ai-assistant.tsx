@@ -26,7 +26,6 @@ import { cn } from '@/lib/utils'
 interface FloatingAIAssistantProps {
   userRole?: 'ADMIN' | 'DATA_ENTRY'
   userName?: string
-  isSidebarCollapsed?: boolean
 }
 
 function generateClientMessageId(prefix: string): string {
@@ -36,7 +35,6 @@ function generateClientMessageId(prefix: string): string {
 export default function FloatingAIAssistant({
   userRole = 'ADMIN',
   userName,
-  isSidebarCollapsed = false,
 }: FloatingAIAssistantProps) {
   const pathname = usePathname()
   const { t } = useTranslation()
@@ -245,16 +243,13 @@ export default function FloatingAIAssistant({
 
   return (
     <>
-      {/* Floating Action Button - Positioned on Bottom-Left */}
+      {/* Floating Action Button - Positioned on Bottom-Right */}
       <div
-        className={cn(
-          'fixed z-40 transition-all duration-300 ease-in-out',
-          'bottom-6 left-4',
-          isSidebarCollapsed ? 'md:left-20' : 'md:left-72'
-        )}
+        className="fixed z-40 transition-all duration-300 ease-in-out bottom-6 right-6"
         style={{
           position: 'fixed',
           bottom: '1.5rem',
+          right: '1.5rem',
           zIndex: 40,
         }}
       >
@@ -287,7 +282,7 @@ export default function FloatingAIAssistant({
         </button>
       </div>
 
-      {/* Expandable Chat Panel - Anchored to Bottom-Left */}
+      {/* Expandable Chat Panel - Anchored to Bottom-Right */}
       {isOpen && (
         <div
           ref={panelRef}
@@ -297,12 +292,14 @@ export default function FloatingAIAssistant({
           className={cn(
             'fixed z-50 flex flex-col bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-2xl overflow-hidden transition-all duration-300 ease-out',
             // Mobile: responsive bottom sheet
-            'inset-x-2 bottom-20 top-16 sm:inset-auto sm:top-auto sm:bottom-22',
-            // Desktop: anchored on bottom-left next to the sidebar
-            isSidebarCollapsed ? 'md:left-20' : 'md:left-72',
+            'inset-x-2 bottom-20 top-16 sm:inset-auto sm:top-auto sm:bottom-22 sm:right-6',
             // Desktop dimensions: ~420px wide, ~600px tall, respecting viewport
             'sm:w-[420px] sm:h-[600px] sm:max-h-[calc(100vh-7.5rem)] sm:max-w-[calc(100vw-5rem)]'
           )}
+          style={{
+            position: 'fixed',
+            zIndex: 50,
+          }}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-[#F7F4EA] border-b border-[#DDD8C9] select-none">

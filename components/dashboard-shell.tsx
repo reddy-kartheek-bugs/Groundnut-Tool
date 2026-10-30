@@ -497,7 +497,6 @@ export default function DashboardShell({
       <FloatingAIAssistant
         userRole={userRole}
         userName={userName}
-        isSidebarCollapsed={isSidebarCollapsed}
       />
     </div>
   )
