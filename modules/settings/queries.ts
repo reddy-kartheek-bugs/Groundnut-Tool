@@ -65,3 +65,27 @@ export async function getLowStockThresholdBags(): Promise<number | null> {
     return null
   }
 }
+
+export async function getTenantUpiSettings(): Promise<{
+  upiId: string | null
+  upiPayeeName: string | null
+}> {
+  try {
+    const context = await getTenantContext()
+    const tenant = await db.tenant.findUnique({
+      where: { id: context.tenantId },
+      select: {
+        upiId: true,
+        upiPayeeName: true,
+        name: true,
+      },
+    })
+    return {
+      upiId: tenant?.upiId ?? null,
+      upiPayeeName: tenant?.upiPayeeName ?? tenant?.name ?? null,
+    }
+  } catch (error) {
+    console.error('Error fetching tenant UPI settings:', error)
+    return { upiId: null, upiPayeeName: null }
+  }
+}

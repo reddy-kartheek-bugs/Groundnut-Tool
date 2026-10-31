@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { getSaleById } from '@/modules/sales/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
+import { getTenantUpiSettings } from '@/modules/settings/queries'
 import { requireAuth } from '@/lib/auth'
 import { DigitalPatti } from './digital-patti'
 
@@ -14,10 +15,11 @@ interface SaleDetailPageProps {
 
 export default async function SaleDetailPage({ params }: SaleDetailPageProps) {
   const { id } = await params
-  const [sale, session, locations] = await Promise.all([
+  const [sale, session, locations, upiSettings] = await Promise.all([
     getSaleById(id),
     requireAuth(),
     getStorageLocations(),
+    getTenantUpiSettings(),
   ])
 
   if (!sale) {
@@ -29,6 +31,7 @@ export default async function SaleDetailPage({ params }: SaleDetailPageProps) {
       sale={sale}
       isAdmin={session.role === 'ADMIN'}
       storageLocations={locations}
+      upiSettings={upiSettings}
     />
   )
 }

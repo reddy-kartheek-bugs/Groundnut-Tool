@@ -18,6 +18,7 @@ import {
 import { useTranslation } from '@/lib/i18n/context'
 import { RecordPaymentModal } from './record-payment-modal'
 import { SalesReturnModal } from './sales-return-modal'
+import { UpiQrCard } from '@/components/sales/upi-qr-card'
 
 interface SaleItemData {
   id: string
@@ -100,9 +101,18 @@ interface SaleDetailProps {
     id: string
     name: string
   }>
+  upiSettings?: {
+    upiId: string | null
+    upiPayeeName: string | null
+  }
 }
 
-export function DigitalPatti({ sale, isAdmin = false, storageLocations = [] }: SaleDetailProps) {
+export function DigitalPatti({
+  sale,
+  isAdmin = false,
+  storageLocations = [],
+  upiSettings,
+}: SaleDetailProps) {
   const { t, locale } = useTranslation()
   const [copied, setCopied] = useState(false)
 
@@ -170,6 +180,16 @@ export function DigitalPatti({ sale, isAdmin = false, storageLocations = [] }: S
         : customerCredit > 0
         ? `*${t('common.status')}: ${t('sales.fullyPaidAndSettled')} (${t('sales.customerCreditRefundBalance')} ₹${customerCredit.toLocaleString('en-IN')})*`
         : `*${t('common.status')}: ${t('sales.fullyPaidAndSettled')}*`,
+      ...(sale.amountDue > 0 && upiSettings?.upiId
+        ? [
+            `─────────────────`,
+            `*💳 ${isTe ? 'UPI ద్వారా చెల్లించండి' : 'PAY VIA UPI'} (GPay / PhonePe / Paytm):*`,
+            `UPI ID: ${upiSettings.upiId}`,
+            `Pay Link: upi://pay?pa=${encodeURIComponent(upiSettings.upiId.trim())}&pn=${encodeURIComponent(
+              upiSettings.upiPayeeName?.trim() || 'Business'
+            )}&am=${sale.amountDue.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Patti_${sale.saleNumber}`)}`,
+          ]
+        : []),
       `─────────────────`,
     ]
       .filter(Boolean)
@@ -575,6 +595,18 @@ export function DigitalPatti({ sale, isAdmin = false, storageLocations = [] }: S
             )}
           </div>
         </div>
+
+        {/* Dynamic UPI Scan-to-Pay QR Box (Rendered when balance is due & UPI is configured) */}
+        {sale.amountDue > 0 && upiSettings?.upiId && (
+          <div className="pt-4 border-t-2 border-[#DDD8C9]">
+            <UpiQrCard
+              upiId={upiSettings.upiId}
+              payeeName={upiSettings.upiPayeeName || 'Business'}
+              amountDue={sale.amountDue}
+              saleNumber={sale.saleNumber}
+            />
+          </div>
+        )}
       </div>
 
       {/* PAYMENT HISTORY (Additive records) */}

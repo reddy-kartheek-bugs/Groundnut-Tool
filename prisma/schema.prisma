@@ -131,6 +131,8 @@ model Tenant {
   rawBagWeightKg        Decimal      @default(43) @map("raw_bag_weight_kg") @db.Decimal(6, 2)
   processedBagWeightKg  Decimal      @default(50) @map("processed_bag_weight_kg") @db.Decimal(6, 2)
   lowStockThresholdBags Int?         @map("low_stock_threshold_bags")
+  upiId                 String?      @map("upi_id")
+  upiPayeeName          String?      @map("upi_payee_name")
   createdAt             DateTime     @default(now()) @map("created_at")
   updatedAt             DateTime     @updatedAt @map("updated_at")
 

@@ -60,3 +60,54 @@ export async function updateReferenceBagWeightsAction(
     return { error: 'Failed to save reference bag weights. Please try again.' }
   }
 }
+
+export async function updateTenantUpiSettingsAction(
+  prevState: SettingsActionState | null,
+  formData: FormData
+): Promise<SettingsActionState> {
+  const context = await requireTenantAdmin()
+
+  const rawUpiId = ((formData.get('upiId') as string) || '').trim()
+  const rawPayeeName = ((formData.get('upiPayeeName') as string) || '').trim()
+
+  if (rawUpiId) {
+    // VPA format: username@bank (e.g. sriganesh@oksbi, 9848012345@ybl)
+    const upiRegex = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/
+    if (!upiRegex.test(rawUpiId)) {
+      return { error: 'Please enter a valid UPI ID (e.g. yourname@bank or 9848012345@ybl).' }
+    }
+  }
+
+  try {
+    await db.tenant.update({
+      where: { id: context.tenantId },
+      data: {
+        upiId: rawUpiId || null,
+        upiPayeeName: rawPayeeName || null,
+      },
+    })
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
+      action: 'UPDATE',
+      entityType: 'SETTINGS',
+      entityCode: 'UPI_SETTINGS',
+      description: rawUpiId
+        ? `UPI payment settings updated: ${rawUpiId} (${rawPayeeName || 'Default Name'})`
+        : 'UPI payment settings cleared',
+      afterData: {
+        upiId: rawUpiId || null,
+        upiPayeeName: rawPayeeName || null,
+      },
+    })
+
+    revalidatePath('/settings')
+    revalidatePath('/sales')
+
+    return { success: true }
+  } catch (error) {
+    console.error('Error updating tenant UPI settings:', error)
+    return { error: 'Failed to save UPI payment settings. Please try again.' }
+  }
+}

@@ -172,6 +172,15 @@ export const sales = {
   reasonPlaceholder: 'e.g. Moisture rejection by buyer, size discrepancy on unloading',
   confirmReturn: 'Confirm Return',
   processingBtn: 'Processing...',
+
+  // UPI Instant Payment
+  scanToPayUpi: 'Scan & Pay via UPI',
+  upiIdLabel: 'UPI ID',
+  payViaUpiApp: 'Pay via UPI App',
+  prefilledAmountNote: 'Exact bill balance pre-filled (0% fee)',
+  supportedUpiApps: 'GPay · PhonePe · Paytm · BHIM · Any Bank UPI',
+  upiPaymentDirect: 'Direct Bank Settlement (0% Gateway Fees)',
+  copiedUpiLink: 'UPI Payment Link Copied!',
 }
 
 

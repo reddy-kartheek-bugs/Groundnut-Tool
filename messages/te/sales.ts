@@ -172,6 +172,15 @@ export const sales = {
   reasonPlaceholder: 'ఉదా: తేమ శాతం ఎక్కువ ఉండటం, అన్‌లోడింగ్ వద్ద సైజు వ్యత్యాసం',
   confirmReturn: 'వాపసు ధృవీకరించండి',
   processingBtn: 'నమోదవుతోంది...',
+
+  // UPI Instant Payment
+  scanToPayUpi: 'UPI ద్వారా స్కాన్ చేసి చెల్లించండి',
+  upiIdLabel: 'UPI ID',
+  payViaUpiApp: 'UPI యాప్‌లో చెల్లించండి',
+  prefilledAmountNote: 'ఖచ్చితమైన బాకీ మొత్తం ముందే నమోదు చేయబడింది (0% రుసుము)',
+  supportedUpiApps: 'GPay · PhonePe · Paytm · BHIM · ఏదైనా బ్యాంక్ UPI',
+  upiPaymentDirect: 'నేరుగా బ్యాంక్ ఖాతాలో జమ (0% గేట్‌వే ఛార్జీలు)',
+  copiedUpiLink: 'UPI చెల్లింపు లింక్ కాపీ చేయబడింది!',
 }
 
 

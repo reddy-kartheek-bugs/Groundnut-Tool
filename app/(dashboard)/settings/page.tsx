@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages, Bell } from 'lucide-react'
+import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages, Bell, QrCode } from 'lucide-react'
 import { requireAdmin } from '@/lib/auth'
-import { getReferenceBagWeights } from '@/modules/settings/queries'
+import { getReferenceBagWeights, getTenantUpiSettings } from '@/modules/settings/queries'
 import { getActiveAdminCount } from '@/modules/users/queries'
 import { ReferenceWeightsForm } from './reference-weights-form'
+import { UpiSettingsForm } from '@/components/settings/upi-settings-form'
 import { getTranslations } from '@/lib/i18n/server'
 import LanguageSwitcher from '@/components/language-switcher'
 import PWASettingsCard from '@/components/pwa-settings-card'
@@ -13,8 +14,11 @@ export const dynamic = 'force-dynamic'
 export default async function SettingsPage() {
   await requireAdmin()
   const { t } = await getTranslations()
-  const { rawBagWeightKg, processedBagWeightKg } = await getReferenceBagWeights()
-  const activeAdmins = await getActiveAdminCount()
+  const [{ rawBagWeightKg, processedBagWeightKg }, upiSettings, activeAdmins] = await Promise.all([
+    getReferenceBagWeights(),
+    getTenantUpiSettings(),
+    getActiveAdminCount(),
+  ])
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -145,6 +149,28 @@ export default async function SettingsPage() {
         <p className="text-xs text-[#65705F] italic pt-2 border-t border-[#DDD8C9]/60">
           Note: Actual physical kilograms are always the authoritative source of truth. Equivalent bag settlement weights configure the bag division factors (<code className="text-[#3F6B3A] font-bold">weight ÷ reference kg</code>) for procurement and sales accounting.
         </p>
+      </div>
+
+      {/* UPI & Instant Payment QR Settings Card */}
+      <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 shadow-xs space-y-6">
+        <div className="pb-3 border-b border-[#DDD8C9] flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
+            <QrCode className="w-4 h-4 text-[#3F6B3A]" />
+            <span>{t('settings.upiTitle')}</span>
+          </h2>
+          <span className="text-[11px] font-bold text-[#3F6B3A] bg-[#3F6B3A]/10 px-2.5 py-0.5 rounded-full">
+            0% Gateway Fees
+          </span>
+        </div>
+
+        <p className="text-xs text-[#65705F]">
+          {t('settings.upiSubtitle')}
+        </p>
+
+        <UpiSettingsForm
+          initialUpiId={upiSettings.upiId}
+          initialPayeeName={upiSettings.upiPayeeName}
+        />
       </div>
     </div>
   )
