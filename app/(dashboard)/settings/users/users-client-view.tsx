@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import {
   Users,
   UserPlus,
@@ -17,7 +16,6 @@ import {
   X,
   Eye,
   EyeOff,
-  Scale,
   Settings,
   Trash2,
   Copy,
@@ -33,6 +31,7 @@ import {
   UserActionState,
 } from '@/modules/users/actions'
 import { generatePasswordResetLinkAction } from '@/modules/auth/password-reset'
+import { SettingsSubnav } from '@/components/settings-subnav'
 
 interface UsersClientViewProps {
   users: SafeUser[]
@@ -304,26 +303,7 @@ export function UsersClientView({
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
-        <Link
-          href="/settings"
-          className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:text-[#283128] hover:bg-[#FFFDF7] border border-transparent hover:border-[#DDD8C9] transition-all flex items-center gap-2"
-        >
-          <Scale className="w-4 h-4 text-[#65705F]" />
-          <span>Weight Parameters</span>
-        </Link>
-        <Link
-          href="/settings/users"
-          className="px-4 py-2 rounded-xl text-xs font-bold text-[#3F6B3A] bg-[#FFFDF7] border border-[#DDD8C9] shadow-xs flex items-center gap-2"
-        >
-          <Users className="w-4 h-4 text-[#3F6B3A]" />
-          <span>User Management</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#3F6B3A]/10 text-[#3F6B3A] font-bold">
-            {totalUsers}
-          </span>
-        </Link>
-      </div>
+      <SettingsSubnav activeAdminCount={totalUsers} />
 
       {/* Header with Title and Create Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

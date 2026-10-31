@@ -19,6 +19,7 @@ import {
   type ExpenseListItem,
 } from '@/modules/finance/queries'
 import { RecordExpensePaymentModal } from '@/app/(dashboard)/money/record-expense-payment-modal'
+import { MoneySubnav } from '@/components/money-subnav'
 import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
@@ -79,6 +80,8 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps) 
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      <MoneySubnav />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

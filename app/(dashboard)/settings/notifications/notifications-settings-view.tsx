@@ -26,6 +26,7 @@ import {
   unsubscribeFromPush,
 } from '@/lib/push-client'
 import { useTranslation } from '@/lib/i18n/context'
+import { SettingsSubnav } from '@/components/settings-subnav'
 
 interface NotificationSettingsViewProps {
   initialPreferences: NotificationPreferences
@@ -127,6 +128,8 @@ export default function NotificationSettingsView({
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
+      <SettingsSubnav />
+
       {/* 1. Header */}
       <div className="bg-[#FFFDF7] p-5 rounded-2xl border border-[#DDD8C9] shadow-xs">
         <div className="flex items-center gap-3">

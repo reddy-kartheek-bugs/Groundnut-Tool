@@ -5,6 +5,7 @@ import { getReferenceBagWeights, getTenantUpiSettings } from '@/modules/settings
 import { getActiveAdminCount } from '@/modules/users/queries'
 import { ReferenceWeightsForm } from './reference-weights-form'
 import { UpiSettingsForm } from '@/components/settings/upi-settings-form'
+import { SettingsSubnav } from '@/components/settings-subnav'
 import { getTranslations } from '@/lib/i18n/server'
 import LanguageSwitcher from '@/components/language-switcher'
 import PWASettingsCard from '@/components/pwa-settings-card'
@@ -22,33 +23,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#DDD8C9] pb-3 flex-wrap">
-        <Link
-          href="/settings"
-          className="px-4 py-2 rounded-xl text-xs font-bold text-[#3F6B3A] bg-[#FFFDF7] border border-[#DDD8C9] shadow-xs flex items-center gap-2"
-        >
-          <Scale className="w-4 h-4 text-[#3F6B3A]" />
-          <span>{t('settings.refWeightsTitle')}</span>
-        </Link>
-        <Link
-          href="/settings/notifications"
-          className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:text-[#283128] hover:bg-[#FFFDF7] border border-transparent hover:border-[#DDD8C9] transition-all flex items-center gap-2"
-        >
-          <Bell className="w-4 h-4 text-[#65705F]" />
-          <span>{t('alerts.settings.title')}</span>
-        </Link>
-        <Link
-          href="/settings/users"
-          className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:text-[#283128] hover:bg-[#FFFDF7] border border-transparent hover:border-[#DDD8C9] transition-all flex items-center gap-2"
-        >
-          <Users className="w-4 h-4 text-[#65705F]" />
-          <span>{t('settings.userManagementTitle')}</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#3F6B3A]/10 text-[#3F6B3A] font-bold">
-            {activeAdmins} {t('common.statusActive').toLowerCase()}
-          </span>
-        </Link>
-      </div>
+      <SettingsSubnav activeAdminCount={activeAdmins} />
 
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
