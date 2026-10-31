@@ -21,11 +21,11 @@ export function UpiSettingsForm({ initialUpiId, initialPayeeName }: UpiSettingsF
   const [upiId, setUpiId] = useState(initialUpiId || '')
   const [payeeName, setPayeeName] = useState(initialPayeeName || '')
 
-  // Generate preview UPI URI
+  // Generate preview UPI URI (Standard VPA without hardcoded amount)
   const previewUri = upiId.trim()
     ? `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=${encodeURIComponent(
         payeeName.trim() || 'Business'
-      )}&am=50000.00&cu=INR&tn=Sample_Sale_Patti`
+      )}&cu=INR&tn=${encodeURIComponent('Payment')}`
     : null
 
   return (

@@ -604,6 +604,8 @@ export function DigitalPatti({
               payeeName={upiSettings.upiPayeeName || 'Business'}
               amountDue={sale.amountDue}
               saleNumber={sale.saleNumber}
+              customerPhone={sale.customer.phone}
+              customerName={sale.customer.name}
             />
           </div>
         )}

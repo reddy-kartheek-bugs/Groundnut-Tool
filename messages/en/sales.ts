@@ -181,6 +181,9 @@ export const sales = {
   supportedUpiApps: 'GPay · PhonePe · Paytm · BHIM · Any Bank UPI',
   upiPaymentDirect: 'Direct Bank Settlement (0% Gateway Fees)',
   copiedUpiLink: 'UPI Payment Link Copied!',
+  shareQrOnWhatsApp: 'Share QR on WhatsApp',
+  downloadQrImage: 'Save QR Image',
+  generatingQrImage: 'Preparing Image...',
 }
 
 

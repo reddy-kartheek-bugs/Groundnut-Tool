@@ -181,6 +181,9 @@ export const sales = {
   supportedUpiApps: 'GPay · PhonePe · Paytm · BHIM · ఏదైనా బ్యాంక్ UPI',
   upiPaymentDirect: 'నేరుగా బ్యాంక్ ఖాతాలో జమ (0% గేట్‌వే ఛార్జీలు)',
   copiedUpiLink: 'UPI చెల్లింపు లింక్ కాపీ చేయబడింది!',
+  shareQrOnWhatsApp: 'WhatsApp లో QR ఫోటో పంపండి',
+  downloadQrImage: 'QR ఫోటో డౌన్‌లోడ్ చేయండి',
+  generatingQrImage: 'చిత్రం సిద్ధమవుతోంది...',
 }
 
 
