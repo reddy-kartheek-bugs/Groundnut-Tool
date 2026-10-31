@@ -54,6 +54,9 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
 
   return (
     <div className="space-y-6">
+      {/* Sub Navigation */}
+      <ProcurementSubnav active="villages" />
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -65,9 +68,6 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
           </p>
         </div>
       </div>
-
-      {/* Sub Navigation */}
-      <ProcurementSubnav active="villages" />
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

@@ -91,6 +91,9 @@ export default async function ProcurementTripsPage({ searchParams }: TripsPagePr
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {/* Sub Navigation */}
+      <ProcurementSubnav active="trips" />
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -106,9 +109,6 @@ export default async function ProcurementTripsPage({ searchParams }: TripsPagePr
           <NewTripModal />
         </div>
       </div>
-
-      {/* Sub Navigation */}
-      <ProcurementSubnav active="trips" />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">

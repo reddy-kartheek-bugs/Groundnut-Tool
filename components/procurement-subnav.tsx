@@ -1,11 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ShoppingBag, Truck, MapPin, Users } from 'lucide-react'
-import { cn } from '@/lib/utils'
-
 import { useTranslation } from '@/lib/i18n/context'
+import { Subnav, type SubnavItem } from '@/components/subnav'
 
 interface ProcurementSubnavProps {
   active?: 'purchases' | 'trips' | 'villages' | 'farmers'
@@ -15,7 +13,7 @@ export function ProcurementSubnav({ active }: ProcurementSubnavProps = {}) {
   const pathname = usePathname()
   const { t } = useTranslation()
 
-  const tabs = [
+  const tabs: SubnavItem[] = [
     {
       id: 'purchases',
       label: t('purchases.title'),
@@ -46,28 +44,7 @@ export function ProcurementSubnav({ active }: ProcurementSubnavProps = {}) {
     },
   ]
 
-  return (
-    <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 border-b border-[#DDD8C9] scrollbar-none">
-      {tabs.map((tab) => {
-        const Icon = tab.icon
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={cn(
-              'px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer',
-              tab.isActive
-                ? 'bg-[#FFFDF7] text-[#3F6B3A] border border-[#DDD8C9] shadow-xs'
-                : 'text-[#65705F] hover:text-[#283128] hover:bg-[#FFFDF7] border border-transparent hover:border-[#DDD8C9]'
-            )}
-          >
-            <Icon className={cn('w-4 h-4', tab.isActive ? 'text-[#3F6B3A]' : 'text-[#65705F]')} />
-            <span>{tab.label}</span>
-          </Link>
-        )
-      })}
-    </div>
-  )
+  return <Subnav items={tabs} />
 }
 
 export default ProcurementSubnav
