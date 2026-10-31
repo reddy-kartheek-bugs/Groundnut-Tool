@@ -722,7 +722,7 @@ export default async function DashboardPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/stock/market-prices"
+              href="/settings/market-prices"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF4E6] hover:bg-[#F3E7C9] text-[#C8943D] border border-[#E8D5AC] font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
             >
               <span>{t('stock.marketPricesManagement')}</span>

@@ -500,7 +500,7 @@ export function StockTabsSection({
               </div>
             </div>
             <Link
-              href="/stock/market-prices"
+              href="/settings/market-prices"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl shadow-xs transition-colors shrink-0"
             >
               <span>{t('stock.marketPricesManagement')} →</span>

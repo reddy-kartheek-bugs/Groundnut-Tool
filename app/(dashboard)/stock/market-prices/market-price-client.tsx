@@ -27,6 +27,7 @@ import {
   deleteMarketPriceAction,
 } from '@/modules/inventory/actions'
 import CustomSelect from '@/components/ui/custom-select'
+import { SettingsSubnav } from '@/components/settings-subnav'
 
 interface MarketPriceClientProps {
   currentPrices: MarketPriceItem[]
@@ -237,6 +238,8 @@ export function MarketPriceClient({
 
   return (
     <div className="space-y-6">
+      <SettingsSubnav />
+
       {/* Top Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

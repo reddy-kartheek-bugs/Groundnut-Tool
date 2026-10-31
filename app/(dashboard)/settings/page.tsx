@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages, Bell, QrCode } from 'lucide-react'
+import { Settings, Scale, Users, ChevronRight, ShieldCheck, Languages, Bell, QrCode, TrendingUp } from 'lucide-react'
 import { requireAdmin } from '@/lib/auth'
 import { getReferenceBagWeights, getTenantUpiSettings } from '@/modules/settings/queries'
 import { getActiveAdminCount } from '@/modules/users/queries'
@@ -103,6 +103,34 @@ export default async function SettingsPage() {
               </div>
               <p className="text-xs text-[#65705F] mt-0.5">
                 {t('alerts.settings.subtitle')}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-[#65705F] group-hover:text-[#3F6B3A] group-hover:translate-x-0.5 transition-all" />
+        </div>
+      </Link>
+
+      {/* Quick Navigation Card to Market Prices Benchmarks */}
+      <Link
+        href="/settings/market-prices"
+        className="block p-5 bg-[#FFFDF7] hover:bg-[#FAF7EE] border border-[#DDD8C9] hover:border-[#3F6B3A] rounded-2xl shadow-xs transition-all group cursor-pointer"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC] flex items-center justify-center group-hover:bg-[#C8943D] group-hover:text-white transition-colors">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-[#283128] group-hover:text-[#3F6B3A] transition-colors">
+                  {t('settings.marketPricesNav')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF4E6] text-[#966B24] border border-[#E8D5AC] text-[10px] font-bold">
+                  Valuation
+                </span>
+              </div>
+              <p className="text-xs text-[#65705F] mt-0.5">
+                {t('settings.marketPricesSubtitle')}
               </p>
             </div>
           </div>

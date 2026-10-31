@@ -43,32 +43,43 @@ export default async function StockPage({
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#DDD8C9]">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#283128] tracking-tight">
-            {t('stock.pageTitle')}
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#283128] tracking-tight flex items-center gap-2.5">
+            <Warehouse className="w-7 h-7 text-[#3F6B3A]" />
+            <span>{t('stock.pageTitle')}</span>
           </h1>
-          <p className="text-sm text-[#65705F]">
+          <p className="text-sm text-[#65705F] mt-0.5">
             {t('stock.pageSubtitle')}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/sales/new"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#345830] font-semibold text-xs transition-colors shadow-xs"
-          >
-            <Tag className="w-3.5 h-3.5" />
-            {t('stock.sellStock')}
-          </Link>
-          <Link
-            href="/processing/new"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-semibold text-xs transition-colors shadow-xs"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            {t('stock.processStock')}
-          </Link>
+
+        {/* Clean Unified Action Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Primary Operations: Add Room, Move, Adjust */}
           <NewRoomModal />
           <StockModals stocks={summary.stocks} locations={locations} isAdmin={isAdmin} />
+
+          {/* Workflow Shortcuts */}
+          <div className="h-6 w-px bg-[#DDD8C9] hidden sm:block mx-1" />
+
+          <Link
+            href="/processing/new"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF4E6] text-[#C8943D] hover:bg-[#F3E7C9] border border-[#E8D5AC] font-bold text-xs transition-all shadow-2xs cursor-pointer"
+            title="Start Milling / Processing Run"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{t('stock.processStock')}</span>
+          </Link>
+
+          <Link
+            href="/sales/new"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#2F562C] font-bold text-xs transition-all shadow-2xs cursor-pointer"
+            title="Create New Groundnut Sale"
+          >
+            <Tag className="w-3.5 h-3.5" />
+            <span>{t('stock.sellStock')}</span>
+          </Link>
         </div>
       </div>
 
@@ -157,7 +168,7 @@ export default async function StockPage({
                   <span>{t('stock.basedOnAdminPrices', { count: valuation.valuedBags })}</span>
                   {valuation.unvaluedLotsCount > 0 && isAdmin && (
                     <Link
-                      href="/stock/market-prices"
+                      href="/settings/market-prices"
                       className="text-[#C8943D] hover:underline font-bold text-[11px]"
                     >
                       {valuation.unvaluedLotsCount} unvalued lot(s) →
@@ -173,10 +184,10 @@ export default async function StockPage({
                 </div>
                 {isAdmin && (
                   <Link
-                    href="/stock/market-prices"
+                    href="/settings/market-prices"
                     className="inline-flex items-center gap-1 text-xs font-bold text-[#C8943D] hover:underline mt-2"
                   >
-                    <span>Set Market Prices</span>
+                    <span>Set Market Prices in Settings</span>
                     <span>→</span>
                   </Link>
                 )}

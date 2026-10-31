@@ -16,6 +16,8 @@ export const settings = {
   englishLang: 'English',
   teluguLang: 'తెలుగు',
   saveLanguage: 'భాషా ప్రాధాన్యతను భద్రపరచండి',
+  marketPricesNav: 'మార్కెట్ ధరల పరిధులు',
+  marketPricesSubtitle: 'అమ్మని సరుకు అంచనా విలువ కోసం కనీస మరియు గరిష్ట మార్కెట్ ధర పరిధులు.',
   upiTitle: 'UPI & తక్షణ చెల్లింపు QR కోడ్',
   upiSubtitle: 'అమ్మకాల పట్టీలపై స్కాన్ చేసి చెల్లించే డైనమిక్ QR కోడ్ కోసం మీ వ్యాపార UPI ID (VPA)ని అమర్చండి.',
   upiIdLabel: 'వ్యాపార UPI ID (VPA)',

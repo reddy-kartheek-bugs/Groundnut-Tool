@@ -16,6 +16,8 @@ export const settings = {
   englishLang: 'English',
   teluguLang: 'తెలుగు (Telugu)',
   saveLanguage: 'Save Language Preference',
+  marketPricesNav: 'Market Price Benchmarks',
+  marketPricesSubtitle: 'Maintain quality- and size-specific market price ranges for unsold stock valuation.',
   upiTitle: 'UPI & Instant Payment QR',
   upiSubtitle: 'Configure your business UPI ID (VPA) to show a dynamic scan-to-pay QR code on sales bills and invoices.',
   upiIdLabel: 'Business UPI ID (VPA)',

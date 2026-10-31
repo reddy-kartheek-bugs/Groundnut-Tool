@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Scale, Bell, Users } from 'lucide-react'
+import { Scale, Bell, Users, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n/context'
 
 interface SettingsSubnavProps {
   activeAdminCount?: number
-  activeTab?: 'weights' | 'notifications' | 'users'
+  activeTab?: 'weights' | 'prices' | 'notifications' | 'users'
 }
 
 export function SettingsSubnav({ activeAdminCount, activeTab }: SettingsSubnavProps = {}) {
@@ -22,6 +22,13 @@ export function SettingsSubnav({ activeAdminCount, activeTab }: SettingsSubnavPr
       href: '/settings',
       icon: Scale,
       isActive: activeTab ? activeTab === 'weights' : pathname === '/settings',
+    },
+    {
+      id: 'prices',
+      label: t('settings.marketPricesNav'),
+      href: '/settings/market-prices',
+      icon: TrendingUp,
+      isActive: activeTab ? activeTab === 'prices' : pathname.startsWith('/settings/market-prices'),
     },
     {
       id: 'notifications',
@@ -73,3 +80,4 @@ export function SettingsSubnav({ activeAdminCount, activeTab }: SettingsSubnavPr
 }
 
 export default SettingsSubnav
+

@@ -1,12 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { ArrowRightLeft, Sliders, TrendingUp, X, AlertCircle, ExternalLink } from 'lucide-react'
+import { ArrowRightLeft, Sliders, X, AlertCircle } from 'lucide-react'
 import {
   recordStockMovementAction,
   adjustStockAction,
-  recordMarketPriceAction,
 } from '@/modules/inventory/actions'
 import CustomSelect from '@/components/ui/custom-select'
 
@@ -38,7 +36,6 @@ export function StockModals({
 }) {
   const [moveOpen, setMoveOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
-  const [priceOpen, setPriceOpen] = useState(false)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,16 +53,6 @@ export function StockModals({
   const [adjType, setAdjType] = useState<'INCREASE' | 'DECREASE'>('DECREASE')
   const [adjKg, setAdjKg] = useState('')
   const [adjReason, setAdjReason] = useState('')
-
-  // Market price form state
-  const [priceVariety, setPriceVariety] = useState(stocks[0]?.variety || '')
-  const [priceQuality, setPriceQuality] = useState(stocks[0]?.quality || 'Grade A')
-  const [priceSizeGrade, setPriceSizeGrade] = useState(stocks[0]?.sizeGrade || '')
-  const [priceState, setPriceState] = useState<'RAW' | 'PROCESSED' | 'HUSK'>('PROCESSED')
-  const [minPrice, setMinPrice] = useState('')
-  const [maxPrice, setMaxPrice] = useState('')
-  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0])
-  const [priceNotes, setPriceNotes] = useState('')
 
   const selectedMoveStock = stocks.find((s) => s.id === moveStockId)
   const selectedAdjStock = stocks.find((s) => s.id === adjStockId)
@@ -102,24 +89,6 @@ export function StockModals({
     }
   }
 
-  async function handlePriceSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setLoading(true)
-    setError(null)
-    const formData = new FormData(e.currentTarget)
-    const res = await recordMarketPriceAction(null, formData)
-    setLoading(false)
-    if (res?.error) {
-      setError(res.error)
-    } else {
-      setPriceOpen(false)
-      setMinPrice('')
-      setMaxPrice('')
-      setPriceNotes('')
-      setPriceSizeGrade('')
-    }
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* Move Stock Button */}
@@ -150,31 +119,6 @@ export function StockModals({
           <Sliders className="w-3.5 h-3.5 text-[#C8943D]" />
           Adjust Stock (Admin)
         </button>
-      )}
-
-      {/* Enter Market Price Button (ADMIN ONLY) */}
-      {isAdmin && (
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setError(null)
-              setPriceOpen(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] text-[#966B24] hover:bg-[#F5EAD2] font-semibold text-xs transition-colors shadow-2xs cursor-pointer"
-          >
-            <TrendingUp className="w-3.5 h-3.5 text-[#966B24]" />
-            Update Market Price
-          </button>
-          <Link
-            href="/stock/market-prices"
-            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white border border-[#DDD8C9] text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] font-semibold text-xs transition-colors shadow-2xs"
-            title="Open Market Prices Manager (History & Filters)"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span className="hidden sm:inline">Prices Manager</span>
-          </Link>
-        </div>
       )}
 
       {/* MOVE STOCK MODAL */}
@@ -417,186 +361,6 @@ export function StockModals({
                   className="px-5 py-2 bg-[#C8943D] hover:bg-[#A8792C] text-white font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? 'Adjusting...' : 'Record Adjustment'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MARKET PRICE ENTRY MODAL (ADMIN ONLY) */}
-      {priceOpen && isAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-[#966B24]" />
-                <h3 className="text-base font-bold text-[#283128]">Enter Market Price Range</h3>
-              </div>
-              <button
-                onClick={() => setPriceOpen(false)}
-                className="text-[#65705F] hover:text-[#283128] p-1 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#65705F]">
-              Unsold inventory valuation uses these ADMIN-entered quality-specific price ranges. Historical records are preserved with their effective date.
-            </p>
-
-            {error && (
-              <div className="p-3 text-xs font-semibold rounded-xl bg-[#FFF0F0] text-[#D93838] border border-[#FAD0D0] flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            <form onSubmit={handlePriceSubmit} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Commodity State *
-                  </label>
-                  <CustomSelect
-                    name="stockState"
-                    value={priceState}
-                    onChange={(val) => setPriceState(val as 'RAW' | 'PROCESSED' | 'HUSK')}
-                    required
-                    size="sm"
-                    searchable={false}
-                    options={[
-                      { id: 'PROCESSED', label: 'Processed Kernels (50kg)', badge: '50kg', badgeColor: 'gold' },
-                      { id: 'RAW', label: 'Raw Pods (43kg)', badge: '43kg', badgeColor: 'green' },
-                      { id: 'HUSK', label: 'Husk By-Product (50kg)', badge: 'By-Product', badgeColor: 'stone' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Effective Date *
-                  </label>
-                  <input
-                    type="date"
-                    name="effectiveDate"
-                    required
-                    value={effectiveDate}
-                    onChange={(e) => setEffectiveDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Variety Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="variety"
-                    required
-                    value={priceVariety}
-                    onChange={(e) => setPriceVariety(e.target.value)}
-                    placeholder="e.g. TMV-2, G-2, Kadiri-6"
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Quality Spec
-                  </label>
-                  <input
-                    type="text"
-                    name="quality"
-                    value={priceQuality}
-                    onChange={(e) => setPriceQuality(e.target.value)}
-                    placeholder="e.g. Grade A, Bold, Kernels"
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Size Grade (Optional)
-                </label>
-                <input
-                  type="text"
-                  name="sizeGrade"
-                  value={priceSizeGrade}
-                  onChange={(e) => setPriceSizeGrade(e.target.value)}
-                  placeholder="e.g. Large, Medium, Small/Wrinkled, 50/60"
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-semibold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Min Price / Bag (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    name="minPricePerBag"
-                    step="1"
-                    min="1"
-                    required
-                    value={minPrice}
-                    onChange={(e) => setMinPrice(e.target.value)}
-                    placeholder="e.g. 5200"
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                    Max Price / Bag (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    name="maxPricePerBag"
-                    step="1"
-                    min="1"
-                    required
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value)}
-                    placeholder="e.g. 5500"
-                    className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-bold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Market Source / Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  name="notes"
-                  value={priceNotes}
-                  onChange={(e) => setPriceNotes(e.target.value)}
-                  placeholder="e.g. Adoni Mandi closing rate, APMC quotes"
-                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DDD8C9]">
-                <button
-                  type="button"
-                  onClick={() => setPriceOpen(false)}
-                  className="px-4 py-2 font-semibold text-[#65705F] hover:text-[#283128] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-5 py-2 bg-[#966B24] hover:bg-[#7D571C] text-white font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {loading ? 'Saving...' : 'Save Market Price'}
                 </button>
               </div>
             </form>
