@@ -26,6 +26,7 @@ import { CreateFollowUpTaskModal } from '@/components/money/create-follow-up-tas
 import { RecordExpensePaymentModal } from '@/app/(dashboard)/money/record-expense-payment-modal'
 import { RecordPaymentModal as CustomerPaymentModal } from '@/app/(dashboard)/sales/[id]/record-payment-modal'
 import SupplierPaymentModal from '@/app/(dashboard)/purchases/[id]/record-payment-modal'
+import { WhatsAppReminderButton } from '@/components/money/whatsapp-reminder-button'
 import {
   CustomerFollowUpItem,
   SupplierFollowUpItem,
@@ -744,6 +745,15 @@ export function FollowUpsView({
                         {/* Quick Actions */}
                         <td className="py-3.5 px-4 align-top text-right">
                           <div className="flex flex-col items-end gap-1.5">
+                            {/* WhatsApp Reminder Button */}
+                            <WhatsAppReminderButton
+                              contactId={c.id}
+                              contactName={c.name}
+                              contactPhone={c.phone}
+                              amountDue={c.totalOutstanding}
+                              oldestSaleDate={c.oldestSaleDate}
+                            />
+
                             {/* Record Payment Trigger */}
                             {c.oldestSaleId && (
                               <CustomerPaymentModal

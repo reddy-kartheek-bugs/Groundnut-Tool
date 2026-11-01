@@ -23,7 +23,7 @@ const publicRoutes = [
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
-  const isPublicRoute = publicRoutes.includes(pathname)
+  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/p/')
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
 

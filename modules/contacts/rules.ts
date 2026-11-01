@@ -35,6 +35,7 @@ export type UpdateContactInput = Partial<CreateContactInput> & { id: string }
 
 export interface Contact {
   id: string
+  tenantId?: string | null
   name: string
   phone: string | null
   location: string | null
@@ -42,6 +43,8 @@ export interface Contact {
   notes: string | null
   promisedPaymentDate?: Date | null
   nextFollowUpDate?: Date | null
+  shareToken?: string | null
+  shareTokenCreatedAt?: Date | null
   createdAt: Date
   updatedAt: Date
 }

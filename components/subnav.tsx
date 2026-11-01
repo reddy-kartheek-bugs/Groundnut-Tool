@@ -71,3 +71,4 @@ export function Subnav({ items, className }: SubnavProps) {
 }
 
 export default Subnav
+

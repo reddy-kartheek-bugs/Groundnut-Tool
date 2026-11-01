@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { db } from '@/lib/db'
 import { getTranslations } from '@/lib/i18n/server'
 import { getPurchaseById, getProcurementTrips } from '@/modules/procurement/queries'
 import RecordPaymentModal from './record-payment-modal'
 import { PurchaseTripCard } from './purchase-trip-card'
+import { SharePurchasePattiButton } from '@/components/purchases/share-purchase-patti-button'
 import {
   ArrowLeft,
   ShoppingBag,
@@ -49,6 +51,13 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
   if (!purchase) {
     notFound()
   }
+
+  const tenant = purchase.tenantId
+    ? await db.tenant.findUnique({
+        where: { id: purchase.tenantId },
+        select: { name: true },
+      })
+    : null
 
   const totalAmount = Number(purchase.totalAmount)
   const amountPaid = Number(purchase.amountPaid)
@@ -117,6 +126,31 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
 
         {/* Record Payment CTA & Actions */}
         <div className="flex flex-wrap items-center gap-2">
+          <SharePurchasePattiButton
+            data={{
+              businessName: tenant?.name,
+              purchaseNumber: purchase.purchaseNumber,
+              date: new Date(purchase.purchaseDate).toLocaleDateString(locale === 'te' ? 'te-IN' : 'en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }),
+              supplierName: purchase.supplier.name,
+              supplierPhone: purchase.supplier.phone,
+              variety: purchase.variety,
+              quality: purchase.quality,
+              stockState: purchase.stockState as 'RAW' | 'PROCESSED',
+              actualKg: weightKg,
+              equivalentBags,
+              ratePerBag,
+              grossTotal: totalAmount,
+              amountPaid,
+              balanceDue: amountDue,
+              sampleCrackingPercentage: purchase.kernelPercentage
+                ? Number(purchase.kernelPercentage)
+                : null,
+            }}
+          />
           <Link
             href={`/purchases/${purchase.id}/traceability`}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"

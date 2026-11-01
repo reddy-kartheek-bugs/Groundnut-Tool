@@ -14,6 +14,9 @@ import {
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { MoneySubnav } from '@/components/money-subnav'
 import { getTranslations } from '@/lib/i18n/server'
+import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
+import { WhatsAppReminderButton } from '@/components/money/whatsapp-reminder-button'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +31,16 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
   const params = await searchParams
   const search = params.search || ''
 
-  const summary = await getCustomerReceivablesSummary({ search })
+  const { tenantId } = await getTenantContext()
+  const [summary, tenant] = await Promise.all([
+    getCustomerReceivablesSummary({ search }),
+    tenantId
+      ? db.tenant.findUnique({
+          where: { id: tenantId },
+          select: { name: true, upiId: true },
+        })
+      : null,
+  ])
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
@@ -246,7 +258,16 @@ export default async function ReceivablesPage({ searchParams }: ReceivablesPageP
                       <span>No recent sales</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <WhatsAppReminderButton
+                      contactId={debtor.customer.id}
+                      contactName={debtor.customer.name}
+                      contactPhone={debtor.customer.phone}
+                      amountDue={debtor.totalDue}
+                      oldestSaleDate={debtor.lastSaleDate ? debtor.lastSaleDate.toISOString() : null}
+                      businessName={tenant?.name}
+                      upiId={tenant?.upiId}
+                    />
                     <Link
                       href={`/contacts/${debtor.customer.id}`}
                       className="text-[#65705F] hover:text-[#283128] font-bold"

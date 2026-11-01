@@ -9,6 +9,7 @@ import DeleteContactButton from './delete-contact-button'
 import { EditContactModal } from './edit-contact-modal'
 import { FarmerProcurementProfile } from './farmer-procurement-profile'
 import { ContactFollowUpCard } from './contact-follow-up-card'
+import { ShareStatementButton } from '@/components/contacts/share-statement-button'
 import {
   ArrowLeft,
   Phone,
@@ -48,7 +49,7 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
-  const [purchases, sales, processings, farmerProfile, purchasePayments, contactTasks] = await Promise.all([
+  const [purchases, sales, processings, farmerProfile, purchasePayments, contactTasks, tenant] = await Promise.all([
     getPurchases({ supplierId: id }),
     getSales({ customerId: id }),
     db.processing.findMany({
@@ -74,6 +75,12 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
       },
       orderBy: { dueDate: 'asc' },
     }),
+    contact.tenantId
+      ? db.tenant.findUnique({
+          where: { id: contact.tenantId },
+          select: { name: true, upiId: true },
+        })
+      : Promise.resolve(null),
   ])
 
   const totalPurchaseAmount = purchases.reduce((acc, p) => acc + Number(p.totalAmount), 0)
@@ -86,10 +93,15 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
 
   const totalProcessingCost = processings.reduce((acc, pr) => acc + Number(pr.processingCost || 0), 0)
 
+  const isFarmer = contact.contactType === 'FARMER' || contact.contactType === 'BROKER'
+  const statementTotal = isFarmer ? totalPurchaseAmount : totalSalesAmount
+  const statementPaid = isFarmer ? (totalPurchaseAmount - totalPurchaseDue) : totalSalesPaid
+  const statementDue = isFarmer ? totalPurchaseDue : totalSalesDue
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href="/contacts"
@@ -126,7 +138,19 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShareStatementButton
+            contactId={contact.id}
+            contactName={contact.name}
+            contactPhone={contact.phone}
+            contactType={contact.contactType}
+            totalAmount={statementTotal}
+            totalPaid={statementPaid}
+            netDue={statementDue}
+            businessName={tenant?.name}
+            upiId={tenant?.upiId}
+            initialToken={contact.shareToken}
+          />
           <EditContactModal contact={contact} />
           <DeleteContactButton contactId={contact.id} contactName={contact.name} />
         </div>

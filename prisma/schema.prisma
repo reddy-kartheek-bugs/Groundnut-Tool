@@ -249,6 +249,8 @@ model Contact {
   notes               String?
   promisedPaymentDate DateTime?   @map("promised_payment_date")
   nextFollowUpDate    DateTime?   @map("next_follow_up_date")
+  shareToken          String?     @unique @map("share_token")
+  shareTokenCreatedAt DateTime?   @map("share_token_created_at")
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 

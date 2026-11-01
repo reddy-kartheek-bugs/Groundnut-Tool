@@ -5,7 +5,6 @@ import Link from 'next/link'
 import {
   ArrowLeft,
   Printer,
-  Share2,
   Check,
   Phone,
   MapPin,
@@ -14,11 +13,13 @@ import {
   Clock,
   RotateCcw,
   GitMerge,
+  MessageSquare,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { RecordPaymentModal } from './record-payment-modal'
 import { SalesReturnModal } from './sales-return-modal'
 import { UpiQrCard } from '@/components/sales/upi-qr-card'
+import { getWhatsAppShareUrl } from '@/lib/whatsapp'
 
 interface SaleItemData {
   id: string
@@ -198,6 +199,9 @@ export function DigitalPatti({
     navigator.clipboard.writeText(lines)
     setCopied(true)
     setTimeout(() => setCopied(false), 2500)
+
+    const url = getWhatsAppShareUrl(sale.customer.phone, lines)
+    window.open(url, '_blank')
   }
 
   return (
@@ -241,17 +245,18 @@ export function DigitalPatti({
         <div className="flex items-center gap-2">
           <button
             onClick={handleShareWhatsApp}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFFDF7] border border-[#DDD8C9] text-xs font-bold text-[#283128] hover:bg-[#F7F4EA] transition-colors shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            title="Share Sale Patti on WhatsApp"
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-[#3F6B3A]" />
-                <span className="text-[#3F6B3A]">{t('sales.pattiCopied')}</span>
+                <Check className="w-4 h-4 text-white" />
+                <span>{t('sales.pattiCopied')}</span>
               </>
             ) : (
               <>
-                <Share2 className="w-4 h-4 text-[#C8943D]" />
-                <span>{t('sales.copyWhatsappPatti')}</span>
+                <MessageSquare className="w-4 h-4 fill-white" />
+                <span>{locale === 'te' ? 'వాట్సాప్‌లో పంపండి' : 'Share on WhatsApp'}</span>
               </>
             )}
           </button>
