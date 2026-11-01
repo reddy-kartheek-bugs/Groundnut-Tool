@@ -9,3 +9,4 @@ export async function getOrCreateContactShareToken(contactId: string): Promise<s
 export async function rotateContactShareTokenAction(contactId: string) {
   return rotateToken(contactId)
 }
+
