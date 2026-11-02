@@ -237,9 +237,20 @@ export function UpiQrCard({
         document.body.removeChild(a)
         URL.revokeObjectURL(url)
 
+        // Try copying image to clipboard for instant Ctrl+V / Cmd+V paste in WhatsApp Web
+        if (typeof window !== 'undefined' && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob }),
+            ])
+          } catch {
+            // Clipboard image write can fail if document is not focused; continue with download fallback
+          }
+        }
+
         const cleanPhone = (customerPhone || '').replace(/[^0-9]/g, '')
         const messageText = encodeURIComponent(
-          `*${shareNote}*\n\n(QR image has been downloaded, please attach to this chat)`
+          `*${shareNote}*\n\n(QR image has been downloaded & copied to clipboard - press Ctrl+V/Cmd+V to paste)`
         )
         const waUrl = cleanPhone
           ? `https://wa.me/${cleanPhone}?text=${messageText}`
