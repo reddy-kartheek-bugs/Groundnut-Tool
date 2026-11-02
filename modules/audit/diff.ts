@@ -1,4 +1,5 @@
 import { FieldDiff } from './types'
+import { Prisma } from '@prisma/client'
 
 export const SENSITIVE_KEYS = new Set([
   'password',
@@ -48,6 +49,7 @@ export function isSensitiveKey(key: string): boolean {
 /**
  * Recursively cleanses an object by completely omitting any sensitive keys
  * such as passwords, hashes, private keys, secrets, or tokens.
+ * Also safely converts Dates and Prisma Decimals into JSON-serializable primitives.
  */
 export function stripSensitiveFields(data: unknown): unknown {
   if (data === null || data === undefined) {
@@ -55,11 +57,24 @@ export function stripSensitiveFields(data: unknown): unknown {
   }
 
   if (typeof data !== 'object') {
+    if (typeof data === 'function') {
+      return undefined
+    }
     return data
   }
 
   if (data instanceof Date) {
     return data.toISOString()
+  }
+
+  // Handle Prisma Decimal or any Decimal.js object
+  if (
+    Prisma.Decimal.isDecimal(data) ||
+    (typeof (data as { toNumber?: unknown }).toNumber === 'function' &&
+      typeof (data as { toFixed?: unknown }).toFixed === 'function')
+  ) {
+    const num = (data as { toNumber: () => number }).toNumber()
+    return Number.isFinite(num) ? num : (data as { toString: () => string }).toString()
   }
 
   if (Array.isArray(data)) {
@@ -68,6 +83,9 @@ export function stripSensitiveFields(data: unknown): unknown {
 
   const cleaned: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (key === 'constructor' || typeof value === 'function' || typeof value === 'symbol') {
+      continue
+    }
     if (isSensitiveKey(key)) {
       continue
     } else if (typeof value === 'object' && value !== null) {

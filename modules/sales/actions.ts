@@ -457,8 +457,8 @@ export async function recordSalePaymentAction(
           entityCode: sale.saleNumber,
           description: `Payment of ₹${paymentAmount} recorded for sale ${sale.saleNumber} (${sale.customer.name}) via ${data.paymentMethod}. New balance: ₹${newAmountDue}`,
           beforeData: {
-            amountPaid: sale.amountPaid,
-            amountDue: sale.amountDue,
+            amountPaid: Number(sale.amountPaid),
+            amountDue: Number(sale.amountDue),
             paymentStatus: sale.paymentStatus,
           },
           afterData: {

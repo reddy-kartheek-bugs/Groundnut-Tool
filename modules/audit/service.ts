@@ -70,9 +70,19 @@ export async function recordAuditLog(
     const actorEmail = actor?.email || null
     const actorRole = actor?.role || null
 
-    const sanitizedBefore = params.beforeData ? stripSensitiveFields(params.beforeData) : null
-    const sanitizedAfter = params.afterData ? stripSensitiveFields(params.afterData) : null
-    const sanitizedMeta = params.metadata ? stripSensitiveFields(params.metadata) : null
+    const safeJsonValue = (val: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull => {
+      if (val === null || val === undefined) return Prisma.DbNull
+      try {
+        const cleaned = stripSensitiveFields(val)
+        return cleaned !== undefined ? (JSON.parse(JSON.stringify(cleaned)) as Prisma.InputJsonValue) : Prisma.DbNull
+      } catch {
+        return Prisma.DbNull
+      }
+    }
+
+    const sanitizedBefore = safeJsonValue(params.beforeData)
+    const sanitizedAfter = safeJsonValue(params.afterData)
+    const sanitizedMeta = safeJsonValue(params.metadata)
 
     const client = (tx || db) as typeof db
 
@@ -104,9 +114,9 @@ export async function recordAuditLog(
         entityId: params.entityId || null,
         entityCode: params.entityCode || null,
         description: params.description,
-        beforeData: sanitizedBefore ? (sanitizedBefore as Prisma.InputJsonValue) : Prisma.DbNull,
-        afterData: sanitizedAfter ? (sanitizedAfter as Prisma.InputJsonValue) : Prisma.DbNull,
-        metadata: sanitizedMeta ? (sanitizedMeta as Prisma.InputJsonValue) : Prisma.DbNull,
+        beforeData: sanitizedBefore,
+        afterData: sanitizedAfter,
+        metadata: sanitizedMeta,
       },
     })
     return result
