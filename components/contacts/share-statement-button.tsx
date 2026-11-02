@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Copy, Check } from 'lucide-react'
+import { MessageSquare, Copy, Check, ExternalLink } from 'lucide-react'
 import { getOrCreateContactShareToken } from '@/modules/contacts/share-actions'
 import { buildStatementWhatsAppMessage, getWhatsAppShareUrl } from '@/lib/whatsapp'
 import { useTranslation } from '@/lib/i18n/context'
@@ -96,6 +96,17 @@ export function ShareStatementButton({
     }
   }
 
+  async function handleViewPortal() {
+    try {
+      const activeToken = await resolveToken()
+      const origin = typeof window !== 'undefined' ? window.location.origin : ''
+      const url = `${origin}/p/statement/${activeToken}`
+      window.open(url, '_blank')
+    } catch (err) {
+      console.error('Failed to open statement link:', err)
+    }
+  }
+
   return (
     <div className="relative inline-block">
       <div className="flex items-center gap-1.5">
@@ -118,6 +129,16 @@ export function ShareStatementButton({
           title="Copy public statement link"
         >
           {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-[#65705F]" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleViewPortal}
+          disabled={loading}
+          className="p-2 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#283128] border border-[#DDD8C9] rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
+          title="Open customer portal in new tab"
+        >
+          <ExternalLink className="w-4 h-4 text-[#3F6B3A]" />
         </button>
       </div>
     </div>
