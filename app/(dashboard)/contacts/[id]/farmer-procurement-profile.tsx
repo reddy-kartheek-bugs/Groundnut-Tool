@@ -112,14 +112,18 @@ export function FarmerProcurementProfile({ profile, t, locale = 'en' }: FarmerPr
           {avgKernelPercentage !== null ? (
             <>
               <p className="text-lg font-black text-[#3F6B3A]">
-                {Number(avgKernelPercentage).toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
+                {Number(avgKernelPercentage).toFixed(1)}% <span className="text-xs font-normal">{t('procurement.kernel')}</span>
               </p>
-              <p className="text-[11px] text-[#65705F]">Based on {sampleTestedCount} tested batch{sampleTestedCount === 1 ? '' : 'es'}</p>
+              <p className="text-[11px] text-[#65705F]">
+                {locale === 'te'
+                  ? `${sampleTestedCount} పరీక్షించిన బ్యాచ్‌ల నుండి`
+                  : `Based on ${sampleTestedCount} tested batch${sampleTestedCount === 1 ? '' : 'es'}`}
+              </p>
             </>
           ) : (
             <>
               <p className="text-sm font-bold text-[#65705F] pt-1">{t('contacts.noSampleRecorded')}</p>
-              <p className="text-[10px] text-[#65705F]/80">No sample tests logged</p>
+              <p className="text-[10px] text-[#65705F]/80">{t('procurement.noSampleTestingRecordsYet')}</p>
             </>
           )}
         </div>
@@ -145,7 +149,7 @@ export function FarmerProcurementProfile({ profile, t, locale = 'en' }: FarmerPr
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#65705F] italic pt-1">Unknown / Not recorded</p>
+            <p className="text-xs text-[#65705F] italic pt-1">{t('procurement.unassignedOrigin')}</p>
           )}
         </div>
 
@@ -247,7 +251,7 @@ export function FarmerProcurementProfile({ profile, t, locale = 'en' }: FarmerPr
                         </td>
                         <td className="py-2.5 px-3 text-xs text-[#283128]">
                           {p.village || profile.contact.location || (
-                            <span className="text-[#65705F]/60 italic">Unknown</span>
+                            <span className="text-[#65705F]/60 italic">{t('procurement.unassignedOrigin')}</span>
                           )}
                         </td>
                         <td className="py-2.5 px-3">

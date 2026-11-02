@@ -24,6 +24,7 @@ import {
 } from '@/modules/inventory/rules'
 import { RecordMillPaymentModal } from '@/app/(dashboard)/money/record-mill-payment-modal'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 type ProcessingDetailProps = {
   run: {
@@ -63,6 +64,9 @@ type ProcessingDetailProps = {
 }
 
 export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDetailProps) {
+  const { t, locale } = useTranslation()
+  const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
+
   const [outputType, setOutputType] = useState<'KERNEL' | 'HUSK'>('KERNEL')
   const [outputQuality, setOutputQuality] = useState('')
   const [outputGrade, setOutputGrade] = useState('Grade A')
@@ -107,7 +111,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
   }
 
   async function handleDeleteOutput(outputId: string) {
-    if (confirm('Remove this output grade entry?')) {
+    if (confirm(t('processing.confirmDeleteOutputPrompt'))) {
       const res = await deleteProcessingOutputAction(outputId, run.id)
       if (res?.error) {
         alert(res.error)
@@ -117,13 +121,17 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
 
   async function handleCompleteRun() {
     if (run.outputs.length === 0) {
-      alert('Please add at least one output grade before completing the processing run.')
+      alert(t('processing.alertAddOutputFirst'))
       return
     }
 
     if (
       confirm(
-        `Complete Processing Run ${run.processingNumber}? This will deduct ${run.inputQuantityKg} kg from raw stock and add ${run.totalOutputKg} kg to processed inventory.`
+        t('processing.confirmCompleteRunPrompt', {
+          runNumber: run.processingNumber,
+          inputKg: run.inputQuantityKg,
+          outputKg: run.totalOutputKg,
+        })
       )
     ) {
       setCompleteLoading(true)
@@ -152,33 +160,33 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-extrabold text-[#283128] tracking-tight">
-                Run #{run.processingNumber}
+                {t('processing.runNumberHeading', { number: run.processingNumber })}
               </h1>
               {isCompleted ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] text-xs font-bold">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  COMPLETED
+                  {t('processing.completedFilter')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] text-xs font-bold">
                   <Clock className="w-3.5 h-3.5" />
-                  IN PROGRESS
+                  {t('processing.inProgressFilter')}
                 </span>
               )}
             </div>
             <p className="text-xs text-[#65705F]">
-              Milled on{' '}
-              {new Date(run.processingDate).toLocaleDateString('en-IN', {
+              {t('processing.milledOn')}{' '}
+              {new Date(run.processingDate).toLocaleDateString(dateLocale, {
                 day: 'numeric',
                 month: 'short',
                 year: 'numeric',
               })}{' '}
-              via{' '}
+              {t('processing.via')}{' '}
               <span className="font-semibold text-[#283128]">
                 {run.millType === 'OWN_MILL'
-                  ? 'Own Mill'
+                  ? t('processing.ownMillShort')
                   : run.millType === 'MONTHLY_RENTED_MILL'
-                  ? 'Rented Mill'
+                  ? t('processing.rentedMillShort')
                   : `${run.externalMillName}${run.processingRatePerBag ? ` • ₹${run.processingRatePerBag}/bag` : ''}`}
               </span>
             </p>
@@ -192,7 +200,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DDD8C9] hover:bg-[#FAF8F2] text-[#3F6B3A] text-xs font-bold transition-colors shadow-2xs"
             >
               <GitMerge className="w-4 h-4" />
-              <span>Trace Source Raw Lot</span>
+              <span>{t('processing.traceSourceRawLot')}</span>
             </Link>
           )}
           {!isCompleted && (
@@ -202,7 +210,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#33562E] font-bold text-sm transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              {completeLoading ? 'Completing Transaction...' : 'Complete & Update Stock'}
+              {completeLoading ? t('processing.completingTransaction') : t('processing.completeAndUpdateStock')}
             </button>
           )}
         </div>
@@ -225,41 +233,41 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
       >
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-            Raw Input Weight
+            {t('processing.rawInputWeight')}
           </div>
           <div className="text-2xl font-black text-[#283128] mt-1">
             {run.inputQuantityKg.toLocaleString('en-IN')}{' '}
-            <span className="text-xs text-[#65705F]">kg</span>
+            <span className="text-xs text-[#65705F]">{t('common.kg')}</span>
           </div>
           <div className="text-xs font-semibold text-[#966B24] mt-0.5">
-            {run.inputEquivalentBags} bags ({run.sourceStock.variety})
+            {run.inputEquivalentBags} {t('common.bags')} ({run.sourceStock.variety})
           </div>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-            Recorded Outputs
+            {t('processing.recordedOutputs')}
           </div>
           <div className="text-2xl font-black text-[#3F6B3A] mt-1">
             {run.totalOutputKg.toLocaleString('en-IN')}{' '}
-            <span className="text-xs text-[#65705F]">kg</span>
+            <span className="text-xs text-[#65705F]">{t('common.kg')}</span>
           </div>
           <div className="text-xs font-semibold text-[#3F6B3A] mt-0.5">
-            {run.totalOutputBags} bags (50kg ref) • {run.outputs.length} grade{run.outputs.length === 1 ? '' : 's'}
+            {run.totalOutputBags} {t('common.bags')} (50kg ref) • {run.outputs.length} {t('processing.outputsTh')}
           </div>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <div className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-            Weight Balance / Wastage
+            {t('processing.weightBalanceWastage')}
           </div>
           <div className="text-2xl font-black text-[#283128] mt-1">
             {weightDiffKg > 0 ? `-${weightDiffKg.toLocaleString('en-IN')}` : weightDiffKg.toLocaleString('en-IN')}{' '}
-            <span className="text-xs text-[#65705F]">kg</span>
+            <span className="text-xs text-[#65705F]">{t('common.kg')}</span>
           </div>
           <div className="text-xs font-medium text-[#65705F] mt-0.5">
             {run.inputQuantityKg > 0
-              ? `${((weightDiffKg / run.inputQuantityKg) * 100).toFixed(1)}% shell/wastage`
+              ? `${((weightDiffKg / run.inputQuantityKg) * 100).toFixed(1)}% ${t('processing.shellWastage')}`
               : '0%'}
           </div>
         </div>
@@ -269,7 +277,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#65705F] uppercase tracking-wider">
-                  Milling Fee
+                  {t('processing.millingFee')}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${
@@ -281,17 +289,17 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   }`}
                 >
                   {(millPaid || 0) >= run.processingCost
-                    ? 'PAID'
+                    ? t('processing.paidStatus')
                     : (millPaid || 0) > 0
-                    ? 'PARTIAL'
-                    : 'UNPAID'}
+                    ? t('processing.partialStatus')
+                    : t('processing.unpaidStatus')}
                 </span>
               </div>
               <div className="text-2xl font-black text-[#8A5A32] mt-1">
                 ₹{run.processingCost.toLocaleString('en-IN')}
               </div>
               <div className="text-xs font-medium text-[#65705F] mt-0.5">
-                Paid: ₹{(millPaid || 0).toLocaleString('en-IN')} • Due: ₹{Math.max(0, run.processingCost - (millPaid || 0)).toLocaleString('en-IN')}
+                {t('common.paid')}: ₹{(millPaid || 0).toLocaleString('en-IN')} • {t('common.due')}: ₹{Math.max(0, run.processingCost - (millPaid || 0)).toLocaleString('en-IN')}
               </div>
             </div>
             <div className="mt-2 pt-2 border-t border-[#DDD8C9]">
@@ -299,7 +307,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                 millName={run.externalMillName || 'External Mill'}
                 amountDue={Math.max(0, run.processingCost - (millPaid || 0))}
                 processingId={run.id}
-                triggerText={(millPaid || 0) >= run.processingCost ? 'Addl Payment' : 'Pay Mill Fee'}
+                triggerText={(millPaid || 0) >= run.processingCost ? t('processing.addlPayment') : t('processing.payMillFee')}
                 triggerClassName="w-full justify-center inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
               />
             </div>
@@ -315,19 +323,19 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
             <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between">
               <h2 className="font-bold text-[#283128] text-base flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#3F6B3A]" />
-                Recorded Output Grades
+                {t('processing.recordedOutputGrades')}
               </h2>
               <span className="text-xs font-semibold text-[#65705F]">
-                {run.outputs.length} Output Item{run.outputs.length === 1 ? '' : 's'}
+                {run.outputs.length} {t('processing.outputsTh')}
               </span>
             </div>
 
             {run.outputs.length === 0 ? (
               <div className="p-10 text-center text-[#65705F] space-y-2">
                 <Cog className="w-8 h-8 mx-auto text-[#DDD8C9]" />
-                <p className="text-sm font-medium">No outputs recorded yet for this milling run.</p>
+                <p className="text-sm font-medium">{t('processing.noOutputsRecorded')}</p>
                 <p className="text-xs text-[#65705F]">
-                  Use the form on the right to add extracted kernel grades (e.g. Grade A, Grade B, Shells).
+                  {t('processing.noOutputsDesc')}
                 </p>
               </div>
             ) : (
@@ -335,14 +343,14 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                 <table className="w-full text-left text-sm text-[#283128]">
                   <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                     <tr>
-                      <th className="py-3 px-4">Type</th>
-                      <th className="py-3 px-4">Quality / Description</th>
-                      <th className="py-3 px-4">Grade</th>
-                      <th className="py-3 px-4 text-right">Weight (KG)</th>
-                      <th className="py-3 px-4 text-right">Bags (50kg)</th>
-                      <th className="py-3 px-4">Storage Room</th>
-                      <th className="py-3 px-4 text-center">Traceability</th>
-                      {!isCompleted && <th className="py-3 px-4 text-right">Action</th>}
+                      <th className="py-3 px-4">{t('stock.typeTh')}</th>
+                      <th className="py-3 px-4">{t('stock.qualityTh')}</th>
+                      <th className="py-3 px-4">{t('stock.sizeGradeTh')}</th>
+                      <th className="py-3 px-4 text-right">{t('common.weight')} (KG)</th>
+                      <th className="py-3 px-4 text-right">{t('common.bags')} (50kg)</th>
+                      <th className="py-3 px-4">{t('processing.storageRoom')}</th>
+                      <th className="py-3 px-4 text-center">{t('stock.traceabilityTab')}</th>
+                      {!isCompleted && <th className="py-3 px-4 text-right">{t('common.actions')}</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DDD8C9]/60">
@@ -351,11 +359,11 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {out.outputType === 'HUSK' ? (
                             <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
-                              Husk By-Product
+                              {t('processing.huskByProduct')}
                             </span>
                           ) : (
                             <span className="inline-flex px-2 py-0.5 text-xs font-bold rounded-md bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
-                              Kernel Output
+                              {t('processing.outputKernels')}
                             </span>
                           )}
                         </td>
@@ -366,7 +374,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right font-black text-[#283128]">
-                          {out.quantityKg.toLocaleString('en-IN')} kg
+                          {out.quantityKg.toLocaleString('en-IN')} {t('common.kg')}
                         </td>
                         <td className="py-3.5 px-4 text-right font-semibold text-[#65705F]">
                           {out.equivalentBags}
@@ -381,11 +389,11 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF8F2] hover:bg-[#F3EFE3] text-[#3F6B3A] border border-[#DDD8C9] text-xs font-bold transition-colors shadow-2xs"
                             >
                               <GitMerge className="w-3 h-3" />
-                              <span>Trace Lot</span>
+                              <span>{t('processing.traceLot')}</span>
                             </Link>
                           ) : (
                             <span className="text-xs text-[#65705F]">
-                              {isCompleted ? 'Generated' : 'Pending'}
+                              {isCompleted ? t('processing.completedFilter') : t('processing.plannedFilter')}
                             </span>
                           )}
                         </td>
@@ -394,7 +402,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                             <button
                               onClick={() => handleDeleteOutput(out.id)}
                               className="text-[#D93838] hover:text-[#B02020] p-1.5 rounded-lg hover:bg-[#FFF0F0] transition-colors cursor-pointer"
-                              title="Delete output"
+                              title={t('processing.deleteOutput')}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -415,7 +423,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-4">
               <h2 className="font-bold text-[#283128] text-base flex items-center gap-2 pb-3 border-b border-[#DDD8C9]/60">
                 <Plus className="w-4 h-4 text-[#3F6B3A]" />
-                Add Output Grade
+                {t('processing.addOutputGrade')}
               </h2>
 
               {addError && (
@@ -429,7 +437,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                 {run.millType === 'OWN_MILL' ? (
                   <div>
                     <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                      Output Type *
+                      {t('processing.outputTypeLabel')}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -445,7 +453,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                             : 'bg-white text-[#65705F] border-[#DDD8C9] hover:bg-[#F7F4EA]'
                         }`}
                       >
-                        Groundnut Kernels
+                        {t('processing.groundnutKernels')}
                       </button>
                       <button
                         type="button"
@@ -460,20 +468,22 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                             : 'bg-white text-[#65705F] border-[#DDD8C9] hover:bg-[#F7F4EA]'
                         }`}
                       >
-                        Husk By-Product
+                        {t('processing.outputHusk')}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="p-3 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs text-[#65705F] leading-relaxed">
-                    <strong className="text-[#283128] block mb-0.5">Mill Operator Retains Husk</strong>
-                    Under {run.millType === 'MONTHLY_RENTED_MILL' ? 'Monthly Rented' : 'External'} Mill arrangements, husk by-product remains with the mill. Only groundnut kernel grades are recorded for our business inventory.
+                    <strong className="text-[#283128] block mb-0.5">{t('processing.millRetainsHuskNotice')}</strong>
+                    {t('processing.millRetainsHuskDesc', {
+                      millType: run.millType === 'MONTHLY_RENTED_MILL' ? t('processing.facilityRentedMill') : t('processing.facilityExternalMill'),
+                    })}
                   </div>
                 )}
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    {outputType === 'HUSK' ? 'Husk Quality / Description *' : 'Quality Description *'}
+                    {outputType === 'HUSK' ? t('processing.huskQualityDescription') : t('processing.qualityDescription')}
                   </label>
                   <input
                     type="text"
@@ -492,7 +502,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    {outputType === 'HUSK' ? 'Grade / Classification *' : 'Size Grade *'}
+                    {outputType === 'HUSK' ? t('processing.gradeClassification') : t('processing.sizeGrade')}
                   </label>
                   <CustomSelect
                     name="sizeGrade"
@@ -516,7 +526,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    Output Weight (KG) *
+                    {t('processing.outputWeightKg')}
                   </label>
                   <input
                     type="number"
@@ -531,14 +541,14 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   />
                   {derivedOutputBags > 0 && (
                     <div className="text-xs font-semibold text-[#3F6B3A] mt-1">
-                      ≈ {derivedOutputBags} bags (50kg ref)
+                      ≈ {derivedOutputBags} {t('common.bags')} (50kg ref)
                     </div>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#283128] uppercase tracking-wider mb-1.5">
-                    Storage Room *
+                    {t('processing.storageRoom')}
                   </label>
                   <CustomSelect
                     name="storageLocationId"
@@ -548,7 +558,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                       value: loc.id,
                       label: loc.name,
                     }))}
-                    placeholder="Select Storage Room..."
+                    placeholder={t('processing.storageRoomPlaceholder')}
                   />
                 </div>
 
@@ -557,7 +567,7 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
                   disabled={addLoading}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#3F6B3A] hover:bg-[#33562E] text-white font-bold text-sm shadow-xs disabled:opacity-50 transition-colors"
                 >
-                  {addLoading ? 'Recording...' : 'Add Output Grade'}
+                  {addLoading ? t('processing.addingOutput') : t('processing.addOutputGrade')}
                 </button>
               </form>
             </div>
@@ -565,10 +575,10 @@ export function OutputGradingView({ run, locations, millPaid = 0 }: ProcessingDe
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2 text-[#3F6B3A] font-bold text-sm">
                 <CheckCircle2 className="w-5 h-5" />
-                Run Reconciled & Closed
+                {t('processing.runReconciledClosed')}
               </div>
               <p className="text-xs text-[#65705F]">
-                This processing run has been completed. Stock levels have been transactionally updated in the system.
+                {t('processing.runClosedDesc')}
               </p>
             </div>
           )}

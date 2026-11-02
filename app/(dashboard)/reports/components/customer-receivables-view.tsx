@@ -5,10 +5,14 @@ import { CustomerReceivablesReportData } from '@/modules/reporting/types'
 interface CustomerReceivablesViewProps {
   data: CustomerReceivablesReportData
   dateLocale: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  t?: (key: string, params?: any) => string
+  locale?: string
 }
 
-export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) {
+export function CustomerReceivablesView({ data, t = (k: string) => k, locale = 'en' }: CustomerReceivablesViewProps) {
   const { totals, customers } = data
+  const isTe = locale === 'te'
 
   return (
     <div className="space-y-6">
@@ -16,7 +20,7 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Active Debtors
+            {t('reports.activeDebtors')}
           </span>
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[#3F6B3A]" />
@@ -26,7 +30,7 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Sales Value
+            {t('reports.totalSalesValue')}
           </span>
           <div className="flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#283128]" />
@@ -38,7 +42,7 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Collected
+            {t('reports.totalCollected')}
           </span>
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#3F6B3A]" />
@@ -50,7 +54,7 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Outstanding
+            {t('reports.totalOutstanding')}
           </span>
           <div className="flex items-center gap-2">
             <AlertCircle className={`w-5 h-5 ${totals.amountDue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`} />
@@ -62,7 +66,7 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Overdue Receivable
+            {t('reports.overdueReceivable')}
           </span>
           <div className="flex items-center gap-2">
             <AlertCircle className={`w-5 h-5 ${totals.overdueAmount > 0 ? 'text-[#C8943D]' : 'text-[#65705F]'}`} />
@@ -77,33 +81,33 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#283128]">Customer Receivables &amp; Credit Ledger</h2>
+            <h2 className="text-base font-bold text-[#283128]">{t('reports.customerLedgerTitle')}</h2>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Cumulative sales realization, cash collections, and pending balances per buyer (FIFO payment allocation)
+              {t('reports.customerLedgerSubtitle')}
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-[#FAF4E6] text-[#8A5A32] rounded-full border border-[#E8D5AC]">
-            {customers.length} Customers
+            {customers.length} {isTe ? 'కస్టమర్లు' : 'Customers'}
           </span>
         </div>
 
         {customers.length === 0 ? (
           <div className="p-12 text-center text-[#65705F]">
-            <p className="font-semibold text-sm">No customer receivables match the current filters.</p>
+            <p className="font-semibold text-sm">{t('reports.noCustomerReceivablesFound')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
-                  <th className="p-3">Customer Name</th>
-                  <th className="p-3">Village / Location</th>
-                  <th className="p-3 text-center">Sales</th>
-                  <th className="p-3 text-right">Total Invoiced</th>
-                  <th className="p-3 text-right">Amount Collected</th>
-                  <th className="p-3 text-right">Outstanding Receivable</th>
-                  <th className="p-3 text-right">Overdue</th>
-                  <th className="p-3 text-center">Payment Status</th>
+                  <th className="p-3">{t('reports.thCustomerName')}</th>
+                  <th className="p-3">{t('reports.thVillageLocation')}</th>
+                  <th className="p-3 text-center">{t('reports.thSalesCount')}</th>
+                  <th className="p-3 text-right">{t('reports.thTotalInvoiced')}</th>
+                  <th className="p-3 text-right">{t('reports.thAmountCollected')}</th>
+                  <th className="p-3 text-right">{t('reports.thOutstandingReceivable')}</th>
+                  <th className="p-3 text-right">{t('reports.thOverdue')}</th>
+                  <th className="p-3 text-center">{t('reports.thPaymentStatus')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -155,7 +159,11 @@ export function CustomerReceivablesView({ data }: CustomerReceivablesViewProps) 
                             : 'bg-[#FDF2F2] text-[#B94A4A] border-[#F4C7C7]'
                         }`}
                       >
-                        {c.paymentStatus === 'PAID' ? 'Fully Paid' : c.paymentStatus === 'PARTIAL' ? 'Partially Paid' : 'Payment Due'}
+                        {c.paymentStatus === 'PAID'
+                          ? t('reports.statusFullyPaid')
+                          : c.paymentStatus === 'PARTIAL'
+                          ? t('reports.statusPartiallyPaid')
+                          : t('reports.statusPaymentDue')}
                       </span>
                     </td>
                   </tr>

@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface RecordPaymentModalProps {
   purchaseId: string
@@ -28,6 +29,9 @@ export default function RecordPaymentModal({
   amountDue,
   supplierName,
 }: RecordPaymentModalProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+
   const [isOpen, setIsOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
@@ -64,7 +68,7 @@ export default function RecordPaymentModal({
         className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#3F6B3A] hover:bg-[#2F562C] disabled:opacity-40 text-white font-bold rounded-xl text-sm transition-all shadow-xs active:scale-95 shrink-0 cursor-pointer"
       >
         <PlusCircle className="w-4 h-4" />
-        <span>Record Payment</span>
+        <span>{t('purchases.recordSupplierPayment')}</span>
       </button>
     )
   }
@@ -77,10 +81,10 @@ export default function RecordPaymentModal({
           <div>
             <h3 className="text-lg font-bold text-[#283128] flex items-center gap-2">
               <IndianRupee className="w-5 h-5 text-[#3F6B3A]" />
-              <span>Record Supplier Payment</span>
+              <span>{t('purchases.recordSupplierPayment')}</span>
             </h3>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Ref: <span className="font-mono text-[#C8943D] font-bold">{purchaseNumber}</span> • {supplierName}
+              {t('purchases.refLabel')}: <span className="font-mono text-[#C8943D] font-bold">{purchaseNumber}</span> • {supplierName}
             </p>
           </div>
           <button
@@ -94,7 +98,7 @@ export default function RecordPaymentModal({
         {/* Current Due Highlight */}
         <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-3 flex items-center justify-between">
           <span className="text-xs font-bold text-[#C8943D] uppercase tracking-wider">
-            Outstanding Due
+            {t('purchases.outstandingDueLabel')}
           </span>
           <span className="text-xl font-black text-[#C8943D]">
             ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -116,7 +120,7 @@ export default function RecordPaymentModal({
           <div className="space-y-1">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#65705F]" />
-              <span>Payment Date</span>
+              <span>{t('purchases.paymentDateLabel')}</span>
             </label>
             <input
               type="date"
@@ -131,13 +135,13 @@ export default function RecordPaymentModal({
           {/* Amount Paid */}
           <div className="space-y-1">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center justify-between">
-              <span>Payment Amount (₹)</span>
+              <span>{t('purchases.paymentAmountLabel')}</span>
               <button
                 type="button"
                 onClick={() => setAmount(String(amountDue))}
                 className="text-[10px] text-[#3F6B3A] hover:underline uppercase font-bold cursor-pointer"
               >
-                Pay Full Balance
+                {t('purchases.payFullDue')}
               </button>
             </label>
             <div className="relative">
@@ -164,16 +168,16 @@ export default function RecordPaymentModal({
           <div className="space-y-1">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
               <CreditCard className="w-3.5 h-3.5 text-[#65705F]" />
-              <span>Payment Method</span>
+              <span>{t('purchases.paymentMethodRequiredLabel')}</span>
             </label>
             <CustomSelect
               name="paymentMethod"
               value={paymentMethod}
               onChange={(val) => setPaymentMethod(val as 'CASH' | 'UPI' | 'BANK_TRANSFER')}
               options={[
-                { value: 'CASH', label: 'Cash', badge: 'CASH', badgeColor: 'green' as const },
-                { value: 'UPI', label: 'UPI Transfer', badge: 'INSTANT', badgeColor: 'blue' as const },
-                { value: 'BANK_TRANSFER', label: 'Bank Transfer (NEFT/RTGS)', badge: 'BANK', badgeColor: 'stone' as const },
+                { value: 'CASH', label: isTe ? 'నగదు (Cash)' : 'Cash', badge: 'CASH', badgeColor: 'green' as const },
+                { value: 'UPI', label: isTe ? 'UPI బదిలీ (Instant)' : 'UPI Transfer', badge: 'INSTANT', badgeColor: 'blue' as const },
+                { value: 'BANK_TRANSFER', label: isTe ? 'బ్యాంక్ బదిలీ (NEFT/RTGS)' : 'Bank Transfer (NEFT/RTGS)', badge: 'BANK', badgeColor: 'stone' as const },
               ]}
             />
           </div>
@@ -182,14 +186,14 @@ export default function RecordPaymentModal({
           <div className="space-y-1">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-[#65705F]" />
-              <span>Notes / Transaction Ref</span>
+              <span>{t('purchases.paymentNotesLabel')}</span>
             </label>
             <input
               type="text"
               name="notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. GPay ref #90842, Cash handed in village..."
+              placeholder={t('purchases.paymentNotesPlaceholder')}
               className="w-full px-3.5 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] text-sm font-medium focus:ring-2 focus:ring-[#3F6B3A] focus:outline-none placeholder-[#65705F]/60"
             />
           </div>
@@ -201,7 +205,7 @@ export default function RecordPaymentModal({
               onClick={() => setIsOpen(false)}
               className="px-4 py-2 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#283128] border border-[#DDD8C9] font-bold rounded-xl text-xs transition-colors cursor-pointer"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -211,12 +215,12 @@ export default function RecordPaymentModal({
               {isPending ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving...</span>
+                  <span>{t('purchases.savingBtn')}</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Confirm Payment</span>
+                  <span>{t('purchases.confirmPaymentBtn')}</span>
                 </>
               )}
             </button>

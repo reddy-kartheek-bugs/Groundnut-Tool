@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Edit3, X, Loader2 } from 'lucide-react'
 import { updateProcurementTripAction } from '@/modules/procurement/actions'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface EditTripModalProps {
   trip: {
@@ -22,6 +23,9 @@ interface EditTripModalProps {
 }
 
 export function EditTripModal({ trip }: EditTripModalProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+
   const [isOpen, setIsOpen] = useState(false)
   const [status, setStatus] = useState(trip.status)
   const [loading, setLoading] = useState(false)
@@ -54,10 +58,10 @@ export function EditTripModal({ trip }: EditTripModalProps) {
       <button
         onClick={() => setIsOpen(true)}
         className="px-3 py-1.5 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#65705F] hover:text-[#283128] border border-[#DDD8C9] rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-        title="Edit Trip Details"
+        title={t('procurement.editTripBtn')}
       >
         <Edit3 className="w-3.5 h-3.5" />
-        <span>Edit Trip</span>
+        <span>{t('procurement.editTripBtn')}</span>
       </button>
 
       {isOpen && (
@@ -66,7 +70,9 @@ export function EditTripModal({ trip }: EditTripModalProps) {
             <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-[#3F6B3A]" />
-                <h3 className="font-bold text-[#283128] text-base">Edit Trip {trip.tripNumber}</h3>
+                <h3 className="font-bold text-[#283128] text-base">
+                  {t('procurement.editTripDetails', { number: trip.tripNumber })}
+                </h3>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
@@ -85,7 +91,7 @@ export function EditTripModal({ trip }: EditTripModalProps) {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                  Trip Date *
+                  {t('procurement.tripDate')} *
                 </label>
                 <input
                   type="date"
@@ -98,7 +104,7 @@ export function EditTripModal({ trip }: EditTripModalProps) {
 
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                  Destination Village / Mandi *
+                  {t('procurement.destinationVillageMandi')}
                 </label>
                 <input
                   type="text"
@@ -112,7 +118,7 @@ export function EditTripModal({ trip }: EditTripModalProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Vehicle No. (Optional)
+                    {t('procurement.vehicleNoOptional')}
                   </label>
                   <input
                     type="text"
@@ -125,13 +131,13 @@ export function EditTripModal({ trip }: EditTripModalProps) {
 
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Driver / In-charge (Optional)
+                    {t('procurement.driverOptional')}
                   </label>
                   <input
                     type="text"
                     name="driver"
                     defaultValue={trip.driver || ''}
-                    placeholder="Driver name"
+                    placeholder={t('procurement.driverPlaceholder')}
                     className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
                   />
                 </div>
@@ -139,7 +145,7 @@ export function EditTripModal({ trip }: EditTripModalProps) {
 
               <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl p-3 space-y-2">
                 <span className="font-extrabold text-[#65705F] uppercase text-[10px] block">
-                  Vehicle Rental Inclusions (Prevent Cost Duplication)
+                  {t('procurement.vehicleInclusionsTitle')}
                 </span>
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-[#283128]">
                   <input
@@ -148,7 +154,7 @@ export function EditTripModal({ trip }: EditTripModalProps) {
                     defaultChecked={trip.fuelIncluded}
                     className="rounded border-[#DDD8C9] text-[#3F6B3A] focus:ring-[#3F6B3A] w-4 h-4"
                   />
-                  <span>Vehicle hire rental <strong>includes fuel / diesel</strong></span>
+                  <span>{t('procurement.vehicleIncludesFuel')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-[#283128]">
                   <input
@@ -157,13 +163,13 @@ export function EditTripModal({ trip }: EditTripModalProps) {
                     defaultChecked={trip.driverIncluded}
                     className="rounded border-[#DDD8C9] text-[#3F6B3A] focus:ring-[#3F6B3A] w-4 h-4"
                   />
-                  <span>Vehicle hire rental <strong>includes driver wage / bhatta</strong></span>
+                  <span>{t('procurement.vehicleIncludesDriver')}</span>
                 </label>
               </div>
 
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                  Trip Status
+                  {t('procurement.tripStatus')}
                 </label>
                 <CustomSelect
                   name="status"
@@ -171,23 +177,23 @@ export function EditTripModal({ trip }: EditTripModalProps) {
                   onChange={setStatus}
                   size="sm"
                   options={[
-                    { value: 'PLANNED', label: 'Planned', badge: 'PLAN', badgeColor: 'stone' as const },
-                    { value: 'IN_PROGRESS', label: 'In Progress', badge: 'RUNNING', badgeColor: 'green' as const },
-                    { value: 'COMPLETED', label: 'Completed', badge: 'DONE', badgeColor: 'gold' as const },
-                    { value: 'CANCELLED', label: 'Cancelled', badge: 'CANCELLED', badgeColor: 'red' as const },
+                    { value: 'PLANNED', label: t('procurement.statusPlanned'), badge: 'PLAN', badgeColor: 'stone' as const },
+                    { value: 'IN_PROGRESS', label: t('procurement.statusInProgress'), badge: 'RUNNING', badgeColor: 'green' as const },
+                    { value: 'COMPLETED', label: t('procurement.statusCompleted'), badge: 'DONE', badgeColor: 'gold' as const },
+                    { value: 'CANCELLED', label: isTe ? 'రద్దు చేయబడింది' : 'Cancelled', badge: 'CANCELLED', badgeColor: 'red' as const },
                   ]}
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                  Trip Notes / Planning Remarks
+                  {t('procurement.tripNotesLabel')}
                 </label>
                 <textarea
                   name="notes"
                   rows={2}
                   defaultValue={trip.notes || ''}
-                  placeholder="Target volume, farmer contacts, remarks..."
+                  placeholder={t('procurement.tripNotesPlanningPlaceholder')}
                   className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
                 />
               </div>
@@ -196,17 +202,17 @@ export function EditTripModal({ trip }: EditTripModalProps) {
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-4 py-2 bg-[#F7F4EA] hover:bg-[#DDD8C9] text-[#65705F] text-xs font-bold rounded-xl transition-colors"
+                  className="px-4 py-2 bg-[#F7F4EA] hover:bg-[#DDD8C9] text-[#65705F] text-xs font-bold rounded-xl transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save Changes</span>
+                  <span>{t('procurement.saveChangesBtn')}</span>
                 </button>
               </div>
             </form>

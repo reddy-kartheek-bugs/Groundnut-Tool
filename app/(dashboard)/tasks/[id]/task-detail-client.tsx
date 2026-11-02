@@ -18,6 +18,7 @@ import {
 import { TaskItem } from '@/modules/tasks/queries'
 import { updateTaskAction, updateTaskStatusAction, deleteTaskAction, TaskFormState } from '@/modules/tasks/actions'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface TaskDetailClientProps {
   task: TaskItem
@@ -35,6 +36,10 @@ export default function TaskDetailClient({
   sales,
 }: TaskDetailClientProps) {
   const router = useRouter()
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+  const dateLocale = isTe ? 'te-IN' : 'en-IN'
+
   const [isPendingStatus, startStatusTransition] = useTransition()
   const [isDeleting, startDeleteTransition] = useTransition()
   const [state, formAction, isSaving] = useActionState(updateTaskAction, initialState)
@@ -60,7 +65,7 @@ export default function TaskDetailClient({
   }
 
   const handleDelete = () => {
-    if (confirm('Are you sure you want to delete this task? This action cannot be undone.')) {
+    if (confirm(t('tasks.confirmDeleteTaskPrompt'))) {
       startDeleteTransition(async () => {
         const res = await deleteTaskAction(task.id)
         if (res.error) {
@@ -75,17 +80,17 @@ export default function TaskDetailClient({
   const getTypeMeta = (type: string) => {
     switch (type) {
       case 'COLLECT_PAYMENT':
-        return { label: 'Payment Collection', icon: IndianRupee, color: 'text-[#3F6B3A] bg-[#EBF2E8] border-[#C6DCC3]' }
+        return { label: t('tasks.typePaymentCollection'), icon: IndianRupee, color: 'text-[#3F6B3A] bg-[#EBF2E8] border-[#C6DCC3]' }
       case 'PAY_SUPPLIER':
-        return { label: 'Supplier Payment', icon: IndianRupee, color: 'text-[#C8943D] bg-[#FAF4E6] border-[#E8D5AC]' }
+        return { label: t('tasks.typeSupplierPayment'), icon: IndianRupee, color: 'text-[#C8943D] bg-[#FAF4E6] border-[#E8D5AC]' }
       case 'DELIVERY':
-        return { label: 'Delivery / Dispatch', icon: Truck, color: 'text-[#3B6B9B] bg-[#F0F4F8] border-[#D2E0EE]' }
+        return { label: t('tasks.typeDelivery'), icon: Truck, color: 'text-[#3B6B9B] bg-[#F0F4F8] border-[#D2E0EE]' }
       case 'PROCUREMENT':
-        return { label: 'Procurement Trip', icon: Truck, color: 'text-[#8A5A32] bg-[#FAF4E6] border-[#DDD8C9]' }
+        return { label: t('tasks.typeProcurement'), icon: Truck, color: 'text-[#8A5A32] bg-[#FAF4E6] border-[#DDD8C9]' }
       case 'PROCESSING':
-        return { label: 'Milling / Processing', icon: Layers, color: 'text-[#7A4287] bg-[#F4EBF7] border-[#E4D1E8]' }
+        return { label: t('tasks.typeProcessing'), icon: Layers, color: 'text-[#7A4287] bg-[#F4EBF7] border-[#E4D1E8]' }
       default:
-        return { label: 'General Task', icon: Clock, color: 'text-[#65705F] bg-[#F7F4EA] border-[#DDD8C9]' }
+        return { label: t('tasks.typeOther'), icon: Clock, color: 'text-[#65705F] bg-[#F7F4EA] border-[#DDD8C9]' }
     }
   }
 
@@ -93,12 +98,12 @@ export default function TaskDetailClient({
   const TypeIcon = typeMeta.icon
 
   const priorityMeta = {
-    HIGH: { label: 'High (Urgent)', color: 'text-[#B94A4A] bg-[#FDF2F2] border-[#F4C7C7]' },
-    MEDIUM: { label: 'Medium', color: 'text-[#C8943D] bg-[#FAF4E6] border-[#E8D5AC]' },
-    LOW: { label: 'Low', color: 'text-[#65705F] bg-[#F7F4EA] border-[#DDD8C9]' },
+    HIGH: { label: t('tasks.priorityHigh'), color: 'text-[#B94A4A] bg-[#FDF2F2] border-[#F4C7C7]' },
+    MEDIUM: { label: t('tasks.priorityMedium'), color: 'text-[#C8943D] bg-[#FAF4E6] border-[#E8D5AC]' },
+    LOW: { label: t('tasks.priorityLow'), color: 'text-[#65705F] bg-[#F7F4EA] border-[#DDD8C9]' },
   }[task.priority] || { label: task.priority, color: 'text-[#65705F] bg-[#F7F4EA] border-[#DDD8C9]' }
 
-  const dueDateFormatted = new Date(task.dueDate).toLocaleDateString('en-IN', {
+  const dueDateFormatted = new Date(task.dueDate).toLocaleDateString(dateLocale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -124,17 +129,17 @@ export default function TaskDetailClient({
             </span>
             {task.status === 'IN_PROGRESS' && (
               <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC]">
-                In Progress
+                {t('tasks.inProgress')}
               </span>
             )}
             {isDone && (
               <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
-                Completed
+                {t('tasks.completed')}
               </span>
             )}
             {task.isOverdue && !isDone && (
               <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-[#FDF2F2] text-[#B94A4A] border border-[#F4C7C7]">
-                Overdue
+                {t('tasks.overdue')}
               </span>
             )}
           </div>
@@ -156,7 +161,7 @@ export default function TaskDetailClient({
               onClick={() => handleStatusToggle('PENDING')}
               className="px-4 py-2 rounded-xl border border-[#DDD8C9] bg-[#FFFDF7] hover:bg-[#F7F4EA] text-xs font-bold text-[#283128] transition-colors cursor-pointer"
             >
-              Reopen Task
+              {t('tasks.markPending')}
             </button>
           ) : (
             <>
@@ -167,7 +172,7 @@ export default function TaskDetailClient({
                   onClick={() => handleStatusToggle('IN_PROGRESS')}
                   className="px-3.5 py-2 rounded-xl border border-[#E8D5AC] bg-[#FAF4E6] hover:bg-[#F3E7C9] text-xs font-bold text-[#C8943D] transition-colors cursor-pointer"
                 >
-                  Mark In Progress
+                  {t('tasks.markInProgress')}
                 </button>
               )}
               <button
@@ -177,7 +182,7 @@ export default function TaskDetailClient({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Mark Completed</span>
+                <span>{t('tasks.markCompleted')}</span>
               </button>
             </>
           )}
@@ -186,7 +191,7 @@ export default function TaskDetailClient({
             type="button"
             onClick={() => setIsEditing(!isEditing)}
             className="p-2 rounded-xl border border-[#DDD8C9] bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#65705F] hover:text-[#283128] transition-colors cursor-pointer"
-            title="Edit Task"
+            title={t('tasks.editTask')}
           >
             <Edit3 className="w-4 h-4" />
           </button>
@@ -196,7 +201,7 @@ export default function TaskDetailClient({
             disabled={isDeleting}
             onClick={handleDelete}
             className="p-2 rounded-xl border border-[#F4C7C7] bg-[#FDF2F2] hover:bg-[#FBE8E8] text-[#B94A4A] transition-colors cursor-pointer"
-            title="Delete Task"
+            title={t('tasks.deleteTask')}
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -207,7 +212,7 @@ export default function TaskDetailClient({
       {isEditing ? (
         <form action={formAction} className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <input type="hidden" name="taskId" value={task.id} />
-          <h2 className="text-base font-bold text-[#283128]">Edit Task Details</h2>
+          <h2 className="text-base font-bold text-[#283128]">{t('tasks.editTaskDetails')}</h2>
 
           {state.error && (
             <div className="p-3 rounded-xl bg-[#FDF2F2] border border-[#F4C7C7] text-xs text-[#B94A4A]">
@@ -217,7 +222,7 @@ export default function TaskDetailClient({
 
           <div className="space-y-1.5">
             <label htmlFor="title" className="block text-xs font-bold text-[#283128]">
-              Title <span className="text-[#B94A4A]">*</span>
+              {t('tasks.titleRequired')}
             </label>
             <input
               id="title"
@@ -232,7 +237,7 @@ export default function TaskDetailClient({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="dueDate" className="block text-xs font-bold text-[#283128]">
-                Due Date <span className="text-[#B94A4A]">*</span>
+                {t('tasks.dueDateRequired')}
               </label>
               <input
                 id="dueDate"
@@ -246,7 +251,7 @@ export default function TaskDetailClient({
 
             <div className="space-y-1.5">
               <label htmlFor="taskType" className="block text-xs font-bold text-[#283128]">
-                Task Type
+                {t('tasks.taskType')}
               </label>
               <CustomSelect
                 name="taskType"
@@ -254,19 +259,19 @@ export default function TaskDetailClient({
                 onChange={setEditTaskType}
                 searchable={false}
                 options={[
-                  { id: 'COLLECT_PAYMENT', label: 'Payment Collection' },
-                  { id: 'PAY_SUPPLIER', label: 'Supplier / Mill Payment' },
-                  { id: 'DELIVERY', label: 'Delivery / Dispatch' },
-                  { id: 'PROCUREMENT', label: 'Village Procurement Trip' },
-                  { id: 'PROCESSING', label: 'Milling / Processing' },
-                  { id: 'OTHER', label: 'General Follow-up' },
+                  { id: 'COLLECT_PAYMENT', label: t('tasks.typePaymentCollection') },
+                  { id: 'PAY_SUPPLIER', label: t('tasks.typeSupplierPayment') },
+                  { id: 'DELIVERY', label: t('tasks.typeDelivery') },
+                  { id: 'PROCUREMENT', label: t('tasks.typeProcurement') },
+                  { id: 'PROCESSING', label: t('tasks.typeProcessing') },
+                  { id: 'OTHER', label: t('tasks.typeOther') },
                 ]}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="priority" className="block text-xs font-bold text-[#283128]">
-                Priority
+                {t('tasks.priority')}
               </label>
               <CustomSelect
                 name="priority"
@@ -274,9 +279,9 @@ export default function TaskDetailClient({
                 onChange={setEditPriority}
                 searchable={false}
                 options={[
-                  { id: 'HIGH', label: 'High (Urgent)', badge: 'High', badgeColor: 'red' },
-                  { id: 'MEDIUM', label: 'Medium (Normal)', badge: 'Medium', badgeColor: 'gold' },
-                  { id: 'LOW', label: 'Low', badge: 'Low', badgeColor: 'stone' },
+                  { id: 'HIGH', label: t('tasks.priorityHigh'), badge: 'High', badgeColor: 'red' },
+                  { id: 'MEDIUM', label: t('tasks.priorityMedium'), badge: 'Medium', badgeColor: 'gold' },
+                  { id: 'LOW', label: t('tasks.priorityLow'), badge: 'Low', badgeColor: 'stone' },
                 ]}
               />
             </div>
@@ -285,15 +290,15 @@ export default function TaskDetailClient({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="relatedContactId" className="block text-xs font-bold text-[#283128]">
-                Related Party
+                {t('tasks.party')}
               </label>
               <CustomSelect
                 name="relatedContactId"
                 value={editRelatedContactId}
                 onChange={setEditRelatedContactId}
-                placeholder="None"
+                placeholder={t('tasks.none')}
                 options={[
-                  { id: '', label: 'None' },
+                  { id: '', label: t('tasks.none') },
                   ...contacts.map((c) => ({
                     id: c.id,
                     label: c.name,
@@ -305,15 +310,15 @@ export default function TaskDetailClient({
 
             <div className="space-y-1.5">
               <label htmlFor="relatedPurchaseId" className="block text-xs font-bold text-[#283128]">
-                Related Purchase
+                {t('tasks.purchase')}
               </label>
               <CustomSelect
                 name="relatedPurchaseId"
                 value={editRelatedPurchaseId}
                 onChange={setEditRelatedPurchaseId}
-                placeholder="None"
+                placeholder={t('tasks.none')}
                 options={[
-                  { id: '', label: 'None' },
+                  { id: '', label: t('tasks.none') },
                   ...purchases.map((p) => ({
                     id: p.id,
                     label: `${p.purchaseNumber} — ${p.supplierName}`,
@@ -324,15 +329,15 @@ export default function TaskDetailClient({
 
             <div className="space-y-1.5">
               <label htmlFor="relatedSaleId" className="block text-xs font-bold text-[#283128]">
-                Related Sale
+                {t('tasks.sale')}
               </label>
               <CustomSelect
                 name="relatedSaleId"
                 value={editRelatedSaleId}
                 onChange={setEditRelatedSaleId}
-                placeholder="None"
+                placeholder={t('tasks.none')}
                 options={[
-                  { id: '', label: 'None' },
+                  { id: '', label: t('tasks.none') },
                   ...sales.map((s) => ({
                     id: s.id,
                     label: `${s.saleNumber} — ${s.customerName}`,
@@ -344,7 +349,7 @@ export default function TaskDetailClient({
 
           <div className="space-y-1.5">
             <label htmlFor="description" className="block text-xs font-bold text-[#283128]">
-              Description
+              {t('tasks.description')}
             </label>
             <textarea
               id="description"
@@ -357,7 +362,7 @@ export default function TaskDetailClient({
 
           <div className="space-y-1.5">
             <label htmlFor="notes" className="block text-xs font-bold text-[#283128]">
-              Notes
+              {t('tasks.notes')}
             </label>
             <input
               id="notes"
@@ -374,7 +379,7 @@ export default function TaskDetailClient({
               onClick={() => setIsEditing(false)}
               className="px-4 py-2 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] text-xs font-bold text-[#283128]"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -384,10 +389,10 @@ export default function TaskDetailClient({
               {isSaving ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving...</span>
+                  <span>{t('tasks.saving')}</span>
                 </>
               ) : (
-                <span>Save Changes</span>
+                <span>{t('tasks.saveChanges')}</span>
               )}
             </button>
           </div>
@@ -397,22 +402,22 @@ export default function TaskDetailClient({
           {/* Main Info Card */}
           <div className="md:col-span-2 space-y-6">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-              <h2 className="text-sm font-bold text-[#65705F] uppercase tracking-wider">Details</h2>
+              <h2 className="text-sm font-bold text-[#65705F] uppercase tracking-wider">{t('tasks.details')}</h2>
 
               <div className="space-y-2">
-                <span className="text-xs font-bold text-[#65705F] block">Due Date</span>
+                <span className="text-xs font-bold text-[#65705F] block">{t('tasks.dueDate')}</span>
                 <p className="text-base font-bold text-[#283128] flex items-center gap-2">
                   <Clock className="w-4 h-4 text-[#3F6B3A]" />
                   <span>{dueDateFormatted}</span>
                   {task.isOverdue && !isDone && (
-                    <span className="text-xs text-[#B94A4A] font-extrabold">(Overdue)</span>
+                    <span className="text-xs text-[#B94A4A] font-extrabold">({t('tasks.overdue')})</span>
                   )}
                 </p>
               </div>
 
               {task.description && (
                 <div className="space-y-1.5 pt-2 border-t border-[#DDD8C9]">
-                  <span className="text-xs font-bold text-[#65705F] block">Description</span>
+                  <span className="text-xs font-bold text-[#65705F] block">{t('tasks.description')}</span>
                   <p className="text-sm text-[#283128] whitespace-pre-line leading-relaxed">
                     {task.description}
                   </p>
@@ -421,7 +426,7 @@ export default function TaskDetailClient({
 
               {task.notes && (
                 <div className="space-y-1.5 pt-2 border-t border-[#DDD8C9]">
-                  <span className="text-xs font-bold text-[#65705F] block">Internal Notes</span>
+                  <span className="text-xs font-bold text-[#65705F] block">{t('tasks.internalNotes')}</span>
                   <p className="text-sm text-[#65705F] italic bg-[#F7F4EA] p-3 rounded-xl border border-[#DDD8C9]">
                     &ldquo;{task.notes}&rdquo;
                   </p>
@@ -434,13 +439,13 @@ export default function TaskDetailClient({
           <div className="space-y-4">
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 shadow-xs space-y-3">
               <h3 className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-                Linked Business Records
+                {t('tasks.linkedBusinessRecords')}
               </h3>
 
               {/* Contact */}
               {task.relatedContact ? (
                 <div className="p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] space-y-1">
-                  <span className="text-[10px] font-bold text-[#65705F] uppercase">Party</span>
+                  <span className="text-[10px] font-bold text-[#65705F] uppercase">{t('tasks.party')}</span>
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-[#283128]">{task.relatedContact.name}</p>
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EBF2E8] text-[#3F6B3A] font-bold">
@@ -455,26 +460,26 @@ export default function TaskDetailClient({
                       href="/contacts"
                       className="text-[11px] font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
                     >
-                      <span>View Contacts</span>
+                      <span>{t('tasks.viewContacts')}</span>
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-[#65705F] italic">No party linked.</p>
+                <p className="text-xs text-[#65705F] italic">{t('tasks.noPartyLinked')}</p>
               )}
 
               {/* Purchase */}
               {task.relatedPurchase && (
                 <div className="p-3 rounded-xl bg-[#FAF4E6] border border-[#E8D5AC] space-y-1">
-                  <span className="text-[10px] font-bold text-[#C8943D] uppercase">Purchase</span>
+                  <span className="text-[10px] font-bold text-[#C8943D] uppercase">{t('tasks.purchase')}</span>
                   <p className="text-xs font-bold text-[#283128]">{task.relatedPurchase.purchaseNumber}</p>
                   <p className="text-xs text-[#65705F]">
-                    Total: ₹{task.relatedPurchase.totalAmount.toLocaleString('en-IN')}
+                    {t('tasks.total')}: ₹{task.relatedPurchase.totalAmount.toLocaleString(dateLocale)}
                   </p>
                   {task.relatedPurchase.amountDue > 0 && (
                     <p className="text-xs font-bold text-[#B94A4A]">
-                      Balance Due: ₹{task.relatedPurchase.amountDue.toLocaleString('en-IN')}
+                      {t('tasks.balanceDue')}: ₹{task.relatedPurchase.amountDue.toLocaleString(dateLocale)}
                     </p>
                   )}
                   <div className="pt-1">
@@ -482,7 +487,7 @@ export default function TaskDetailClient({
                       href={`/purchases/${task.relatedPurchase.id}`}
                       className="text-[11px] font-bold text-[#C8943D] hover:underline flex items-center gap-1"
                     >
-                      <span>Open Purchase Details</span>
+                      <span>{t('tasks.openPurchaseDetails')}</span>
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                   </div>
@@ -493,26 +498,26 @@ export default function TaskDetailClient({
               {task.relatedSale && (
                 <div className="p-3 rounded-xl bg-[#EBF2E8] border border-[#C6DCC3] space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-[#3F6B3A] uppercase">Sale</span>
+                    <span className="text-[10px] font-bold text-[#3F6B3A] uppercase">{t('tasks.sale')}</span>
                     {task.relatedSale.hasReturns && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FAF4E6] text-[#C8943D] border border-[#E8D5AC] inline-flex items-center gap-1">
                         <RotateCcw className="w-2.5 h-2.5" />
-                        <span>Returns Deducted</span>
+                        <span>{t('tasks.returnsDeducted')}</span>
                       </span>
                     )}
                   </div>
                   <p className="text-xs font-bold text-[#283128]">{task.relatedSale.saleNumber}</p>
                   <p className="text-xs text-[#65705F]">
-                    Net Billable: ₹{task.relatedSale.totalAmount.toLocaleString('en-IN')}
+                    {t('tasks.netBillable')}: ₹{task.relatedSale.totalAmount.toLocaleString(dateLocale)}
                   </p>
                   {task.relatedSale.hasReturns && (
                     <p className="text-xs font-semibold text-[#B94A4A]">
-                      Returned Deduction: -₹{task.relatedSale.deductedAmount.toLocaleString('en-IN')}
+                      {t('tasks.returnedDeduction')}: -₹{task.relatedSale.deductedAmount.toLocaleString(dateLocale)}
                     </p>
                   )}
                   {task.relatedSale.amountDue > 0 && (
                     <p className="text-xs font-bold text-[#3F6B3A]">
-                      Receivable: ₹{task.relatedSale.amountDue.toLocaleString('en-IN')}
+                      {t('tasks.receivable')}: ₹{task.relatedSale.amountDue.toLocaleString(dateLocale)}
                     </p>
                   )}
                   <div className="pt-1">
@@ -520,7 +525,7 @@ export default function TaskDetailClient({
                       href={`/sales/${task.relatedSale.id}`}
                       className="text-[11px] font-bold text-[#3F6B3A] hover:underline flex items-center gap-1"
                     >
-                      <span>Open Sale Details</span>
+                      <span>{t('tasks.openSaleDetails')}</span>
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                   </div>
@@ -531,16 +536,16 @@ export default function TaskDetailClient({
             {/* Audit info */}
             <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs text-[11px] text-[#65705F] space-y-1">
               <p>
-                Created:{' '}
-                {new Date(task.createdAt).toLocaleDateString('en-IN', {
+                {t('tasks.created')}:{' '}
+                {new Date(task.createdAt).toLocaleDateString(dateLocale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
                 })}
               </p>
               <p>
-                Last Updated:{' '}
-                {new Date(task.updatedAt).toLocaleDateString('en-IN', {
+                {t('tasks.lastUpdated')}:{' '}
+                {new Date(task.updatedAt).toLocaleDateString(dateLocale, {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',

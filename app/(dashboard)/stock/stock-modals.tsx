@@ -7,6 +7,7 @@ import {
   adjustStockAction,
 } from '@/modules/inventory/actions'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface StockItem {
   id: string
@@ -34,6 +35,7 @@ export function StockModals({
   locations: StorageLocationItem[]
   isAdmin: boolean
 }) {
+  const { t } = useTranslation()
   const [moveOpen, setMoveOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
 
@@ -102,7 +104,7 @@ export function StockModals({
         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA] font-semibold text-xs transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
       >
         <ArrowRightLeft className="w-3.5 h-3.5 text-[#3F6B3A]" />
-        Move Stock
+        {t('stock.moveStock')}
       </button>
 
       {/* Adjust Stock Button (ADMIN ONLY) */}
@@ -117,7 +119,7 @@ export function StockModals({
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DDD8C9] text-[#283128] hover:bg-[#F7F4EA] font-semibold text-xs transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
         >
           <Sliders className="w-3.5 h-3.5 text-[#C8943D]" />
-          Adjust Stock (Admin)
+          {t('stock.adjustStock')}
         </button>
       )}
 
@@ -128,11 +130,11 @@ export function StockModals({
             <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft className="w-5 h-5 text-[#3F6B3A]" />
-                <h3 className="text-base font-bold text-[#283128]">Move Inventory Between Rooms</h3>
+                <h3 className="text-base font-bold text-[#283128]">{t('stock.moveInventoryBetweenRooms')}</h3>
               </div>
               <button
                 onClick={() => setMoveOpen(false)}
-                className="text-[#65705F] hover:text-[#283128] p-1"
+                className="text-[#65705F] hover:text-[#283128] p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -148,7 +150,7 @@ export function StockModals({
             <form onSubmit={handleMoveSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Source Stock Lot *
+                  {t('stock.sourceStockLot')}
                 </label>
                 <CustomSelect
                   name="stockId"
@@ -159,7 +161,7 @@ export function StockModals({
                   options={stocks.map((s) => ({
                     id: s.id,
                     label: `${s.variety} • ${s.quality || 'Standard'}`,
-                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg avail)`,
+                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg ${t('stock.avail')})`,
                     badge: s.status,
                     badgeColor: s.status === 'RAW' ? 'green' : 'gold',
                   }))}
@@ -168,7 +170,7 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Destination Storage Room *
+                  {t('stock.destinationStorageRoom')}
                 </label>
                 <CustomSelect
                   name="destinationLocationId"
@@ -187,7 +189,7 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Transfer Weight (KG) *
+                  {t('stock.transferWeightKg')}
                 </label>
                 <input
                   type="number"
@@ -205,14 +207,14 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Transfer Reason / Reference
+                  {t('stock.transferReasonReference')}
                 </label>
                 <input
                   type="text"
                   name="reason"
                   value={moveReason}
                   onChange={(e) => setMoveReason(e.target.value)}
-                  placeholder="e.g. Reorganizing for drying, room cleaning"
+                  placeholder={t('stock.transferReasonPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
               </div>
@@ -223,14 +225,14 @@ export function StockModals({
                   onClick={() => setMoveOpen(false)}
                   className="px-4 py-2 font-semibold text-[#65705F] hover:text-[#283128] cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
                   className="px-5 py-2 bg-[#3F6B3A] hover:bg-[#33562E] text-white font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  {loading ? 'Moving...' : 'Confirm Movement'}
+                  {loading ? t('stock.moving') : t('stock.confirmMovement')}
                 </button>
               </div>
             </form>
@@ -245,7 +247,7 @@ export function StockModals({
             <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
               <div className="flex items-center gap-2">
                 <Sliders className="w-5 h-5 text-[#C8943D]" />
-                <h3 className="text-base font-bold text-[#283128]">Admin Stock Adjustment</h3>
+                <h3 className="text-base font-bold text-[#283128]">{t('stock.adminStockAdjustment')}</h3>
               </div>
               <button
                 onClick={() => setAdjustOpen(false)}
@@ -265,7 +267,7 @@ export function StockModals({
             <form onSubmit={handleAdjustSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Target Stock Lot *
+                  {t('stock.targetStockLot')}
                 </label>
                 <CustomSelect
                   name="stockId"
@@ -276,7 +278,7 @@ export function StockModals({
                   options={stocks.map((s) => ({
                     id: s.id,
                     label: `${s.variety} • ${s.quality || 'Standard'}`,
-                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg current)`,
+                    subtitle: `${s.storageLocation.name} (${s.quantityKg.toLocaleString('en-IN')} kg ${t('stock.current')})`,
                     badge: s.status,
                     badgeColor: s.status === 'RAW' ? 'green' : 'gold',
                   }))}
@@ -285,7 +287,7 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Adjustment Type *
+                  {t('stock.adjustmentType')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -297,7 +299,7 @@ export function StockModals({
                         : 'border-[#DDD8C9] bg-white text-[#65705F]'
                     }`}
                   >
-                    Decrease Stock (Loss/Wastage)
+                    {t('stock.decreaseStock')}
                   </button>
                   <button
                     type="button"
@@ -308,7 +310,7 @@ export function StockModals({
                         : 'border-[#DDD8C9] bg-white text-[#65705F]'
                     }`}
                   >
-                    Increase Stock (Found/Audit)
+                    {t('stock.increaseStock')}
                   </button>
                 </div>
                 <input type="hidden" name="adjustmentType" value={adjType} />
@@ -316,7 +318,7 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Adjustment Weight (KG) *
+                  {t('stock.adjustmentWeightKg')}
                 </label>
                 <input
                   type="number"
@@ -334,7 +336,7 @@ export function StockModals({
 
               <div>
                 <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Mandatory Audit Reason *
+                  {t('stock.mandatoryAuditReason')}
                 </label>
                 <textarea
                   name="reason"
@@ -342,7 +344,7 @@ export function StockModals({
                   rows={2}
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="e.g. Moisture evaporation loss post-storage, physical count reconciliation"
+                  placeholder={t('stock.auditReasonPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
                 />
               </div>
@@ -353,14 +355,14 @@ export function StockModals({
                   onClick={() => setAdjustOpen(false)}
                   className="px-4 py-2 font-semibold text-[#65705F] hover:text-[#283128] cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
                   className="px-5 py-2 bg-[#C8943D] hover:bg-[#A8792C] text-white font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  {loading ? 'Adjusting...' : 'Record Adjustment'}
+                  {loading ? t('stock.adjusting') : t('stock.recordAdjustment')}
                 </button>
               </div>
             </form>

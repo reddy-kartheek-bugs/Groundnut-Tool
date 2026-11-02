@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, Filter, RotateCcw } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface TripFiltersProps {
   initialVillage?: string
@@ -23,7 +24,10 @@ export function TripFilters({
   initialMinCost = '',
   initialMaxCost = '',
 }: TripFiltersProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
   const router = useRouter()
+
   const [village, setVillage] = useState(initialVillage)
   const [vehicle, setVehicle] = useState(initialVehicle)
   const [driver, setDriver] = useState(initialDriver)
@@ -70,7 +74,7 @@ export function TripFilters({
         {/* Village */}
         <div className="space-y-1">
           <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-            Village / Location
+            {t('procurement.filterByVillage')}
           </label>
           <input
             type="text"
@@ -84,7 +88,7 @@ export function TripFilters({
         {/* From Date */}
         <div className="space-y-1">
           <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-            From Date
+            {isTe ? 'ప్రారంభ తేదీ (From)' : 'From Date'}
           </label>
           <input
             type="date"
@@ -97,7 +101,7 @@ export function TripFilters({
         {/* To Date */}
         <div className="space-y-1">
           <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-            To Date
+            {isTe ? 'ముగింపు తేదీ (To)' : 'To Date'}
           </label>
           <input
             type="date"
@@ -114,7 +118,7 @@ export function TripFilters({
             className="flex-1 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer text-xs"
           >
             <Search className="w-3.5 h-3.5" />
-            <span>Search</span>
+            <span>{t('purchases.searchButton')}</span>
           </button>
 
           <button
@@ -124,7 +128,7 @@ export function TripFilters({
             title="More Filters"
           >
             <Filter className="w-3.5 h-3.5" />
-            <span>{isExpanded ? 'Less' : 'More'}</span>
+            <span>{isExpanded ? (isTe ? 'తక్కువ' : 'Less') : (isTe ? 'మరిన్ని' : 'More')}</span>
           </button>
 
           {hasActiveFilters && (
@@ -145,7 +149,7 @@ export function TripFilters({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[#DDD8C9]/60 text-xs">
           <div className="space-y-1">
             <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-              Vehicle No.
+              {t('procurement.filterByVehicle')}
             </label>
             <input
               type="text"
@@ -158,7 +162,7 @@ export function TripFilters({
 
           <div className="space-y-1">
             <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-              Driver Name
+              {t('procurement.filterByDriver')}
             </label>
             <input
               type="text"
@@ -171,7 +175,7 @@ export function TripFilters({
 
           <div className="space-y-1">
             <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-              Min Trip Cost (₹)
+              {t('procurement.minTripCost')}
             </label>
             <input
               type="number"
@@ -184,7 +188,7 @@ export function TripFilters({
 
           <div className="space-y-1">
             <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-              Max Trip Cost (₹)
+              {t('procurement.maxTripCost')}
             </label>
             <input
               type="number"

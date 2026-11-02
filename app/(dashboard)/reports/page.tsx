@@ -2206,62 +2206,62 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
       {/* SUPPLIER REPORT VIEW */}
       {currentTab === 'SUPPLIERS' && supplierData && (
-        <SupplierReportView data={supplierData} dateLocale={dateLocale} />
+        <SupplierReportView data={supplierData} dateLocale={dateLocale} t={t} />
       )}
 
       {/* VILLAGE REPORT VIEW */}
       {currentTab === 'VILLAGES' && villageData && (
-        <VillageReportView data={villageData} dateLocale={dateLocale} />
+        <VillageReportView data={villageData} dateLocale={dateLocale} t={t} />
       )}
 
       {/* CUSTOMER RECEIVABLES VIEW */}
       {currentTab === 'CUSTOMER_RECEIVABLES' && customerReceivablesData && (
-        <CustomerReceivablesView data={customerReceivablesData} dateLocale={dateLocale} />
+        <CustomerReceivablesView data={customerReceivablesData} dateLocale={dateLocale} t={t} />
       )}
 
       {/* RAW STOCK VIEW */}
       {currentTab === 'RAW_STOCK' && rawStockData && (
-        <RawStockView data={rawStockData} />
+        <RawStockView data={rawStockData} t={t} />
       )}
 
       {/* PROCESSED STOCK VIEW */}
       {currentTab === 'PROCESSED_STOCK' && processedStockData && (
-        <ProcessedStockView data={processedStockData} />
+        <ProcessedStockView data={processedStockData} t={t} />
       )}
 
       {/* STOCK MOVEMENT VIEW */}
       {currentTab === 'STOCK_MOVEMENT' && stockMovementData && (
-        <StockMovementView data={stockMovementData} />
+        <StockMovementView data={stockMovementData} t={t} dateLocale={dateLocale} />
       )}
 
       {/* STOCK TRACEABILITY VIEW */}
       {currentTab === 'STOCK_TRACEABILITY' && stockTraceabilityData && (
-        <StockTraceabilityView data={stockTraceabilityData} />
+        <StockTraceabilityView data={stockTraceabilityData} t={t} />
       )}
 
       {/* PROCESSING OUTPUT VIEW */}
       {currentTab === 'PROCESSING_OUTPUT' && processingOutputData && (
-        <ProcessingOutputView data={processingOutputData} dateLocale={dateLocale} />
+        <ProcessingOutputView data={processingOutputData} dateLocale={dateLocale} t={t} />
       )}
 
       {/* PAYABLES VIEW */}
       {currentTab === 'PAYABLES' && payablesData && (
-        <PayablesView data={payablesData} />
+        <PayablesView data={payablesData} t={t} dateLocale={dateLocale} />
       )}
 
       {/* PURCHASE PAYMENTS VIEW */}
       {currentTab === 'PURCHASE_PAYMENTS' && purchasePaymentData && (
-        <PurchasePaymentsView data={purchasePaymentData} />
+        <PurchasePaymentsView data={purchasePaymentData} t={t} dateLocale={dateLocale} />
       )}
 
       {/* SALES PAYMENTS VIEW */}
       {currentTab === 'SALES_PAYMENTS' && salesPaymentData && (
-        <SalesPaymentsView data={salesPaymentData} />
+        <SalesPaymentsView data={salesPaymentData} t={t} dateLocale={dateLocale} />
       )}
 
       {/* UNSOLD STOCK VALUATION VIEW */}
       {currentTab === 'UNSOLD_VALUATION' && unsoldValuationData && (
-        <UnsoldStockValuationView data={unsoldValuationData} />
+        <UnsoldStockValuationView data={unsoldValuationData} t={t} />
       )}
     </div>
   )

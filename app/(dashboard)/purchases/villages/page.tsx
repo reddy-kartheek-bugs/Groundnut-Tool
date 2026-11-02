@@ -10,6 +10,7 @@ import {
 import { ProcurementSubnav } from '@/components/procurement-subnav'
 import { getVillagesProcurementSummary } from '@/modules/procurement/queries'
 import CustomSelect from '@/components/ui/custom-select'
+import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,10 @@ interface VillagesPageProps {
 }
 
 export default async function VillagesProcurementPage({ searchParams }: VillagesPageProps) {
+  const { t, locale } = await getTranslations()
+  const isTe = locale === 'te'
+  const dateLocale = isTe ? 'te-IN' : 'en-IN'
+
   const params = await searchParams
   const search = params.search || ''
   const quality = params.quality || 'ALL'
@@ -61,10 +66,10 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#283128] tracking-tight">
-            Villages Procurement Intelligence
+            {t('procurement.villagesIntelligenceTitle')}
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Historical sourcing volumes, average purchase rates, 100g sample cracking outturns, and supplier networks by village.
+            {t('procurement.villagesIntelligenceSubtitle')}
           </p>
         </div>
       </div>
@@ -74,52 +79,56 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Sourcing Villages</span>
+            <span>{t('procurement.sourcingVillages')}</span>
           </span>
           <p className="text-xl sm:text-2xl font-black text-[#283128] tracking-tight">
             {knownVillages.length}
           </p>
-          <p className="text-[11px] text-[#65705F]">Active sourcing origins logged</p>
+          <p className="text-[11px] text-[#65705F]">{t('procurement.activeVillagesLogged')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <Scale className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Total Volume Sourced</span>
+            <span>{t('procurement.totalVolumeSourced')}</span>
           </span>
           <p className="text-xl sm:text-2xl font-black text-[#3F6B3A] tracking-tight">
-            {totalVolumeKg.toLocaleString('en-IN')} <span className="text-xs font-normal">kg</span>
+            {totalVolumeKg.toLocaleString('en-IN')} <span className="text-xs font-normal">{t('common.kg')}</span>
           </p>
-          <p className="text-[11px] text-[#65705F]">≈ {totalEquivalentBags.toLocaleString('en-IN')} reference bags</p>
+          <p className="text-[11px] text-[#65705F]">
+            {t('procurement.refBagsApprox', { count: totalEquivalentBags.toLocaleString('en-IN') })}
+          </p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <IndianRupee className="w-3.5 h-3.5 text-[#C8943D]" />
-            <span>Total Spend</span>
+            <span>{t('procurement.totalSpend')}</span>
           </span>
           <p className="text-xl sm:text-2xl font-black text-[#283128] tracking-tight">
             ₹{totalSpend.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
-          <p className="text-[11px] text-[#65705F]">Combined procurement purchases</p>
+          <p className="text-[11px] text-[#65705F]">{t('procurement.combinedPurchasesSpend')}</p>
         </div>
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-1">
           <span className="text-[10px] font-extrabold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
             <Wheat className="w-3.5 h-3.5 text-[#3F6B3A]" />
-            <span>Avg 100g Pod Sample Yield</span>
+            <span>{t('procurement.avg100gSampleYield')}</span>
           </span>
           {overallAvgKernelYield !== null ? (
             <>
               <p className="text-xl sm:text-2xl font-black text-[#3F6B3A] tracking-tight">
-                {overallAvgKernelYield.toFixed(1)}% <span className="text-xs font-normal">Kernel</span>
+                {overallAvgKernelYield.toFixed(1)}% <span className="text-xs font-normal">{t('procurement.kernel')}</span>
               </p>
-              <p className="text-[11px] text-[#65705F]">Across {villagesWithSample.length} tested village origins</p>
+              <p className="text-[11px] text-[#65705F]">
+                {t('procurement.acrossTestedOrigins', { count: villagesWithSample.length })}
+              </p>
             </>
           ) : (
             <>
-              <p className="text-sm font-bold text-[#65705F] pt-2">No sample recorded</p>
-              <p className="text-[11px] text-[#65705F]/80">No sample testing records yet</p>
+              <p className="text-sm font-bold text-[#65705F] pt-2">{t('procurement.noSampleRecorded')}</p>
+              <p className="text-[11px] text-[#65705F]/80">{t('procurement.noSampleTestingRecordsYet')}</p>
             </>
           )}
         </div>
@@ -134,7 +143,7 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
               type="text"
               name="search"
               defaultValue={search}
-              placeholder="Search village name..."
+              placeholder={t('procurement.searchVillagePlaceholder')}
               className="w-full pl-9 pr-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-xs sm:text-sm text-[#283128] placeholder-[#65705F]/60 focus:outline-none focus:border-[#3F6B3A]"
             />
           </div>
@@ -145,11 +154,11 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
               defaultValue={quality}
               size="sm"
               options={[
-                { value: 'ALL', label: 'All Quality Grades' },
-                { value: 'SUPER', label: 'Super', badge: 'SUPER', badgeColor: 'green' as const },
-                { value: 'GOOD', label: 'Good', badge: 'GOOD', badgeColor: 'gold' as const },
-                { value: 'AVERAGE', label: 'Average', badge: 'AVG', badgeColor: 'stone' as const },
-                { value: 'LOW', label: 'Low', badge: 'LOW', badgeColor: 'red' as const },
+                { value: 'ALL', label: t('procurement.allQualityGrades') },
+                { value: 'SUPER', label: isTe ? 'సూపర్' : 'Super', badge: 'SUPER', badgeColor: 'green' as const },
+                { value: 'GOOD', label: isTe ? 'మంచిది (Good)' : 'Good', badge: 'GOOD', badgeColor: 'gold' as const },
+                { value: 'AVERAGE', label: isTe ? 'యావరేజ్' : 'Average', badge: 'AVG', badgeColor: 'stone' as const },
+                { value: 'LOW', label: isTe ? 'తక్కువ (Low)' : 'Low', badge: 'LOW', badgeColor: 'red' as const },
               ]}
             />
           </div>
@@ -159,14 +168,14 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
               type="submit"
               className="flex-1 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-colors shadow-xs cursor-pointer"
             >
-              Apply Filter
+              {t('procurement.applyFilter')}
             </button>
             {(search || quality !== 'ALL' || fromDate || toDate) && (
               <Link
                 href="/purchases/villages"
                 className="px-3 py-2 bg-[#F7F4EA] hover:bg-[#DDD8C9] text-[#65705F] text-xs font-bold rounded-xl transition-colors flex items-center justify-center"
               >
-                Clear
+                {t('procurement.clear')}
               </Link>
             )}
           </div>
@@ -177,19 +186,19 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <h2 className="text-sm font-bold text-[#283128] uppercase tracking-wider">
-            Village Summary ({villages.length})
+            {t('procurement.villageSummary', { count: villages.length })}
           </h2>
           <span className="text-xs text-[#65705F]">
-            Organized by historical procurement volume
+            {t('procurement.organizedByVolume')}
           </span>
         </div>
 
         {villages.length === 0 ? (
           <div className="p-8 text-center bg-[#F7F4EA] space-y-2">
             <MapPin className="w-8 h-8 text-[#65705F] mx-auto" />
-            <p className="text-sm font-bold text-[#283128]">No villages found matching your criteria</p>
+            <p className="text-sm font-bold text-[#283128]">{t('procurement.noVillagesFound')}</p>
             <p className="text-xs text-[#65705F]">
-              Clear filters or record new purchases with village origins.
+              {t('procurement.clearFiltersOrRecordPurchases')}
             </p>
           </div>
         ) : (
@@ -197,17 +206,17 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
             <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
-                  <th className="py-3 px-4">Village Name</th>
-                  <th className="py-3 px-4 text-center">Farmers</th>
-                  <th className="py-3 px-4 text-center">Purchases</th>
-                  <th className="py-3 px-4 text-center">Trips</th>
-                  <th className="py-3 px-4 text-right">Total Volume</th>
-                  <th className="py-3 px-4 text-right">Avg Rate / Bag</th>
-                  <th className="py-3 px-4 text-right">100g Pod Yield</th>
-                  <th className="py-3 px-4 text-right">Total Spend</th>
-                  <th className="py-3 px-4 text-right">Trip Cost</th>
-                  <th className="py-3 px-4">Latest Procurement</th>
-                  <th className="py-3 px-3 text-center">Action</th>
+                  <th className="py-3 px-4">{t('procurement.villageName')}</th>
+                  <th className="py-3 px-4 text-center">{t('procurement.thFarmers')}</th>
+                  <th className="py-3 px-4 text-center">{t('procurement.purchasesTh')}</th>
+                  <th className="py-3 px-4 text-center">{t('procurement.thTrips')}</th>
+                  <th className="py-3 px-4 text-right">{t('procurement.volumeTh')}</th>
+                  <th className="py-3 px-4 text-right">{t('procurement.rateBagTh')}</th>
+                  <th className="py-3 px-4 text-right">{t('procurement.sample100gTh')}</th>
+                  <th className="py-3 px-4 text-right">{t('procurement.totalSpend')}</th>
+                  <th className="py-3 px-4 text-right">{t('procurement.thTripCost')}</th>
+                  <th className="py-3 px-4">{t('procurement.thLatestProcurement')}</th>
+                  <th className="py-3 px-3 text-center">{t('procurement.actionTh')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -219,11 +228,11 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
                         className="text-[#283128] hover:text-[#3F6B3A] hover:underline inline-flex items-center gap-1.5"
                       >
                         <MapPin className="w-3.5 h-3.5 text-[#3F6B3A] shrink-0" />
-                        <span>{v.village}</span>
+                        <span>{v.isUnknown ? t('procurement.unassignedOrigin') : v.village}</span>
                       </Link>
                       {v.isUnknown && (
                         <span className="block text-[10px] text-[#65705F] font-normal italic mt-0.5">
-                          Purchases without explicit village tag
+                          {isTe ? 'నిర్దిష్ట గ్రామం నమోదు చేయని కొనుగోళ్లు' : 'Purchases without explicit village tag'}
                         </span>
                       )}
                     </td>
@@ -250,10 +259,10 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
 
                     <td className="py-3 px-4 text-right font-medium">
                       <span className="font-bold text-[#283128]">
-                        {v.totalWeightKg.toLocaleString('en-IN')} kg
+                        {v.totalWeightKg.toLocaleString('en-IN')} {t('common.kg')}
                       </span>
                       <span className="block text-[11px] text-[#65705F]">
-                        ≈ {v.totalEquivalentBags.toLocaleString('en-IN')} bags
+                        ≈ {v.totalEquivalentBags.toLocaleString('en-IN')} {t('common.bags')}
                       </span>
                     </td>
 
@@ -269,15 +278,15 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
                       {v.avgKernelPercentage !== null ? (
                         <div>
                           <span className="font-bold text-[#3F6B3A] text-xs">
-                            {v.avgKernelPercentage.toFixed(1)}% Kernel
+                            {v.avgKernelPercentage.toFixed(1)}% {t('procurement.kernel')}
                           </span>
                           <span className="block text-[10px] text-[#65705F]">
-                            {v.sampleTestedCount} tested
+                            {v.sampleTestedCount} {isTe ? 'పరీక్షించినవి' : 'tested'}
                           </span>
                         </div>
                       ) : (
                         <span className="text-[11px] text-[#65705F]/80 italic">
-                          No sample recorded
+                          {t('procurement.noSampleRecorded')}
                         </span>
                       )}
                     </td>
@@ -294,7 +303,7 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
                           </span>
                           {v.avgTripCostPerKg !== null && (
                             <span className="text-[10px] text-[#65705F] block">
-                              ≈ ₹{v.avgTripCostPerKg.toFixed(2)}/kg
+                              ≈ ₹{v.avgTripCostPerKg.toFixed(2)}/{t('common.kg')}
                             </span>
                           )}
                         </div>
@@ -305,7 +314,7 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
 
                     <td className="py-3 px-4 text-xs text-[#65705F]">
                       {v.latestPurchaseDate ? (
-                        new Date(v.latestPurchaseDate).toLocaleDateString('en-IN', {
+                        new Date(v.latestPurchaseDate).toLocaleDateString(dateLocale, {
                           day: 'numeric',
                           month: 'short',
                           year: '2-digit',
@@ -320,7 +329,7 @@ export default async function VillagesProcurementPage({ searchParams }: Villages
                         href={`/purchases/villages/${encodeURIComponent(v.village)}`}
                         className="px-2.5 py-1 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#3F6B3A] border border-[#DDD8C9] hover:border-[#C6DCC3] rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1"
                       >
-                        <span>Details</span>
+                        <span>{t('procurement.viewBtn')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                     </td>

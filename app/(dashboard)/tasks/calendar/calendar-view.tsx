@@ -12,12 +12,17 @@ import {
 } from 'lucide-react'
 import { TaskItem } from '@/modules/tasks/queries'
 import TaskItemCard from '../task-item-card'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface CalendarViewProps {
   tasks: TaskItem[]
 }
 
 export default function CalendarView({ tasks }: CalendarViewProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+  const dateLocale = isTe ? 'te-IN' : 'en-IN'
+
   const [currentMonth, setCurrentMonth] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => new Date())
 
@@ -65,12 +70,14 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
   const selectedTasks = selectedKey ? tasksByDate.get(selectedKey) || [] : []
 
   // Month label
-  const monthName = currentMonth.toLocaleDateString('en-IN', {
+  const monthName = currentMonth.toLocaleDateString(dateLocale, {
     month: 'long',
     year: 'numeric',
   })
 
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const dayNames = isTe
+    ? ['ఆది', 'సోమ', 'మంగళ', 'బుధ', 'గురు', 'శుక్ర', 'శని']
+    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   const today = new Date()
 
   return (
@@ -84,7 +91,7 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-[#283128]">{monthName}</h2>
-              <p className="text-xs text-[#65705F]">Daily agenda & scheduling control</p>
+              <p className="text-xs text-[#65705F]">{t('tasks.dailyAgenda')}</p>
             </div>
           </div>
 
@@ -94,14 +101,14 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
               onClick={goToToday}
               className="px-3 py-1.5 rounded-xl border border-[#DDD8C9] bg-[#F7F4EA] hover:bg-[#EBF2E8] text-xs font-bold text-[#283128] transition-colors cursor-pointer"
             >
-              Today
+              {t('tasks.today')}
             </button>
             <div className="flex items-center border border-[#DDD8C9] rounded-xl overflow-hidden bg-[#F7F4EA]">
               <button
                 type="button"
                 onClick={prevMonth}
                 className="p-2 hover:bg-[#EBF2E8] text-[#65705F] hover:text-[#283128] transition-colors cursor-pointer"
-                title="Previous Month"
+                title={t('tasks.previousMonth')}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -109,7 +116,7 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
                 type="button"
                 onClick={nextMonth}
                 className="p-2 hover:bg-[#EBF2E8] text-[#65705F] hover:text-[#283128] transition-colors cursor-pointer"
-                title="Next Month"
+                title={t('tasks.nextMonth')}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -188,17 +195,17 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
             <Clock className="w-5 h-5 text-[#3F6B3A]" />
             <h3 className="text-base sm:text-lg font-bold text-[#283128]">
               {selectedDate
-                ? selectedDate.toLocaleDateString('en-IN', {
+                ? selectedDate.toLocaleDateString(dateLocale, {
                     weekday: 'long',
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                   })
-                : 'All Scheduled Tasks'}
+                : t('tasks.allScheduledTasks')}
             </h3>
             {selectedTasks.length > 0 && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3]">
-                {selectedTasks.length} task{selectedTasks.length === 1 ? '' : 's'}
+                {selectedTasks.length} {t('tasks.tasksCountBadge')}
               </span>
             )}
           </div>
@@ -209,7 +216,7 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Task</span>
+              <span>{t('tasks.addTask')}</span>
             </Link>
           )}
         </div>
@@ -217,9 +224,9 @@ export default function CalendarView({ tasks }: CalendarViewProps) {
         {selectedTasks.length === 0 ? (
           <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-8 text-center space-y-3">
             <CheckCircle2 className="w-8 h-8 text-[#65705F] mx-auto opacity-50" />
-            <p className="text-sm font-bold text-[#283128]">No tasks scheduled for this day</p>
+            <p className="text-sm font-bold text-[#283128]">{t('tasks.noTasksScheduledDay')}</p>
             <p className="text-xs text-[#65705F]">
-              Click &ldquo;Add Task&rdquo; to schedule a collection, trip, or delivery for this date.
+              {t('tasks.noTasksDayDesc')}
             </p>
           </div>
         ) : (

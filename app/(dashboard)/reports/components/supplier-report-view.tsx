@@ -2,12 +2,16 @@ import { Users, Scale, Package, DollarSign, AlertCircle, Phone, MapPin, FlaskCon
 import { formatCurrency, formatWeight } from '@/lib/utils'
 import { SupplierReportData } from '@/modules/reporting/types'
 
+type TranslationFn = (key: string, values?: Record<string, string | number>) => string
+
 interface SupplierReportViewProps {
   data: SupplierReportData
-  dateLocale: string
+  dateLocale?: string
+  t?: TranslationFn
 }
 
-export function SupplierReportView({ data }: SupplierReportViewProps) {
+export function SupplierReportView({ data, t }: SupplierReportViewProps) {
+  const tr = (k: string, fallback: string) => (t ? t(k) : fallback)
   const { totals, suppliers } = data
 
   return (
@@ -16,7 +20,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Suppliers Sourced
+            {tr('reports.suppliersSourced', 'Suppliers Sourced')}
           </span>
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[#3F6B3A]" />
@@ -26,7 +30,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Actual Weight
+            {tr('reports.totalActualWeight', 'Total Actual Weight')}
           </span>
           <div className="flex items-center gap-2">
             <Scale className="w-5 h-5 text-[#3F6B3A]" />
@@ -38,7 +42,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Ref Bags (43kg)
+            {tr('reports.refBags43kg', 'Ref Bags (43kg)')}
           </span>
           <div className="flex items-center gap-2">
             <Package className="w-5 h-5 text-[#C8943D]" />
@@ -48,7 +52,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Purchase Value
+            {tr('reports.purchaseValue', 'Purchase Value')}
           </span>
           <div className="flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#283128]" />
@@ -60,7 +64,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Paid
+            {tr('reports.thSettledAmount', 'Total Paid')}
           </span>
           <div className="flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#3F6B3A]" />
@@ -72,7 +76,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Outstanding Due
+            {tr('reports.outstandingDue', 'Outstanding Due')}
           </span>
           <div className="flex items-center gap-2">
             <AlertCircle className={`w-5 h-5 ${totals.amountDue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`} />
@@ -87,37 +91,37 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#283128]">Supplier & Farmer Procurement Register</h2>
+            <h2 className="text-base font-bold text-[#283128]">{tr('reports.supplierProcurementRegisterTitle', 'Supplier & Farmer Procurement Register')}</h2>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Aggregated procurement volume, cracking yield intelligence, and payable balances per supplier
+              {tr('reports.supplierProcurementRegisterSubtitle', 'Aggregated procurement volume, cracking yield intelligence, and payable balances per supplier')}
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-[#FAF4E6] text-[#8A5A32] rounded-full border border-[#E8D5AC]">
-            {suppliers.length} Records
+            {suppliers.length} {tr('reports.recordsBadge', 'Records')}
           </span>
         </div>
 
         {suppliers.length === 0 ? (
           <div className="p-12 text-center text-[#65705F]">
-            <p className="font-semibold text-sm">No supplier procurement records match the current filters.</p>
+            <p className="font-semibold text-sm">{tr('reports.noSupplierRecordsFound', 'No supplier procurement records match the current filters.')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
-                  <th className="p-3">Supplier Name</th>
-                  <th className="p-3">Village / Origin</th>
-                  <th className="p-3">Channel</th>
-                  <th className="p-3 text-center">Purchases</th>
-                  <th className="p-3 text-right">Actual KG</th>
-                  <th className="p-3 text-right">Ref Bags (43kg)</th>
-                  <th className="p-3 text-right">Total Amount</th>
-                  <th className="p-3 text-right">Amount Paid</th>
-                  <th className="p-3 text-right">Outstanding Due</th>
-                  <th className="p-3 text-right">Avg Rate/Bag (43kg)</th>
-                  <th className="p-3 text-right">100g Sample Yield</th>
-                  <th className="p-3 text-center">Tests Conducted</th>
+                  <th className="p-3">{tr('reports.thSupplierName', 'Supplier Name')}</th>
+                  <th className="p-3">{tr('reports.villageOrigin', 'Village / Origin')}</th>
+                  <th className="p-3">{tr('reports.thChannel', 'Channel')}</th>
+                  <th className="p-3 text-center">{tr('reports.thPurchasesCount', 'Purchases')}</th>
+                  <th className="p-3 text-right">{tr('reports.thActualKg', 'Actual KG')}</th>
+                  <th className="p-3 text-right">{tr('reports.refBags43kg', 'Ref Bags (43kg)')}</th>
+                  <th className="p-3 text-right">{tr('reports.thIncurredAmount', 'Total Amount')}</th>
+                  <th className="p-3 text-right">{tr('reports.thSettledAmount', 'Amount Paid')}</th>
+                  <th className="p-3 text-right">{tr('reports.outstandingDue', 'Outstanding Due')}</th>
+                  <th className="p-3 text-right">{tr('reports.avgRatePerBag43kg', 'Avg Rate/Bag (43kg)')}</th>
+                  <th className="p-3 text-right">{tr('reports.sampleYield100g', '100g Sample Yield')}</th>
+                  <th className="p-3 text-center">{tr('reports.testsConducted', 'Tests Conducted')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -135,7 +139,7 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
                     <td className="p-3 text-[#65705F]">
                       <div className="flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-[#C8943D]" />
-                        <span>{s.village || 'Unknown / Not recorded'}</span>
+                        <span>{s.village || tr('reports.unknownOrigin', 'Unknown / Not recorded')}</span>
                       </div>
                     </td>
                     <td className="p-3">
@@ -191,4 +195,3 @@ export function SupplierReportView({ data }: SupplierReportViewProps) {
     </div>
   )
 }
-

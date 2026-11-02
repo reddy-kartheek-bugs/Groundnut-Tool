@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, X, Loader2, Receipt } from 'lucide-react'
 import { createExpenseAction } from '@/modules/finance/actions'
 import CustomSelect from '@/components/ui/custom-select'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface AddTripExpenseModalProps {
   tripId: string
@@ -12,6 +13,9 @@ interface AddTripExpenseModalProps {
 }
 
 export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+
   const [isOpen, setIsOpen] = useState(false)
   const [category, setCategory] = useState('TRANSPORT')
   const [paymentMethod, setPaymentMethod] = useState('CASH')
@@ -45,7 +49,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
         className="px-3 py-1.5 bg-[#FFFDF7] hover:bg-[#F7F4EA] text-[#8A5A32] border border-[#DDD8C9] rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
       >
         <Plus className="w-3.5 h-3.5" />
-        <span>Add Trip Expense</span>
+        <span>{t('procurement.addTripExpense')}</span>
       </button>
 
       {isOpen && (
@@ -55,8 +59,8 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-[#8A5A32]" />
                 <div>
-                  <h3 className="font-bold text-[#283128] text-base">Record Trip Operating Expense</h3>
-                  <p className="text-[11px] text-[#65705F]">Linked to Trip {tripNumber}</p>
+                  <h3 className="font-bold text-[#283128] text-base">{t('procurement.recordTripOperatingExpense')}</h3>
+                  <p className="text-[11px] text-[#65705F]">{t('procurement.linkedToTripNumber', { number: tripNumber })}</p>
                 </div>
               </div>
               <button
@@ -77,7 +81,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Expense Date *
+                    {t('procurement.expenseDateLabel')}
                   </label>
                   <input
                     type="date"
@@ -90,7 +94,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
 
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Category *
+                    {t('procurement.categoryLabel')}
                   </label>
                   <CustomSelect
                     name="category"
@@ -98,10 +102,10 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                     onChange={setCategory}
                     size="sm"
                     options={[
-                      { value: 'TRANSPORT', label: 'Transport / Freight', badge: 'TRANS', badgeColor: 'green' as const },
-                      { value: 'LABOUR', label: 'Labour / Loading / Hamali', badge: 'HAMALI', badgeColor: 'gold' as const },
-                      { value: 'FUEL', label: 'Fuel / Diesel', badge: 'FUEL', badgeColor: 'red' as const },
-                      { value: 'OTHER', label: 'Driver Bhatta / Food / Toll', badge: 'MISC', badgeColor: 'stone' as const },
+                      { value: 'TRANSPORT', label: isTe ? 'రవాణా / లారీ అద్దె' : 'Transport / Freight', badge: 'TRANS', badgeColor: 'green' as const },
+                      { value: 'LABOUR', label: isTe ? 'హమాలీ / లోడింగ్ కూలి' : 'Labour / Loading / Hamali', badge: 'HAMALI', badgeColor: 'gold' as const },
+                      { value: 'FUEL', label: isTe ? 'ఇంధనం / డీజిల్' : 'Fuel / Diesel', badge: 'FUEL', badgeColor: 'red' as const },
+                      { value: 'OTHER', label: isTe ? 'డ్రైవర్ బత్తా / టోల్ / భోజనం' : 'Driver Bhatta / Food / Toll', badge: 'MISC', badgeColor: 'stone' as const },
                     ]}
                   />
                 </div>
@@ -109,13 +113,13 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
 
               <div className="space-y-1">
                 <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                  Description / Payee Name *
+                  {t('procurement.descriptionPayeeLabel')}
                 </label>
                 <input
                   type="text"
                   name="description"
                   required
-                  placeholder="e.g., Lorry hire from Kadiri to godown, loading hamali 400 bags"
+                  placeholder={t('procurement.tripExpenseDescPlaceholder')}
                   className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
                 />
               </div>
@@ -123,7 +127,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Total Amount (₹) *
+                    {t('procurement.totalAmountLabel')}
                   </label>
                   <input
                     type="number"
@@ -138,7 +142,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
 
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Amount Paid Now (₹)
+                    {t('procurement.amountPaidNowLabel')}
                   </label>
                   <input
                     type="number"
@@ -154,7 +158,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Payment Mode
+                    {t('procurement.paymentModeLabel')}
                   </label>
                   <CustomSelect
                     name="paymentMethod"
@@ -162,21 +166,21 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                     onChange={setPaymentMethod}
                     size="sm"
                     options={[
-                      { value: 'CASH', label: 'Cash', badge: 'CASH', badgeColor: 'green' as const },
+                      { value: 'CASH', label: isTe ? 'నగదు (Cash)' : 'Cash', badge: 'CASH', badgeColor: 'green' as const },
                       { value: 'UPI', label: 'UPI', badge: 'UPI', badgeColor: 'blue' as const },
-                      { value: 'BANK_TRANSFER', label: 'Bank Transfer', badge: 'BANK', badgeColor: 'stone' as const },
+                      { value: 'BANK_TRANSFER', label: isTe ? 'బ్యాంక్ బదిలీ' : 'Bank Transfer', badge: 'BANK', badgeColor: 'stone' as const },
                     ]}
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="font-extrabold text-[#65705F] uppercase text-[10px]">
-                    Payment Ref / Txn ID
+                    {t('procurement.paymentRefLabel')}
                   </label>
                   <input
                     type="text"
                     name="reference"
-                    placeholder="Optional UPI / receipt no"
+                    placeholder={t('procurement.paymentRefPlaceholder')}
                     className="w-full px-3 py-2 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-xs focus:outline-none focus:border-[#3F6B3A]"
                   />
                 </div>
@@ -186,9 +190,9 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-4 py-2 bg-[#F7F4EA] hover:bg-[#DDD8C9] text-[#65705F] text-xs font-bold rounded-xl transition-colors"
+                  className="px-4 py-2 bg-[#F7F4EA] hover:bg-[#DDD8C9] text-[#65705F] text-xs font-bold rounded-xl transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -196,7 +200,7 @@ export function AddTripExpenseModal({ tripId, tripNumber }: AddTripExpenseModalP
                   className="px-4 py-2 bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save Expense</span>
+                  <span>{t('procurement.saveExpenseBtn')}</span>
                 </button>
               </div>
             </form>

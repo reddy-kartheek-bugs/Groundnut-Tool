@@ -32,6 +32,7 @@ import {
 } from '@/modules/users/actions'
 import { generatePasswordResetLinkAction } from '@/modules/auth/password-reset'
 import { SettingsSubnav } from '@/components/settings-subnav'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface UsersClientViewProps {
   users: SafeUser[]
@@ -44,6 +45,9 @@ export function UsersClientView({
   currentUserId,
   currentUserEmail,
 }: UsersClientViewProps) {
+  const { t, locale } = useTranslation()
+  const isTe = locale === 'te'
+  const dateLocale = isTe ? 'te-IN' : 'en-IN'
   const [users, setUsers] = useState<SafeUser[]>(initialUsers)
 
   // Modals state
@@ -310,10 +314,10 @@ export function UsersClientView({
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#283128] tracking-tight flex items-center gap-2.5">
             <Users className="w-7 h-7 text-[#3F6B3A]" />
-            <span>User Management</span>
+            <span>{t('users.title')}</span>
           </h1>
           <p className="text-sm text-[#65705F] mt-1">
-            Manage system access, create Staff/Admin accounts, assign roles, and control active status
+            {t('users.subtitle')}
           </p>
         </div>
 
@@ -323,7 +327,7 @@ export function UsersClientView({
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-sm font-bold shadow-xs transition-all cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
-          <span>Create New User</span>
+          <span>{t('users.createNewUser')}</span>
         </button>
       </div>
 
@@ -364,7 +368,7 @@ export function UsersClientView({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-[#65705F] uppercase tracking-wider block">
-            Total Users
+            {t('users.totalUsers')}
           </span>
           <span className="text-2xl font-bold text-[#283128] mt-1 block">
             {totalUsers}
@@ -372,7 +376,7 @@ export function UsersClientView({
         </div>
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-[#3F6B3A] uppercase tracking-wider block">
-            Active Admins
+            {t('users.activeAdmins')}
           </span>
           <span className="text-2xl font-bold text-[#3F6B3A] mt-1 block">
             {adminCount}
@@ -380,7 +384,7 @@ export function UsersClientView({
         </div>
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-sky-700 uppercase tracking-wider block">
-            Staff / Data Entry
+            {t('users.staffDataEntry')}
           </span>
           <span className="text-2xl font-bold text-sky-700 mt-1 block">
             {staffCount}
@@ -388,7 +392,7 @@ export function UsersClientView({
         </div>
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-[#C8943D] uppercase tracking-wider block">
-            Active Accounts
+            {t('users.activeAccounts')}
           </span>
           <span className="text-2xl font-bold text-[#C8943D] mt-1 block">
             {activeCount}
@@ -401,27 +405,27 @@ export function UsersClientView({
         <div className="px-5 py-4 border-b border-[#DDD8C9] flex items-center justify-between bg-[#FAF7EE]/50">
           <h2 className="text-xs font-bold text-[#283128] uppercase tracking-wider flex items-center gap-2">
             <Users className="w-4 h-4 text-[#3F6B3A]" />
-            <span>Registered Accounts ({users.length})</span>
+            <span>{t('users.registeredAccounts')} ({users.length})</span>
           </h2>
           <span className="text-xs text-[#65705F]">
-            Passwords securely hashed with bcrypt
+            {t('users.hashedNotice')}
           </span>
         </div>
 
         {users.length === 0 ? (
           <div className="p-8 text-center text-[#65705F] text-sm">
-            No users found. Click &quot;Create New User&quot; to add one.
+            {t('users.noUsersFound')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DDD8C9] bg-[#F7F4EA]/40 text-[11px] font-bold text-[#65705F] uppercase tracking-wider">
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Created Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{t('users.thUser')}</th>
+                  <th className="py-3 px-4">{t('users.thRole')}</th>
+                  <th className="py-3 px-4">{t('users.thStatus')}</th>
+                  <th className="py-3 px-4">{t('users.thCreatedDate')}</th>
+                  <th className="py-3 px-4 text-right">{t('users.thActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]/60 text-xs text-[#283128]">
@@ -453,7 +457,7 @@ export function UsersClientView({
                               <span>{u.name}</span>
                               {isCurrentUser && (
                                 <span className="px-1.5 py-0.2 rounded text-[10px] bg-[#3F6B3A] text-white font-bold tracking-wider">
-                                  YOU
+                                  {t('users.youBadge')}
                                 </span>
                               )}
                             </div>
@@ -469,12 +473,12 @@ export function UsersClientView({
                         {u.role === 'ADMIN' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3F6B3A]/10 text-[#3F6B3A] border border-[#3F6B3A]/20 font-bold text-[11px]">
                             <ShieldCheck className="w-3.5 h-3.5 text-[#3F6B3A]" />
-                            <span>Admin / Owner</span>
+                            <span>{t('users.adminOwner')}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[11px]">
                             <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-                            <span>Staff / Data Entry</span>
+                            <span>{t('users.staffDataEntryRole')}</span>
                           </span>
                         )}
                       </td>
@@ -484,19 +488,19 @@ export function UsersClientView({
                         {u.isActive ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px] uppercase tracking-wider">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                            <span>Active</span>
+                            <span>{t('users.activeBadge')}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 border border-stone-300 font-bold text-[10px] uppercase tracking-wider">
                             <Lock className="w-3 h-3 text-stone-500" />
-                            <span>Disabled</span>
+                            <span>{t('users.disabledBadge')}</span>
                           </span>
                         )}
                       </td>
 
                       {/* Created Date */}
                       <td className="py-3.5 px-4 text-[#65705F] font-mono text-[11px]">
-                        {new Date(u.createdAt).toLocaleDateString('en-IN', {
+                        {new Date(u.createdAt).toLocaleDateString(dateLocale, {
                           day: '2-digit',
                           month: 'short',
                           year: 'numeric',
@@ -511,7 +515,7 @@ export function UsersClientView({
                             type="button"
                             onClick={() => openEditModal(u)}
                             className="p-1.5 rounded-lg text-[#65705F] hover:text-[#283128] hover:bg-[#F7F4EA] border border-transparent hover:border-[#DDD8C9] transition-colors"
-                            title="Edit user details & role"
+                            title={t('users.editUserTitle')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -521,7 +525,7 @@ export function UsersClientView({
                             type="button"
                             onClick={() => openResetPasswordModal(u)}
                             className="p-1.5 rounded-lg text-[#65705F] hover:text-[#3F6B3A] hover:bg-[#3F6B3A]/10 border border-transparent hover:border-[#3F6B3A]/20 transition-colors"
-                            title="Reset user password"
+                            title={t('users.resetPasswordTitle')}
                           >
                             <KeyRound className="w-3.5 h-3.5" />
                           </button>
@@ -539,8 +543,8 @@ export function UsersClientView({
                               }`}
                               title={
                                 isLastAdmin
-                                  ? 'Cannot disable the last active Administrator'
-                                  : 'Disable user access'
+                                  ? t('users.cannotDisableLastAdmin')
+                                  : t('users.disableUserTitle')
                               }
                             >
                               <Lock className="w-3.5 h-3.5" />
@@ -550,7 +554,7 @@ export function UsersClientView({
                               type="button"
                               onClick={() => handleToggleStatus(u)}
                               className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-colors"
-                              title="Enable user access"
+                              title={t('users.enableUserTitle')}
                             >
                               <Unlock className="w-3.5 h-3.5" />
                             </button>
@@ -561,7 +565,7 @@ export function UsersClientView({
                               type="button"
                               onClick={() => openDeleteConfirmModal(u)}
                               className="p-1.5 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
-                              title="Delete user"
+                              title={t('users.deleteUserTitle')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -581,14 +585,14 @@ export function UsersClientView({
       <div className="p-4 rounded-2xl bg-[#F7F4EA] border border-[#DDD8C9] text-xs space-y-2">
         <h3 className="font-bold text-[#283128] uppercase tracking-wider flex items-center gap-1.5">
           <Settings className="w-3.5 h-3.5 text-[#3F6B3A]" />
-          <span>Role Permissions Source of Truth</span>
+          <span>{t('users.rolePermissionsTitle')}</span>
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[#65705F]">
           <div>
-            <span className="font-bold text-[#3F6B3A]">Admin / Owner:</span> Full access to business dashboard, financial reports, settings, user management, and inventory stock adjustments.
+            <span className="font-bold text-[#3F6B3A]">{t('users.adminOwner')}:</span> {t('users.adminDesc')}
           </div>
           <div>
-            <span className="font-bold text-sky-700">Staff / Data Entry:</span> Operational create/view access for purchases, sales, stock lots, processing runs, contacts, and tasks. No access to management reports or settings.
+            <span className="font-bold text-sky-700">{t('users.staffDataEntryRole')}:</span> {t('users.staffDesc')}
           </div>
         </div>
       </div>
@@ -602,7 +606,7 @@ export function UsersClientView({
             <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between bg-[#FAF7EE]">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-[#3F6B3A]" />
-                <h3 className="font-bold text-sm text-[#283128]">Create New User</h3>
+                <h3 className="font-bold text-sm text-[#283128]">{t('users.modalCreateTitle')}</h3>
               </div>
               <button
                 type="button"
@@ -624,14 +628,14 @@ export function UsersClientView({
               {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Full Name *
+                  {t('users.fullName')}
                 </label>
                 <input
                   type="text"
                   required
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value)}
-                  placeholder="e.g. Suresh Kumar"
+                  placeholder={t('users.fullNamePlaceholder')}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                 />
               </div>
@@ -639,14 +643,14 @@ export function UsersClientView({
               {/* Login Email */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Login Email *
+                  {t('users.loginEmail')}
                 </label>
                 <input
                   type="email"
                   required
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value)}
-                  placeholder="e.g. staff@groundnut.com"
+                  placeholder={t('users.loginEmailPlaceholder')}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                 />
               </div>
@@ -654,7 +658,7 @@ export function UsersClientView({
               {/* Password */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Initial Password * (min 6 characters)
+                  {t('users.initialPassword')}
                 </label>
                 <div className="relative">
                   <input
@@ -663,7 +667,7 @@ export function UsersClientView({
                     minLength={6}
                     value={createPassword}
                     onChange={(e) => setCreatePassword(e.target.value)}
-                    placeholder="Enter secure initial password"
+                    placeholder={t('users.initialPasswordPlaceholder')}
                     className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                   />
                   <button
@@ -679,7 +683,7 @@ export function UsersClientView({
               {/* Role Selection */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  System Role *
+                  {t('users.systemRole')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -693,10 +697,10 @@ export function UsersClientView({
                   >
                     <div className="font-bold text-xs text-sky-800 flex items-center gap-1.5">
                       <UserCheck className="w-3.5 h-3.5" />
-                      <span>Staff</span>
+                      <span>{t('users.staffRoleTitle')}</span>
                     </div>
                     <span className="text-[10px] text-[#65705F] mt-0.5 block">
-                      Data Entry & Operations
+                      {t('users.staffRoleDesc')}
                     </span>
                   </button>
 
@@ -711,10 +715,10 @@ export function UsersClientView({
                   >
                     <div className="font-bold text-xs text-[#3F6B3A] flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Admin</span>
+                      <span>{t('users.adminRoleTitle')}</span>
                     </div>
                     <span className="text-[10px] text-[#65705F] mt-0.5 block">
-                      Full Owner Access
+                      {t('users.adminRoleDesc')}
                     </span>
                   </button>
                 </div>
@@ -729,7 +733,7 @@ export function UsersClientView({
                   className="w-4 h-4 rounded text-[#3F6B3A] focus:ring-[#3F6B3A]"
                 />
                 <span className="text-xs font-medium text-[#283128]">
-                  Account active immediately upon creation
+                  {t('users.activeImmediately')}
                 </span>
               </label>
 
@@ -740,7 +744,7 @@ export function UsersClientView({
                   onClick={() => setIsCreateOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
                 >
-                  Cancel
+                  {t('users.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -748,7 +752,7 @@ export function UsersClientView({
                   className="px-4 py-2 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save & Create User</span>
+                  <span>{t('users.saveCreateUser')}</span>
                 </button>
               </div>
             </form>
@@ -765,7 +769,9 @@ export function UsersClientView({
             <div className="p-4 border-b border-[#DDD8C9] flex items-center justify-between bg-[#FAF7EE]">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-[#3F6B3A]" />
-                <h3 className="font-bold text-sm text-[#283128]">Edit User: {selectedUser.name}</h3>
+                <h3 className="font-bold text-sm text-[#283128]">
+                  {t('users.modalEditTitle', { name: selectedUser.name })}
+                </h3>
               </div>
               <button
                 type="button"
@@ -787,7 +793,7 @@ export function UsersClientView({
               {/* Login Email Display (read-only) */}
               <div>
                 <label className="block text-xs font-bold text-[#65705F] uppercase tracking-wider mb-1">
-                  Login Identifier (Email)
+                  {t('users.loginIdentifier')}
                 </label>
                 <input
                   type="text"
@@ -800,7 +806,7 @@ export function UsersClientView({
               {/* Name */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Full Name *
+                  {t('users.fullName')}
                 </label>
                 <input
                   type="text"
@@ -814,7 +820,7 @@ export function UsersClientView({
               {/* Role Selection */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Role Assignment *
+                  {t('users.roleAssignment')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -828,10 +834,10 @@ export function UsersClientView({
                   >
                     <div className="font-bold text-xs text-sky-800 flex items-center gap-1.5">
                       <UserCheck className="w-3.5 h-3.5" />
-                      <span>Staff</span>
+                      <span>{t('users.staffRoleTitle')}</span>
                     </div>
                     <span className="text-[10px] text-[#65705F] mt-0.5 block">
-                      Operations Only
+                      {t('users.staffRoleDesc')}
                     </span>
                   </button>
 
@@ -846,10 +852,10 @@ export function UsersClientView({
                   >
                     <div className="font-bold text-xs text-[#3F6B3A] flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Admin</span>
+                      <span>{t('users.adminRoleTitle')}</span>
                     </div>
                     <span className="text-[10px] text-[#65705F] mt-0.5 block">
-                      Owner & Admin
+                      {t('users.adminRoleDesc')}
                     </span>
                   </button>
                 </div>
@@ -864,7 +870,7 @@ export function UsersClientView({
                   className="w-4 h-4 rounded text-[#3F6B3A] focus:ring-[#3F6B3A]"
                 />
                 <span className="text-xs font-medium text-[#283128]">
-                  Account is Active (Uncheck to disable user login)
+                  {t('users.accountIsActive')}
                 </span>
               </label>
 
@@ -875,7 +881,7 @@ export function UsersClientView({
                   onClick={() => setIsEditOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
                 >
-                  Cancel
+                  {t('users.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -883,7 +889,7 @@ export function UsersClientView({
                   className="px-4 py-2 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save Changes</span>
+                  <span>{t('users.saveChanges')}</span>
                 </button>
               </div>
             </form>
@@ -901,7 +907,7 @@ export function UsersClientView({
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[#3F6B3A]" />
                 <h3 className="font-bold text-sm text-[#283128]">
-                  Reset Password: {selectedUser.name}
+                  {t('users.modalResetTitle', { name: selectedUser.name })}
                 </h3>
               </div>
               <button
@@ -915,7 +921,7 @@ export function UsersClientView({
 
             <form onSubmit={handleResetPasswordSubmit} className="p-5 space-y-4">
               <p className="text-xs text-[#65705F]">
-                Setting a new password will immediately revoke all active sessions for this account across all devices.
+                {t('users.resetPasswordWarning')}
               </p>
 
               {formError && (
@@ -928,7 +934,7 @@ export function UsersClientView({
               {/* New Password */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  New Password * (min 6 characters)
+                  {t('users.newPasswordMin')}
                 </label>
                 <div className="relative">
                   <input
@@ -937,7 +943,7 @@ export function UsersClientView({
                     minLength={6}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
+                    placeholder={t('users.newPasswordPlaceholder')}
                     className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                   />
                   <button
@@ -953,7 +959,7 @@ export function UsersClientView({
               {/* Confirm Password */}
               <div>
                 <label className="block text-xs font-bold text-[#283128] uppercase tracking-wider mb-1">
-                  Confirm New Password *
+                  {t('users.confirmNewPassword')}
                 </label>
                 <input
                   type="password"
@@ -961,7 +967,7 @@ export function UsersClientView({
                   minLength={6}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-type new password"
+                  placeholder={t('users.confirmNewPasswordPlaceholder')}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD8C9] bg-white text-sm text-[#283128] focus:outline-none focus:border-[#3F6B3A] focus:ring-2 focus:ring-[#3F6B3A]/20"
                 />
               </div>
@@ -969,7 +975,7 @@ export function UsersClientView({
               {/* Or Send Link via WhatsApp/SMS */}
               <div className="pt-2 border-t border-[#DDD8C9] space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#283128]">Prefer sending a link?</span>
+                  <span className="text-xs font-bold text-[#283128]">{t('users.preferSendingLink')}</span>
                   <button
                     type="button"
                     disabled={isGeneratingLink}
@@ -977,14 +983,14 @@ export function UsersClientView({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 text-[#3F6B3A] rounded-lg text-xs font-semibold cursor-pointer border border-[#3F6B3A]/20 transition-colors"
                   >
                     {isGeneratingLink ? <Loader2 className="w-3 h-3 animate-spin" /> : <KeyRound className="w-3 h-3" />}
-                    <span>Generate Reset Link (24h)</span>
+                    <span>{t('users.generateResetLink')}</span>
                   </button>
                 </div>
 
                 {resetLink && (
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-2 animate-in fade-in">
                     <span className="text-[11px] font-bold text-amber-900 block">
-                      Share this link with {selectedUser.name}:
+                      {t('users.shareLinkWith', { name: selectedUser.name })}
                     </span>
                     <div className="flex items-center gap-2">
                       <input
@@ -1004,7 +1010,7 @@ export function UsersClientView({
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
                       >
                         {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedLink ? 'Copied!' : 'Copy'}</span>
+                        <span>{copiedLink ? t('users.copied') : t('users.copy')}</span>
                       </button>
                     </div>
                   </div>
@@ -1018,7 +1024,7 @@ export function UsersClientView({
                   onClick={() => setIsResetPasswordOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
                 >
-                  Cancel
+                  {t('users.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1026,7 +1032,7 @@ export function UsersClientView({
                   className="px-4 py-2 rounded-xl bg-[#3F6B3A] hover:bg-[#2F562C] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Reset & Save Password</span>
+                  <span>{t('users.resetSavePassword')}</span>
                 </button>
               </div>
             </form>
@@ -1046,18 +1052,18 @@ export function UsersClientView({
               </div>
               <div>
                 <h3 className="font-bold text-sm text-[#283128]">
-                  Disable User: {selectedUser.name}?
+                  {t('users.modalDisableTitle', { name: selectedUser.name })}
                 </h3>
                 <span className="text-xs text-[#65705F] block">{selectedUser.email}</span>
               </div>
             </div>
 
             <p className="text-xs text-[#65705F] leading-relaxed">
-              Disabling this account will immediately revoke all current active sessions and prevent the user from logging in.
+              {t('users.disableWarning')}
             </p>
 
             <div className="p-3 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] text-[11px] text-[#65705F]">
-              <strong className="text-[#283128]">Auditable Historical Records:</strong> Purchases, sales, processing runs, and tasks previously recorded by this user will remain fully intact and auditable.
+              <strong className="text-[#283128]">{t('reports.thSourceObligation')}:</strong> {t('users.auditableNotice')}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -1066,7 +1072,7 @@ export function UsersClientView({
                 onClick={() => setIsDisableConfirmOpen(false)}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-[#65705F] hover:bg-[#F7F4EA] transition-colors"
               >
-                Cancel
+                {t('users.cancel')}
               </button>
               <button
                 type="button"
@@ -1075,7 +1081,7 @@ export function UsersClientView({
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-50"
               >
                 {formLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Confirm Disable Account</span>
+                <span>{t('users.confirmDisable')}</span>
               </button>
             </div>
           </div>
@@ -1094,22 +1100,22 @@ export function UsersClientView({
               </div>
               <div>
                 <h3 className="font-bold text-sm text-[#283128]">
-                  Delete User: {selectedUser.name}?
+                  {t('users.modalDeleteTitle', { name: selectedUser.name })}
                 </h3>
                 <span className="text-xs text-[#65705F] block font-mono">{selectedUser.email}</span>
               </div>
             </div>
 
             <p className="text-xs text-[#283128] leading-relaxed">
-              Are you sure you want to permanently remove <strong>{selectedUser.name}</strong> from your business workspace?
+              {t('users.deleteQuestion', { name: selectedUser.name })}
             </p>
 
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
               <p className="font-bold flex items-center gap-1.5">
-                <span>⚠️ Immediate Access Revocation</span>
+                <span>⚠️ {t('users.immediateRevocation')}</span>
               </p>
               <p className="text-[11px] leading-snug">
-                The user will be immediately logged out and will no longer be able to log in to your business. Historical transaction records created by them will be preserved in audit logs.
+                {t('users.deleteNotice')}
               </p>
             </div>
 
@@ -1127,7 +1133,7 @@ export function UsersClientView({
                 onClick={() => setIsDeleteConfirmOpen(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-[#65705F] hover:bg-[#F7F4EA] transition-colors cursor-pointer"
               >
-                Cancel
+                {t('users.cancel')}
               </button>
               <button
                 type="button"
@@ -1138,12 +1144,12 @@ export function UsersClientView({
                 {formLoading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Deleting...</span>
+                    <span>{t('users.deleting')}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete User</span>
+                    <span>{t('users.deleteUser')}</span>
                   </>
                 )}
               </button>

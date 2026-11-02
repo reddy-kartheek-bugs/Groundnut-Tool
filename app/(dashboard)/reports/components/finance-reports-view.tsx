@@ -11,16 +11,31 @@ import {
   SalesPaymentReportData,
 } from '@/modules/reporting/types'
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TranslationFn = (key: string, params?: any) => string
+
 // 1. COMBINED PAYABLES VIEW
-export function PayablesView({ data }: { data: PayablesReportData }) {
+export function PayablesView({
+  data,
+  t = (k: string) => k,
+  locale = 'en',
+  dateLocale,
+}: {
+  data: PayablesReportData
+  t?: TranslationFn
+  locale?: string
+  dateLocale?: string
+}) {
   const { totals, payables } = data
+  const isTe = locale === 'te'
+  const activeDateLocale = dateLocale || (isTe ? 'te-IN' : 'en-IN')
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Incurred Liabilities
+            {t('reports.totalIncurredLiabilities')}
           </span>
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#283128]" />
@@ -32,7 +47,7 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Paid Out
+            {t('reports.totalPaidOut')}
           </span>
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#3F6B3A]" />
@@ -44,7 +59,7 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Outstanding Due
+            {t('reports.totalOutstanding')}
           </span>
           <div className="flex items-center gap-2">
             <AlertCircle className={`w-5 h-5 ${totals.totalDue > 0 ? 'text-[#B94A4A]' : 'text-[#65705F]'}`} />
@@ -56,12 +71,12 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Trade vs Operational Due
+            {t('reports.tradeVsOperationalDue')}
           </span>
           <div className="text-xs space-y-0.5 mt-1 font-semibold text-[#65705F]">
-            <div>Trade: <span className="text-[#B94A4A] font-bold">{formatCurrency(totals.tradeDue)}</span></div>
-            <div>External Mill: <span className="text-[#C8943D] font-bold">{formatCurrency(totals.externalMillDue)}</span></div>
-            <div>Operating: <span className="text-[#8A5A32] font-bold">{formatCurrency(totals.operatingExpenseDue)}</span></div>
+            <div>{t('reports.trade')}: <span className="text-[#B94A4A] font-bold">{formatCurrency(totals.tradeDue)}</span></div>
+            <div>{t('reports.externalMill')}: <span className="text-[#C8943D] font-bold">{formatCurrency(totals.externalMillDue)}</span></div>
+            <div>{t('reports.operating')}: <span className="text-[#8A5A32] font-bold">{formatCurrency(totals.operatingExpenseDue)}</span></div>
           </div>
         </div>
       </div>
@@ -69,34 +84,34 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#283128]">Combined Business Payables Ledger</h2>
+            <h2 className="text-base font-bold text-[#283128]">{t('reports.combinedPayablesLedger')}</h2>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Consolidated obligations across trade suppliers, external milling job-workers, and operating expenses
+              {t('reports.combinedPayablesSubtitle')}
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-[#FAF4E6] text-[#8A5A32] rounded-full border border-[#E8D5AC]">
-            {payables.length} Payables
+            {payables.length} {isTe ? 'బాకీలు' : 'Payables'}
           </span>
         </div>
 
         {payables.length === 0 ? (
           <div className="p-12 text-center text-[#65705F]">
-            <p className="font-semibold text-sm">No payables match the current filter criteria.</p>
+            <p className="font-semibold text-sm">{t('reports.noPayablesFound')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
-                  <th className="p-3">Party / Payee</th>
-                  <th className="p-3">Source Obligation</th>
-                  <th className="p-3">Reference / Description</th>
-                  <th className="p-3">Incurred Date</th>
-                  <th className="p-3 text-right">Incurred Amount</th>
-                  <th className="p-3 text-right">Amount Paid</th>
-                  <th className="p-3 text-right">Outstanding Due</th>
-                  <th className="p-3 text-center">Status</th>
-                  <th className="p-3">Due Date</th>
+                  <th className="p-3">{t('reports.thPartyPayee')}</th>
+                  <th className="p-3">{t('reports.thSourceObligation')}</th>
+                  <th className="p-3">{t('reports.thRefDescription')}</th>
+                  <th className="p-3">{t('reports.thIncurredDate')}</th>
+                  <th className="p-3 text-right">{t('reports.thIncurredAmount')}</th>
+                  <th className="p-3 text-right">{t('reports.thSettledAmount')}</th>
+                  <th className="p-3 text-right">{t('reports.thBalanceDue')}</th>
+                  <th className="p-3 text-center">{t('reports.thPaymentStatus')}</th>
+                  <th className="p-3">{t('reports.thDueDate')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
@@ -105,22 +120,18 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
                     <td className="p-3 font-semibold text-[#283128]">{p.partyName}</td>
                     <td className="p-3">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
-                        {p.type === 'TRADE_SUPPLIER'
-                          ? 'Trade Supplier'
-                          : p.type === 'EXTERNAL_MILL'
-                          ? 'External Mill'
-                          : 'Operating Expense'}
+                        {p.type}
                       </span>
                     </td>
-                    <td className="p-3 text-[#65705F]">{p.reference}</td>
+                    <td className="p-3 font-mono text-[11px] text-[#65705F]">{p.reference}</td>
                     <td className="p-3 text-[#65705F] whitespace-nowrap">
-                      {new Date(p.incurredDate).toLocaleDateString('en-IN', {
+                      {new Date(p.incurredDate).toLocaleDateString(activeDateLocale, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </td>
-                    <td className="p-3 text-right font-bold text-[#283128] whitespace-nowrap">
+                    <td className="p-3 text-right font-medium text-[#65705F] whitespace-nowrap">
                       {formatCurrency(p.amountIncurred)}
                     </td>
                     <td className="p-3 text-right font-semibold text-[#3F6B3A] whitespace-nowrap">
@@ -141,12 +152,20 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
                             : 'bg-[#FDF2F2] text-[#B94A4A] border-[#F4C7C7]'
                         }`}
                       >
-                        {p.paymentStatus === 'PAID' ? 'Fully Paid' : p.paymentStatus === 'PARTIAL' ? 'Partially Paid' : 'Payment Due'}
+                        {p.paymentStatus === 'PAID'
+                          ? t('reports.statusFullyPaid')
+                          : p.paymentStatus === 'PARTIAL'
+                          ? t('reports.statusPartiallyPaid')
+                          : t('reports.statusPaymentDue')}
                       </span>
                     </td>
                     <td className="p-3 text-[#65705F] whitespace-nowrap">
                       {p.dueDate
-                        ? new Date(p.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                        ? new Date(p.dueDate).toLocaleDateString(dateLocale, {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })
                         : '—'}
                     </td>
                   </tr>
@@ -161,15 +180,27 @@ export function PayablesView({ data }: { data: PayablesReportData }) {
 }
 
 // 2. PURCHASE PAYMENT REPORT VIEW
-export function PurchasePaymentsView({ data }: { data: PurchasePaymentReportData }) {
+export function PurchasePaymentsView({
+  data,
+  t = (k: string) => k,
+  locale = 'en',
+  dateLocale,
+}: {
+  data: PurchasePaymentReportData
+  t?: TranslationFn
+  locale?: string
+  dateLocale?: string
+}) {
   const { totals, payments } = data
+  const isTe = locale === 'te'
+  const activeDateLocale = dateLocale || (isTe ? 'te-IN' : 'en-IN')
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Payments Made
+            {t('reports.totalPaymentsMade')}
           </span>
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#3F6B3A]" />
@@ -179,7 +210,7 @@ export function PurchasePaymentsView({ data }: { data: PurchasePaymentReportData
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Amount Disbursed
+            {t('reports.totalAmountDisbursed')}
           </span>
           <div className="flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#3F6B3A]" />
@@ -193,40 +224,40 @@ export function PurchasePaymentsView({ data }: { data: PurchasePaymentReportData
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#283128]">Purchase Payment Disbursement Register</h2>
+            <h2 className="text-base font-bold text-[#283128]">{t('reports.purchasePaymentDisbursementRegister')}</h2>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Historical ledger of payments made to farmers and suppliers against groundnut purchases
+              {t('reports.purchasePaymentDisbursementSubtitle')}
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-[#FAF4E6] text-[#8A5A32] rounded-full border border-[#E8D5AC]">
-            {payments.length} Payments
+            {payments.length} {isTe ? 'చెల్లింపులు' : 'Payments'}
           </span>
         </div>
 
         {payments.length === 0 ? (
           <div className="p-12 text-center text-[#65705F]">
-            <p className="font-semibold text-sm">No purchase payment disbursements found for the selected period.</p>
+            <p className="font-semibold text-sm">{t('reports.noPurchasePaymentsFound')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
-                  <th className="p-3">Payment Date</th>
-                  <th className="p-3">Purchase Number</th>
-                  <th className="p-3">Supplier Name</th>
-                  <th className="p-3 text-right">Purchase Amount</th>
-                  <th className="p-3 text-right">Payment Amount</th>
-                  <th className="p-3">Payment Method</th>
-                  <th className="p-3 text-right">Remaining Payable</th>
-                  <th className="p-3">Notes</th>
+                  <th className="p-3">{t('purchases.paymentDateLabel')}</th>
+                  <th className="p-3">{t('purchases.purchaseNumberTh')}</th>
+                  <th className="p-3">{t('reports.thSupplierName')}</th>
+                  <th className="p-3 text-right">{t('purchases.totalPurchaseAmount')}</th>
+                  <th className="p-3 text-right">{t('purchases.paymentAmountLabel')}</th>
+                  <th className="p-3">{t('purchases.paymentMethodTh')}</th>
+                  <th className="p-3 text-right">{t('reports.thRemainingPayable')}</th>
+                  <th className="p-3">{t('purchases.notesRemarks')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
                 {payments.map((p) => (
                   <tr key={p.id} className="hover:bg-[#F7F4EA] transition-colors">
                     <td className="p-3 text-[#65705F] whitespace-nowrap">
-                      {new Date(p.paymentDate).toLocaleDateString('en-IN', {
+                      {new Date(p.paymentDate).toLocaleDateString(activeDateLocale, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
@@ -263,15 +294,27 @@ export function PurchasePaymentsView({ data }: { data: PurchasePaymentReportData
 }
 
 // 3. SALES PAYMENT REPORT VIEW
-export function SalesPaymentsView({ data }: { data: SalesPaymentReportData }) {
+export function SalesPaymentsView({
+  data,
+  t = (k: string) => k,
+  locale = 'en',
+  dateLocale,
+}: {
+  data: SalesPaymentReportData
+  t?: TranslationFn
+  locale?: string
+  dateLocale?: string
+}) {
   const { totals, payments } = data
+  const isTe = locale === 'te'
+  const activeDateLocale = dateLocale || (isTe ? 'te-IN' : 'en-IN')
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Collections Recorded
+            {t('reports.totalCollectionsRecorded')}
           </span>
           <div className="flex items-center gap-2">
             <Receipt className="w-5 h-5 text-[#3F6B3A]" />
@@ -281,7 +324,7 @@ export function SalesPaymentsView({ data }: { data: SalesPaymentReportData }) {
 
         <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65705F] block mb-1">
-            Total Cash Collected
+            {t('reports.totalCashCollected')}
           </span>
           <div className="flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-[#3F6B3A]" />
@@ -295,40 +338,40 @@ export function SalesPaymentsView({ data }: { data: SalesPaymentReportData }) {
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[#DDD8C9] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#283128]">Sales Collection &amp; Inflow Register</h2>
+            <h2 className="text-base font-bold text-[#283128]">{t('reports.salesCollectionInflowRegister')}</h2>
             <p className="text-xs text-[#65705F] mt-0.5">
-              Historical ledger of customer installment payments received against groundnut sales
+              {t('reports.salesCollectionInflowSubtitle')}
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-[#FAF4E6] text-[#8A5A32] rounded-full border border-[#E8D5AC]">
-            {payments.length} Payments
+            {payments.length} {isTe ? 'వసూళ్లు' : 'Payments'}
           </span>
         </div>
 
         {payments.length === 0 ? (
           <div className="p-12 text-center text-[#65705F]">
-            <p className="font-semibold text-sm">No sales collections found for the selected period.</p>
+            <p className="font-semibold text-sm">{t('reports.noSalesCollectionsFound')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF4E6] text-[#65705F] font-bold border-b border-[#DDD8C9]">
-                  <th className="p-3">Payment Date</th>
-                  <th className="p-3">Sale Number</th>
-                  <th className="p-3">Customer Name</th>
-                  <th className="p-3 text-right">Sale Total Amount</th>
-                  <th className="p-3 text-right">Amount Collected</th>
-                  <th className="p-3">Payment Method</th>
-                  <th className="p-3 text-right">Remaining Receivable</th>
-                  <th className="p-3">Notes</th>
+                  <th className="p-3">{t('purchases.paymentDateLabel')}</th>
+                  <th className="p-3">{t('sales.saleNumberTh')}</th>
+                  <th className="p-3">{t('reports.thCustomerName')}</th>
+                  <th className="p-3 text-right">{t('sales.billAmountTh')}</th>
+                  <th className="p-3 text-right">{t('reports.thAmountCollected')}</th>
+                  <th className="p-3">{t('purchases.paymentMethodTh')}</th>
+                  <th className="p-3 text-right">{t('reports.thRemainingReceivable')}</th>
+                  <th className="p-3">{t('purchases.notesRemarks')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD8C9]">
                 {payments.map((p) => (
                   <tr key={p.id} className="hover:bg-[#F7F4EA] transition-colors">
                     <td className="p-3 text-[#65705F] whitespace-nowrap">
-                      {new Date(p.paymentDate).toLocaleDateString('en-IN', {
+                      {new Date(p.paymentDate).toLocaleDateString(activeDateLocale, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
