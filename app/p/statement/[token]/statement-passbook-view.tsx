@@ -1,21 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import {
   Printer,
-  Copy,
-  Check,
   Phone,
   MapPin,
-  QrCode,
-  ArrowUpRight,
   Sparkles,
   Calendar,
   Layers,
   Languages,
 } from 'lucide-react'
 import { PublicStatementData } from '@/modules/contacts/share'
+import { InteractiveUpiWidget } from '@/components/ui/interactive-upi-widget'
 
 interface Props {
   data: PublicStatementData
@@ -23,7 +19,6 @@ interface Props {
 
 export function StatementPassbookView({ data }: Props) {
   const [locale, setLocale] = useState<'te' | 'en'>('te')
-  const [copiedUpi, setCopiedUpi] = useState(false)
 
   const isTe = locale === 'te'
   const isCustomer = data.isCustomerView
@@ -31,17 +26,6 @@ export function StatementPassbookView({ data }: Props) {
   const upiPayee = data.business.upiPayeeName || data.business.name
   const upiId = data.business.upiId
   const amountDue = data.summary.netBalanceDue
-
-  const upiUri = upiId
-    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiPayee)}&am=${amountDue.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Payment to ${data.business.name}`)}`
-    : ''
-
-  function copyUpiId() {
-    if (!upiId) return
-    navigator.clipboard.writeText(upiId)
-    setCopiedUpi(true)
-    setTimeout(() => setCopiedUpi(false), 2000)
-  }
 
   function handlePrint() {
     window.print()
@@ -235,46 +219,13 @@ export function StatementPassbookView({ data }: Props) {
 
         {/* UPI Instant Scan-to-Pay Banner (Customer view with pending balance) */}
         {isCustomer && upiId && amountDue > 0 && (
-          <div className="bg-gradient-to-r from-[#FAF4E6] to-[#FFFDF7] border border-[#E8D5AC] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-5 print:hidden">
-            <div className="flex items-center gap-4">
-              <div className="p-2.5 bg-white rounded-2xl border border-[#DDD8C9] shadow-xs shrink-0">
-                <QRCodeSVG value={upiUri} size={90} level="M" />
-              </div>
-
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#966B24] bg-[#F7F4EA] px-2 py-0.5 rounded-md border border-[#E8D5AC]">
-                  <QrCode className="w-3 h-3 text-[#3F6B3A]" />
-                  <span>{isTe ? 'తక్షణ UPI చెల్లింపు' : 'Scan & Pay via UPI'}</span>
-                </span>
-                <p className="text-sm font-bold text-[#283128]">
-                  {isTe ? 'ఏదైనా UPI యాప్ ద్వారా సులభంగా చెల్లించండి' : 'Pay easily via PhonePe, GPay, or Paytm'}
-                </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-[#3F6B3A] bg-white px-2 py-1 rounded-lg border border-[#DDD8C9]">
-                    {upiId}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={copyUpiId}
-                    className="p-1 text-[#65705F] hover:text-[#283128] cursor-pointer"
-                    title="Copy UPI ID"
-                  >
-                    {copiedUpi ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="w-full md:w-auto text-center shrink-0">
-              <a
-                href={upiUri}
-                className="inline-flex items-center justify-center gap-2 w-full md:w-auto px-6 py-3 bg-[#3F6B3A] hover:bg-[#2F562C] text-white font-black rounded-xl text-sm shadow-md transition-all active:scale-95 cursor-pointer"
-              >
-                <span>{isTe ? `₹${amountDue.toLocaleString('en-IN')} చెల్లించండి` : `Pay ₹${amountDue.toLocaleString('en-IN')} Now`}</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-            </div>
-          </div>
+          <InteractiveUpiWidget
+            upiId={upiId}
+            payeeName={upiPayee}
+            totalDue={amountDue}
+            partyName={data.contact.name}
+            locale={locale}
+          />
         )}
 
         {/* Detailed Chronological Ledger Table */}
