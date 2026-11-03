@@ -36,3 +36,4 @@ export const varieties = {
   totalPurchasedKg: 'మొత్తం కొనుగోలు',
   stockBreakdownTitle: 'రకం వారీగా నిల్వ వివరాలు (కిలోలు)',
 }
+

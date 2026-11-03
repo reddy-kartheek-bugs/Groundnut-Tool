@@ -18,3 +18,4 @@ export interface VarietyUsageStats {
   currentStockKg: number
   currentStockBags: number
 }
+

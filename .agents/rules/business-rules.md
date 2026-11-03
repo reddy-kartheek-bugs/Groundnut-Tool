@@ -20,7 +20,7 @@ Report the conflict.
 
 Supplier
 → Purchase
-→ Procurement
+→ Procurement   
 → Raw Stock
 → Processing
 → Grading

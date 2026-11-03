@@ -149,3 +149,4 @@ export async function ensureDefaultVarieties(tenantId?: string | null) {
     console.error('Failed to ensure default varieties:', err)
   }
 }
+

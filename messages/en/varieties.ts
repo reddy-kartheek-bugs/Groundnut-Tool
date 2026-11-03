@@ -36,3 +36,4 @@ export const varieties = {
   totalPurchasedKg: 'Total Purchased',
   stockBreakdownTitle: 'Variety Stock Breakdown (KG)',
 }
+
