@@ -244,5 +244,26 @@ export const procurement = {
   allExpensesLinkedDesc: 'બધા ખર્ચાઓ પહેલેથી કોઈ પ્રવાસ કે સામાન્ય કામગીરી સાથે જોડાયેલા છે.',
   selectExpenseLabel: 'જોડવા માટે ખર્ચ પસંદ કરો *',
   searchProcurementTripsPlaceholder: 'પ્રવાસ #, ગામ, વાહન, ડ્રાઇવર દ્વારા શોધો...',
+
+  // Hamali One-Click Settlement
+  settleHamali: 'હમાલી ચુકવણી',
+  settleAllHamali: 'તમામ હમાલી ચુકવણી',
+  settleHamaliModalTitle: 'હમાલી લોડિંગ મજૂરી ચુકવણી',
+  settleAllHamaliModalTitle: 'ટ્રિપ તમામ હમાલી મજૂરી ચુકવણી',
+  settleCrewDescription: 'ટ્રિપ #{number} માટે લોડિંગ મજૂરોને રોકડ અથવા UPI ચુકવણી નોંધો',
+  settleWorkerDescription: '{workerName} માટે મજૂરી ચુકવણી નોંધો',
+  amountToSettle: 'ચુકવવાની રકમ (₹) *',
+  paymentDateLabel: 'ચુકવણી તારીખ *',
+  paymentMethodLabel: 'ચુકવણી પદ્ધતિ',
+  cashMethod: 'રોકડ (ફિલ્ડ)',
+  upiMethod: 'UPI',
+  bankTransferMethod: 'બેંક ટ્રાન્સફર',
+  confirmSettlementBtn: 'ચુકવણી કન્ફર્મ કરો',
+  settlingBtn: 'ચુકવણી થઈ રહી છે...',
+  settledBadge: 'ચૂકવાઈ ગયું',
+  hamaliSettledSuccess: 'હમાલી મજૂરી સફળતાપૂર્વક ચૂકવાઈ ગઈ!',
+  tripHamaliBadge: 'ટ્રિપ #{number} • હમાલી',
+  allHamaliSettled: 'આ ટ્રિપ માટે તમામ હમાલી લોડિંગ મજૂરી સંપૂર્ણપણે ચૂકવાઈ ગઈ છે.',
 }
+
 

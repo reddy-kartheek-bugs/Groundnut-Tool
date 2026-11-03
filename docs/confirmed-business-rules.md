@@ -52,7 +52,12 @@ Field procurement runs coordinate sourcing across multiple farmers in a village/
 - Aggregates multiple individual farmer purchases into a unified trip view
 - Segregates Groundnut Purchase Value (direct farmer payable) from Trip Operating Expenses (transport, fuel, driver, loading labour)
 - Vehicle hire terms: tracks whether vehicle rental already includes fuel (`fuelIncluded`) and driver (`driverIncluded`) to avoid double-charging
-- Loading labour (Hamali): links specific workers, tracks bags handled and bag rates, with strict separation between wages incurred vs. wages paid
+- Loading labour (Hamali) & 1-Click Settlement:
+  - Links specific workers, tracks bags handled and bag rates, with strict separation between wages incurred vs. wages paid
+  - 1-Click Settlement mechanism available directly on Procurement Trip page (`/purchases/trips/[id]`) and Money / To Pay dashboard (`/money`)
+  - Supports both individual worker settlement and 1-click bulk settlement for the entire loading crew
+  - Payment modes: Cash (field/mandi default), UPI, Bank Transfer
+  - Database consistency: Automatically creates additive `ExpensePayment` records, updates `Expense` (`amountPaid`, `amountDue`, `paymentStatus = 'PAID'`), and if linked to a registered `Worker`, creates a corresponding `WorkerPayment` (`paymentType: 'WAGE'`) in the same database transaction (`db.$transaction`), ensuring the worker's ledger at `/workers/[id]` is immediately synchronized without duplicate entries
 - Multi-purchase allocation rule: When a trip contains multiple purchases, artificial allocation formulas (FIFO, equal split, proportional KG/value) are strictly prohibited. Trip costs are tracked and analyzed at the trip level, and individual purchase profitability explicitly flags "Purchase-level allocation unavailable". Only sole-purchase trips attribute 100% of trip costs directly.
 - Analytical unit metrics: Actual KG is the source of truth; derived 43 KG raw reference bags; Cost/KG (`totalTripCost / totalPurchasedKg`); Cost/Ref Bag (`totalTripCost / (totalPurchasedKg / 43)`); All-in landed outlay (`totalPurchaseValue + totalTripCost`)
 - Incurred vs. Paid: Unsettled trip operating liabilities are tracked in Money / To Pay operating payables ledger.

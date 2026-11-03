@@ -66,6 +66,7 @@ Each supplier transaction remains separate.
 - Farmer Profile: Aggregates historical volume, average purchase rates, 100g sample cracking yield, quality breakdown, and village history per farmer contact.
 - Village Intelligence: Aggregates volume, rates, quality distribution, and 100g sample yield across sourcing origins. Missing village data is explicitly tracked under "Unknown / Not recorded".
 - Procurement Trips & Cost Analysis: Coordinates multi-farmer sourcing runs, segregates groundnut purchase price from trip operating costs, tracks vehicle rental inclusions (`fuelIncluded`, `driverIncluded`), links loading workers (hamali), derives Cost/KG and Cost/43kg Ref Bag, tracks liabilities for unpaid expenses in Money/To Pay, and strictly prevents artificial cost allocations across multi-purchase trips (evaluated at trip level; single-purchase trips allocate 100%).
+- Hamali 1-Click Settlement: Instant settlement on Procurement Trip page (`/purchases/trips/[id]`) and Money/To Pay (`/money`) for individual loading workers or entire crew in bulk. Records `ExpensePayment`, updates `Expense` to `PAID`, and atomically creates `WorkerPayment` (`WAGE`) for linked workers in `db.$transaction`, keeping workforce profiles `/workers/[id]` up to date.
 
 ## Processing
 

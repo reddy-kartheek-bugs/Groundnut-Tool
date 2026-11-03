@@ -328,6 +328,13 @@ export interface ExpensePayableItem {
   paymentMethod: string
   notes: string | null
   paymentsCount: number
+  procurementTripId?: string | null
+  procurementTrip?: {
+    id: string
+    tripNumber: string
+    village: string
+  } | null
+  workerId?: string | null
 }
 
 export async function getPayablesSummary(options?: { search?: string }) {
@@ -550,6 +557,13 @@ export async function getPayablesSummary(options?: { search?: string }) {
       payments: {
         orderBy: { paymentDate: 'desc' },
       },
+      procurementTrip: {
+        select: {
+          id: true,
+          tripNumber: true,
+          village: true,
+        },
+      },
     },
     orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
   })
@@ -567,6 +581,9 @@ export async function getPayablesSummary(options?: { search?: string }) {
     paymentMethod: e.paymentMethod,
     notes: e.notes,
     paymentsCount: e.payments ? e.payments.length : 0,
+    procurementTripId: e.procurementTripId || null,
+    procurementTrip: e.procurementTrip || null,
+    workerId: e.workerId || null,
   }))
 
   const totalExpensesDue = expenseItems.reduce((acc, e) => acc + e.amountDue, 0)

@@ -12,6 +12,7 @@ import {
   recordPurchasePaymentSchema,
   createProcurementTripSchema,
   updateProcurementTripSchema,
+  settleTripHamaliSchema,
 } from './rules'
 
 export type ActionState = {
@@ -881,4 +882,206 @@ export async function linkExpenseToTripAction(
     return { error: err instanceof Error ? err.message : 'Failed to link expense to trip.' }
   }
 }
+
+export type SettleHamaliResult = ActionState & {
+  settledCount?: number
+  totalSettledAmount?: number
+}
+
+export async function settleTripHamaliAction(
+  prevState: SettleHamaliResult | null,
+  formData: FormData
+): Promise<SettleHamaliResult> {
+  const context = await getTenantContext()
+
+  const rawExpenseId = formData.get('expenseId') as string | null
+  const rawData = {
+    tripId: (formData.get('tripId') as string) || '',
+    expenseId: rawExpenseId && rawExpenseId !== 'ALL' ? rawExpenseId : null,
+    amount: formData.get('amount') || null,
+    paymentMethod: (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH',
+    paymentDate: (formData.get('paymentDate') as string) || new Date().toISOString().split('T')[0],
+    reference: (formData.get('reference') as string) || null,
+    notes: (formData.get('notes') as string) || null,
+  }
+
+  const validated = settleTripHamaliSchema.safeParse(rawData)
+  if (!validated.success) {
+    return {
+      fieldErrors: validated.error.flatten().fieldErrors,
+      error: 'Please provide valid payment details.',
+    }
+  }
+
+  const data = validated.data
+  const paymentDate = new Date(data.paymentDate)
+  const modifiedWorkerIds: string[] = []
+  let totalSettled = 0
+  let countSettled = 0
+
+  try {
+    await db.$transaction(async (tx) => {
+      const trip = await tx.procurementTrip.findFirst({
+        where: { id: data.tripId, tenantId: context.tenantId },
+        select: { id: true, tripNumber: true, village: true },
+      })
+
+      if (!trip) {
+        throw new Error('Procurement trip not found.')
+      }
+
+      // Query unpaid hamali labour expenses for this trip
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const expenseDelegate = (tx as any).expense
+      const whereClause: Record<string, unknown> = {
+        tenantId: context.tenantId,
+        procurementTripId: data.tripId,
+        category: 'LABOUR',
+        amountDue: { gt: 0 },
+      }
+
+      if (data.expenseId) {
+        whereClause.id = data.expenseId
+      }
+
+      const pendingExpenses = await expenseDelegate.findMany({
+        where: whereClause,
+        include: {
+          worker: { select: { id: true, name: true } },
+        },
+        orderBy: { expenseDate: 'asc' },
+      })
+
+      if (!pendingExpenses || pendingExpenses.length === 0) {
+        throw new Error('No pending hamali wages found to settle for this trip.')
+      }
+
+      for (const exp of pendingExpenses) {
+        const currentDue = Number(exp.amountDue)
+        if (currentDue <= 0 || exp.paymentStatus === 'PAID') {
+          continue
+        }
+
+        let payAmt = currentDue
+        // If single expense specified and custom amount provided
+        if (data.expenseId && data.amount && data.amount > 0) {
+          if (data.amount > currentDue) {
+            throw new Error(
+              `Payment amount (₹${data.amount.toLocaleString('en-IN')}) exceeds current balance due (₹${currentDue.toLocaleString('en-IN')}).`
+            )
+          }
+          payAmt = data.amount
+        }
+
+        if (payAmt <= 0) continue
+
+        // 1. Additive historical expense payment record
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const payment = await (tx as any).expensePayment.create({
+          data: {
+            tenantId: context.tenantId,
+            expenseId: exp.id,
+            paymentDate,
+            amount: payAmt,
+            paymentMethod: data.paymentMethod,
+            reference: data.reference || null,
+            notes:
+              data.notes ||
+              `Hamali loading wage settlement for Trip ${trip.tripNumber} (${exp.description})`,
+          },
+        })
+
+        // 2. Update Expense balances atomically
+        const newPaid = Math.round((Number(exp.amountPaid) + payAmt) * 100) / 100
+        const newDue = Math.max(0, Math.round((currentDue - payAmt) * 100) / 100)
+        const newStatus = newDue === 0 ? 'PAID' : 'PARTIAL'
+
+        await expenseDelegate.update({
+          where: { id: exp.id },
+          data: {
+            amountPaid: newPaid,
+            amountDue: newDue,
+            paymentStatus: newStatus,
+          },
+        })
+
+        // 3. If linked to an active Worker, record a WorkerPayment to synchronize workforce ledger
+        if (exp.workerId) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (tx as any).workerPayment.create({
+            data: {
+              tenantId: context.tenantId,
+              workerId: exp.workerId,
+              paymentDate,
+              amount: payAmt,
+              paymentType: 'WAGE',
+              paymentMethod: data.paymentMethod,
+              notes:
+                data.notes ||
+                `Procurement Trip ${trip.tripNumber} loading wage settlement (${exp.description})`,
+            },
+          })
+          if (!modifiedWorkerIds.includes(exp.workerId)) {
+            modifiedWorkerIds.push(exp.workerId)
+          }
+        }
+
+        // 4. Audit Log
+        await recordAuditLog(
+          {
+            tenantId: context.tenantId,
+            action: 'PAYMENT_CREATED',
+            entityType: 'PAYMENT',
+            entityId: payment.id,
+            entityCode: 'HAMALI_SETTLEMENT',
+            description: `Hamali wage settlement of ₹${payAmt.toLocaleString('en-IN')} paid for "${exp.description}" (Trip ${trip.tripNumber}) via ${data.paymentMethod}`,
+            beforeData: {
+              amountPaid: Number(exp.amountPaid),
+              amountDue: currentDue,
+              paymentStatus: exp.paymentStatus,
+            },
+            afterData: {
+              tripId: trip.id,
+              tripNumber: trip.tripNumber,
+              expenseId: exp.id,
+              paymentAmount: payAmt,
+              paymentMethod: data.paymentMethod,
+              amountPaid: newPaid,
+              amountDue: newDue,
+              paymentStatus: newStatus,
+              workerId: exp.workerId,
+            },
+          },
+          tx
+        )
+
+        totalSettled += payAmt
+        countSettled += 1
+      }
+    })
+
+    // Revalidate paths
+    revalidatePath(`/purchases/trips/${data.tripId}`)
+    revalidatePath('/purchases/trips')
+    revalidatePath('/money')
+    revalidatePath('/expenses')
+    revalidatePath('/workers')
+    for (const wId of modifiedWorkerIds) {
+      revalidatePath(`/workers/${wId}`)
+    }
+    revalidatePath('/')
+
+    return {
+      success: true,
+      settledCount: countSettled,
+      totalSettledAmount: totalSettled,
+    }
+  } catch (err: unknown) {
+    console.error('Failed to settle hamali wages:', err)
+    return {
+      error: err instanceof Error ? err.message : 'Failed to settle hamali wages. Please try again.',
+    }
+  }
+}
+
 

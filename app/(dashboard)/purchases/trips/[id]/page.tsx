@@ -31,6 +31,7 @@ import { LinkExistingPurchaseModal } from './link-existing-purchase-modal'
 import { LinkExistingExpenseModal } from './link-existing-expense-modal'
 import { UnlinkItemButton } from './unlink-item-button'
 import { EditTripModal } from './edit-trip-modal'
+import { SettleHamaliModal } from '@/components/settle-hamali-modal'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -692,7 +693,7 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
 
       {/* SECTION 4: Workers */}
       <section className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-[#DDD8C9] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#DDD8C9] pb-3 gap-2">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[#3F6B3A]" />
             <div>
@@ -704,6 +705,15 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
               </p>
             </div>
           </div>
+          {payments.workerWagesDue > 0 && (
+            <SettleHamaliModal
+              tripId={trip.id}
+              tripNumber={trip.tripNumber}
+              amountDue={payments.workerWagesDue}
+              mode="ALL"
+              triggerIcon={true}
+            />
+          )}
         </div>
 
         {/* Worker Notice Banner */}
@@ -782,12 +792,23 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                     </td>
 
                     <td className="py-2.5 px-3 text-center">
-                      <Link
-                        href="/money"
-                        className="px-2 py-1 bg-[#F7F4EA] hover:bg-[#EBF2E8] text-[#3F6B3A] border border-[#DDD8C9] rounded text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
-                      >
-                        <span>Pay in Ledger</span>
-                      </Link>
+                      {w.amountDue > 0 ? (
+                        <SettleHamaliModal
+                          tripId={trip.id}
+                          tripNumber={trip.tripNumber}
+                          expenseId={w.expenseId}
+                          workerName={w.workerName}
+                          amountDue={w.amountDue}
+                          mode="SINGLE"
+                          triggerIcon={false}
+                          triggerText={t('procurement.settleHamali') || 'Settle'}
+                        />
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B3A]">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{t('procurement.settledBadge') || 'Settled'}</span>
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -914,6 +935,19 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                 <span className="font-bold text-rose-700">₹{payments.workerWagesDue.toLocaleString('en-IN')}</span>
               </div>
             </div>
+            {payments.workerWagesDue > 0 && (
+              <div className="pt-2 border-t border-[#DDD8C9]/60">
+                <SettleHamaliModal
+                  tripId={trip.id}
+                  tripNumber={trip.tripNumber}
+                  amountDue={payments.workerWagesDue}
+                  mode="ALL"
+                  triggerIcon={true}
+                  triggerText={`${t('procurement.settleHamali') || 'Settle Hamali'} (₹${payments.workerWagesDue.toLocaleString('en-IN')})`}
+                  triggerClassName="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#3F6B3A] text-white hover:bg-[#2F562C] text-xs font-bold transition-all shadow-2xs hover:shadow-xs cursor-pointer"
+                />
+              </div>
+            )}
           </div>
         </div>
       </section>

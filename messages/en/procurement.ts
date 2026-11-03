@@ -244,5 +244,26 @@ export const procurement = {
   allExpensesLinkedDesc: 'All existing freight, fuel, and labour expenses are already associated with a trip or general operations.',
   selectExpenseLabel: 'Select Operating Expense to Link *',
   searchProcurementTripsPlaceholder: 'Search by trip #, village, vehicle, driver...',
+
+  // Hamali One-Click Settlement
+  settleHamali: 'Settle Hamali',
+  settleAllHamali: 'Settle All Hamali',
+  settleHamaliModalTitle: 'Settle Hamali Loading Wages',
+  settleAllHamaliModalTitle: 'Settle All Trip Hamali Wages',
+  settleCrewDescription: 'Record cash or UPI payment directly to loading workers for Trip #{number}',
+  settleWorkerDescription: 'Record wage payment for {workerName}',
+  amountToSettle: 'Amount to Settle (₹) *',
+  paymentDateLabel: 'Payment Date *',
+  paymentMethodLabel: 'Payment Method',
+  cashMethod: 'Cash (Field)',
+  upiMethod: 'UPI',
+  bankTransferMethod: 'Bank Transfer',
+  confirmSettlementBtn: 'Confirm Settlement',
+  settlingBtn: 'Settling...',
+  settledBadge: 'Settled',
+  hamaliSettledSuccess: 'Hamali wages settled successfully!',
+  tripHamaliBadge: 'Trip #{number} • Hamali',
+  allHamaliSettled: 'All hamali loading wages for this trip are fully paid.',
 }
+
 

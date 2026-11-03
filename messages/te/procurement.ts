@@ -244,5 +244,26 @@ export const procurement = {
   allExpensesLinkedDesc: 'ఇప్పటికే ఉన్న అన్ని రవాణా, డీజిల్, హమాలీ ఖర్చులు వేర్వేరు ట్రిప్పులకు లేదా సాధారణ వ్యాపారానికి జతచేయబడ్డాయి.',
   selectExpenseLabel: 'జతచేయాల్సిన నిర్వహణ ఖర్చును ఎంచుకోండి *',
   searchProcurementTripsPlaceholder: 'ట్రిప్పు #, గ్రామం, వాహనం, డ్రైవర్ పేరుతో శోధించండి...',
+
+  // Hamali One-Click Settlement
+  settleHamali: 'హమాలీ చెల్లించండి',
+  settleAllHamali: 'మొత్తం హమాలీ చెల్లించండి',
+  settleHamaliModalTitle: 'హమాలీ లోడింగ్ కూలీ చెల్లింపు',
+  settleAllHamaliModalTitle: 'ట్రిప్ మొత్తం హమాలీ కూలీ చెల్లింపు',
+  settleCrewDescription: 'ట్రిప్ #{number} కోసం లోడింగ్ కార్మికులకు నగదు లేదా UPI చెల్లింపును నమోదు చేయండి',
+  settleWorkerDescription: '{workerName} కోసం కూలీ చెల్లింపును నమోదు చేయండి',
+  amountToSettle: 'చెల్లించాల్సిన మొత్తం (₹) *',
+  paymentDateLabel: 'చెల్లింపు తేదీ *',
+  paymentMethodLabel: 'చెల్లింపు విధానం',
+  cashMethod: 'నగదు (ఫీల్డ్)',
+  upiMethod: 'UPI',
+  bankTransferMethod: 'బ్యాంక్ బదిలీ',
+  confirmSettlementBtn: 'చెల్లింపును నిర్ధారించండి',
+  settlingBtn: 'చెల్లిస్తోంది...',
+  settledBadge: 'చెల్లించబడింది',
+  hamaliSettledSuccess: 'హమాలీ కూలీ విజయవంతంగా చెల్లించబడింది!',
+  tripHamaliBadge: 'ట్రిప్ #{number} • హమాలీ',
+  allHamaliSettled: 'ఈ ట్రిప్ కోసం అన్ని హమాలీ లోడింగ్ కూలీలు పూర్తిగా చెల్లించబడ్డాయి.',
 }
+
 

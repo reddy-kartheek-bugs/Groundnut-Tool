@@ -163,3 +163,15 @@ export const updateProcurementTripSchema = z.object({
 
 export type UpdateProcurementTripInput = z.infer<typeof updateProcurementTripSchema>
 
+export const settleTripHamaliSchema = z.object({
+  tripId: z.string().min(1, 'Trip ID is required'),
+  expenseId: z.string().optional().nullable(),
+  amount: z.coerce.number().min(0).optional().nullable(),
+  paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']).default('CASH'),
+  paymentDate: z.string().min(1, 'Payment date is required'),
+  reference: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+})
+
+export type SettleTripHamaliInput = z.infer<typeof settleTripHamaliSchema>
+

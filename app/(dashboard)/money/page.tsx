@@ -12,6 +12,7 @@ import {
   HardHat,
   ChevronRight,
   Receipt,
+  Truck,
 } from 'lucide-react'
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
@@ -19,6 +20,7 @@ import { getTranslations } from '@/lib/i18n/server'
 import { cn } from '@/lib/utils'
 import { RecordMillPaymentModal } from './record-mill-payment-modal'
 import { RecordExpensePaymentModal } from './record-expense-payment-modal'
+import { SettleHamaliModal } from '@/components/settle-hamali-modal'
 import { MoneySubnav } from '@/components/money-subnav'
 
 export const dynamic = 'force-dynamic'
@@ -443,9 +445,21 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                           })}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold border uppercase bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]">
-                            {exp.category.replace('_', ' ')}
-                          </span>
+                          <div className="flex flex-col gap-1 items-start">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold border uppercase bg-[#FAF4E6] text-[#8A5A32] border-[#E8D5AC]">
+                              {exp.category.replace('_', ' ')}
+                            </span>
+                            {exp.procurementTrip && (
+                              <Link
+                                href={`/purchases/trips/${exp.procurementTrip.id}`}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-[#EBF2E8] text-[#3F6B3A] border border-[#C6DCC3] hover:underline"
+                                title={`Linked to Trip #${exp.procurementTrip.tripNumber}`}
+                              >
+                                <Truck className="w-2.5 h-2.5" />
+                                <span>Trip #{exp.procurementTrip.tripNumber}</span>
+                              </Link>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 font-bold text-[#283128]">
                           <div>{exp.description}</div>
@@ -476,16 +490,30 @@ export default async function MoneyPage({ searchParams }: MoneyPageProps) {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <RecordExpensePaymentModal
-                            expenseId={exp.id}
-                            description={exp.description}
-                            category={exp.category}
-                            totalAmount={exp.amount}
-                            amountPaid={exp.amountPaid}
-                            amountDue={exp.amountDue}
-                            triggerText={t('money.payBtn')}
-                            triggerClassName="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
-                          />
+                          {exp.category === 'LABOUR' && exp.procurementTripId ? (
+                            <SettleHamaliModal
+                              tripId={exp.procurementTripId}
+                              tripNumber={exp.procurementTrip?.tripNumber}
+                              expenseId={exp.id}
+                              workerName={exp.description}
+                              amountDue={exp.amountDue}
+                              mode="SINGLE"
+                              triggerIcon={true}
+                              triggerText={t('money.settleHamaliBtn') || 'Settle Hamali'}
+                              triggerClassName="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#2F562C] text-xs font-bold transition-all shadow-2xs hover:shadow-xs cursor-pointer"
+                            />
+                          ) : (
+                            <RecordExpensePaymentModal
+                              expenseId={exp.id}
+                              description={exp.description}
+                              category={exp.category}
+                              totalAmount={exp.amount}
+                              amountPaid={exp.amountPaid}
+                              amountDue={exp.amountDue}
+                              triggerText={t('money.payBtn')}
+                              triggerClassName="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3F6B3A] text-white hover:bg-[#345830] text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+                            />
+                          )}
                         </td>
                       </tr>
                     ))}

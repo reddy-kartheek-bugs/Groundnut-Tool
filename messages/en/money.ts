@@ -145,5 +145,8 @@ export const money = {
   descriptionActionPlanPlaceholder: 'e.g. Call by 10 AM, confirm RTGS / cash handover...',
   creatingTask: 'Creating...',
   scheduleTaskBtn: 'Schedule Task',
+
+  // Hamali Settlement
+  settleHamaliBtn: 'Settle Hamali',
 }
 

@@ -145,5 +145,8 @@ export const money = {
   descriptionActionPlanPlaceholder: 'દા.ત. સવારે ૧૦ વાગ્યે કૉલ કરી RTGS પુષ્ટિ કરવી...',
   creatingTask: 'બનાવી રહ્યું છે...',
   scheduleTaskBtn: 'કાર્ય શેડ્યૂલ કરો',
+
+  // Hamali Settlement
+  settleHamaliBtn: 'હમાલી ચુકવણી',
 }
 
