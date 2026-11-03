@@ -49,7 +49,7 @@ export default async function SettingsPage() {
           </div>
         </div>
         <div>
-          <LanguageSwitcher variant="pill" showIcon={false} />
+          <LanguageSwitcher variant="dropdown" showIcon={true} />
         </div>
       </div>
 

@@ -197,7 +197,7 @@ export default function DashboardShell({
 
           {/* Header Language Switcher */}
           <div className="hidden sm:flex items-center">
-            <LanguageSwitcher variant="pill" showIcon={true} />
+            <LanguageSwitcher variant="dropdown" showIcon={true} />
           </div>
 
           <div className="hidden sm:block text-right">
@@ -241,7 +241,7 @@ export default function DashboardShell({
         {mobileMenuOpen && (
           <div className="md:hidden p-3 border-b border-[#DDD8C9] flex items-center justify-between bg-[#F7F4EA]/60">
             <span className="text-xs font-bold text-[#65705F]">{t('navigation.language')}</span>
-            <LanguageSwitcher variant="pill" showIcon={false} />
+            <LanguageSwitcher variant="dropdown" showIcon={true} />
           </div>
         )}
 

@@ -14,7 +14,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[#F7F4EA] text-[#283128] flex flex-col justify-center items-center px-4 py-8 relative">
       {/* Top Language Switcher */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-        <LanguageSwitcher variant="pill" showIcon={true} />
+        <LanguageSwitcher variant="dropdown" showIcon={true} />
       </div>
 
       <div className="w-full max-w-md bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-6 sm:p-8 shadow-xs">

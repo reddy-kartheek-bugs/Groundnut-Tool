@@ -10,13 +10,14 @@ export interface LocaleOption {
   code: Locale
   label: string
   nativeLabel: string
+  region?: string
 }
 
 export const localeOptions: LocaleOption[] = [
-  { code: 'en', label: 'English', nativeLabel: 'English' },
-  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు' },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ' },
-  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી' },
+  { code: 'en', label: 'English', nativeLabel: 'English', region: 'Universal' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', region: 'ఆంధ్రప్రదేశ్ & తెలంగాణ' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', region: 'ಕರ್ನಾಟಕ' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', region: 'ગુજરાત' },
 ]
 
 export function isValidLocale(locale: unknown): locale is Locale {
