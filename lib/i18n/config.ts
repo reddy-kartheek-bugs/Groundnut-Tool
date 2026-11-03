@@ -1,7 +1,7 @@
-export type Locale = 'en' | 'te'
+export type Locale = 'en' | 'te' | 'kn' | 'gu'
 
 export const defaultLocale: Locale = 'en'
-export const supportedLocales: Locale[] = ['en', 'te']
+export const supportedLocales: Locale[] = ['en', 'te', 'kn', 'gu']
 
 export const LOCALE_COOKIE_NAME = 'farmsaas_locale'
 export const LOCALE_STORAGE_KEY = 'farmsaas_locale'
@@ -15,6 +15,8 @@ export interface LocaleOption {
 export const localeOptions: LocaleOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
   { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી' },
 ]
 
 export function isValidLocale(locale: unknown): locale is Locale {

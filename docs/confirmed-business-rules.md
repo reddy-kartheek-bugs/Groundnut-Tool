@@ -160,7 +160,7 @@ All reports enforce:
 - Authoritative server-side calculations (reusing domain modules; no duplicate or fabricated accounting).
 - Date range filtering (Today, This Week, This Month, All Time, Custom) and contextual filters (supplier, customer, village, mill, storage, etc.).
 - Role-based server-side security (ADMIN-only for both UI access and CSV downloads).
-- Full bilingual English and Telugu localization.
+- Full 4-language localization across English, Telugu (AP & Telangana), Kannada (Karnataka APMC mandis e.g. Raichur, Ballari, Yadgir), and Gujarati (Gujarat Saurashtra cluster e.g. Rajkot, Gondal).
 - RFC 4180 CSV export with UTF-8 BOM encoding for seamless Excel compatibility.
 - Do not invent farmer/customer/supplier performance scores or rankings. Preserve raw data for future analysis.
 
@@ -181,7 +181,7 @@ Confirmed rules:
 - **Deterministic Deduplication**: Unique compound key `[userId, eventKey]` ensures zero spam. Repeated dashboard visits or background checks never generate duplicate alerts.
 - **Role Isolation**: Server-side enforced. ADMIN receives financial amounts and operational alerts. DATA_ENTRY operators receive only operational alerts, strictly excluding sensitive monetary totals.
 - **Read State**: Tracked per user (`isRead`, `readAt`). One user reading an alert does not affect another user's alert status.
-- **Localization**: Full bilingual English and Telugu localization across all alerts, filters, and notification settings.
+- **Localization**: Full 4-language localization (English, Telugu, Kannada, Gujarati) across all alerts, filters, and notification settings.
 
 ## AI Business Assistant (Phase 1 & Phase 2: Read-Only Business Intelligence Tools)
 The system incorporates an authoritative server-side AI Business Assistant (`/assistant`) providing conversational natural-language answers grounded strictly in verified business records:
@@ -232,7 +232,7 @@ The system incorporates an authoritative server-side AI Business Assistant (`/as
    - Deep Links: Returns interactive navigation links (`sources`) for instant UI drill-down to relevant SaaS pages.
 
 5. **Bilingual Localization**:
-   - Full support for English and Telugu across starter chips, interface labels, and generated answers.
+   - Full multilingual support across English, Telugu, Kannada, and Gujarati for starter chips, interface labels, and prompt synthesis.
 
 ## Auditability
 Important mutations preserve actor, timestamp and affected change information where appropriate. Stock adjustments require a reason. Never silently destroy financial or stock history.

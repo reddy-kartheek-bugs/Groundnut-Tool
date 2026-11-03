@@ -1,10 +1,14 @@
 import { en, type Messages } from './en'
 import { te } from './te'
+import { kn } from './kn'
+import { gu } from './gu'
 import { type Locale, defaultLocale } from '@/lib/i18n/config'
 
 export const messages: Record<Locale, Messages> = {
   en,
   te,
+  kn,
+  gu,
 }
 
 export type { Messages }
