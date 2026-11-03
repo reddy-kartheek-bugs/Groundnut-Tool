@@ -54,3 +54,4 @@ export const assistant = {
   statusCheckingProcurement: 'ಖರೀದಿ ಪ್ರವಾಸಗಳನ್ನು ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ...',
   statusCheckingPayments: 'ನಗದು ಹರಿವಿನ ಪಾವತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
 }
+

@@ -53,3 +53,4 @@ export const expenses = {
   actionTh: 'ક્રિયા',
   categoryProcessing: 'પ્રોસેસિંગ / મિલિંગ',
 }
+

@@ -89,3 +89,4 @@ export const audit = {
     CONTACT: 'સંપર્ક',
   },
 }
+

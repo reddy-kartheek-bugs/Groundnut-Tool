@@ -185,3 +185,4 @@ export const sales = {
   downloadQrImage: 'QR ઇમેજ સેવ કરો',
   generatingQrImage: 'ઇમેજ બની રહી છે...',
 }
+

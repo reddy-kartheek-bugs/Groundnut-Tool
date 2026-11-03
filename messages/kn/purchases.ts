@@ -262,3 +262,4 @@ export const purchases = {
   linkToTripAction: 'ಪ್ರವಾಸಕ್ಕೆ ಲಿಂಕ್ ಮಾಡಿ',
   detachFromTripConfirm: 'ಖರೀದಿ ({number}) ಯನ್ನು {trip} ನಿಂದ ಪ್ರತ್ಯೇಕಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುವಿರಾ?',
 }
+

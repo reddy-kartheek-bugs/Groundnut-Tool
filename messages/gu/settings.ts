@@ -31,3 +31,4 @@ export const settings = {
   upiPreviewTitle: 'લાઈવ બિલ QR પૂર્વાવલોકન',
   upiPreviewDesc: 'જ્યારે ખરીદદારો તમારું વેચાણ બિલ જોશે, ત્યારે તેમને બાકી રકમ માટેનો પ્રી-ભરેલ QR કોડ દેખાશે.',
 }
+

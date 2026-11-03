@@ -201,3 +201,4 @@ export const stock = {
   avail: 'ಲಭ್ಯವಿದೆ',
   current: 'ಪ್ರಸ್ತುತ',
 }
+

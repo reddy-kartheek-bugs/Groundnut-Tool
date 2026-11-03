@@ -118,3 +118,4 @@ export const processing = {
   unpaidStatus: 'બાકી',
   storageRoomPlaceholder: 'સંગ્રહ રૂમ પસંદ કરો...',
 }
+

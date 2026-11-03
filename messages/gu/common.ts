@@ -110,3 +110,4 @@ export const common = {
   groundnutPlatformSubtitle: 'મગફળી ટ્રેડિંગ અને ઑપરેશન્સ પ્લેટફોર્મ',
   loginErrorPrefix: 'ભૂલ:',
 }
+

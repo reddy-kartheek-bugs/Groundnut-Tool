@@ -165,3 +165,4 @@ export const contacts = {
   billRefTh: 'બિલ / સંદર્ભ',
   notesTh: 'નોંધ',
 }
+

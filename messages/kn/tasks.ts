@@ -112,3 +112,4 @@ export const tasks = {
   returnedDeduction: 'ಹಿಂತಿರುಗಿಸಿದ ಕಡಿತ',
   confirmDeleteTaskPrompt: 'ನೀವು ಖಚಿತವಾಗಿ ಈ ಕಾರ್ಯವನ್ನು ಅಳಿಸಲು ಬಯಸುವಿರಾ? ಈ ಕ್ರಿಯೆಯನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.',
 }
+

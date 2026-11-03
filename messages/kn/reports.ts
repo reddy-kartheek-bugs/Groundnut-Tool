@@ -271,3 +271,4 @@ export const reports = {
   crackingYield: 'ಒಡೆತದ ಇಳುವರಿ',
   tripOperatingCost: 'ಪ್ರವಾಸ ನಿರ್ವಹಣಾ ವೆಚ್ಚ',
 }
+

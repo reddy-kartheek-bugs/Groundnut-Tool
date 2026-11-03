@@ -56,3 +56,4 @@ export const alerts = {
     deviceCount: 'પુશ નોટિફિકેશન માટે {count} ઉપકરણ(ઓ) નોંધાયેલા છે.',
   },
 }
+

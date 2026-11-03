@@ -31,3 +31,4 @@ export const settings = {
   upiPreviewTitle: 'ಲೈವ್ ಬಿಲ್ QR ಮುನ್ನೋಟ',
   upiPreviewDesc: 'ಖರೀದಿದಾರರು ನಿಮ್ಮ ಮಾರಾಟ ಪಟ್ಟಿಯನ್ನು ನೋಡಿದಾಗ, ಉಳಿದ ಬಾಕಿ ಮೊತ್ತದೊಂದಿಗೆ QR ಕೋಡ್ ಕಾಣಿಸುತ್ತದೆ.',
 }
+

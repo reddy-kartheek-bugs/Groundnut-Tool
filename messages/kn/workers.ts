@@ -98,3 +98,4 @@ export const workers = {
   advance: 'ಮುಂಗಡ',
   transactionsCount: '{count} ವಹಿವಾಟು(ಗಳು)',
 }
+

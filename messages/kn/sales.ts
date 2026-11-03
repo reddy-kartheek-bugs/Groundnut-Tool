@@ -185,3 +185,4 @@ export const sales = {
   downloadQrImage: 'QR ಚಿತ್ರವನ್ನು ಉಳಿಸಿ',
   generatingQrImage: 'ಚಿತ್ರ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ...',
 }
+

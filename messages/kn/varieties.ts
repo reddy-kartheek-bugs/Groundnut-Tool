@@ -36,3 +36,4 @@ export const varieties = {
   totalPurchasedKg: 'ಒಟ್ಟು ಖರೀದಿಸಿದ್ದು',
   stockBreakdownTitle: 'ತಳಿವಾರು ದಾಸ್ತಾನು ವಿವರ (KG)',
 }
+

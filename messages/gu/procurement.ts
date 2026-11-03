@@ -245,3 +245,4 @@ export const procurement = {
   selectExpenseLabel: 'જોડવા માટે ખર્ચ પસંદ કરો *',
   searchProcurementTripsPlaceholder: 'પ્રવાસ #, ગામ, વાહન, ડ્રાઇવર દ્વારા શોધો...',
 }
+

@@ -89,3 +89,4 @@ export const users = {
   deleting: 'કાઢી રહ્યું છે...',
   deleteUser: 'વપરાશકર્તા કાઢી નાખો',
 }
+

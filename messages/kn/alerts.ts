@@ -56,3 +56,4 @@ export const alerts = {
     deviceCount: 'ಪುಶ್ ಅಧಿಸೂಚನೆಗಳಿಗಾಗಿ {count} ಸಾಧನ(ಗಳು) ನೋಂದಾಯಿಸಲಾಗಿದೆ.',
   },
 }
+

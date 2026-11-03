@@ -201,3 +201,4 @@ export const stock = {
   avail: 'ઉપલબ્ધ',
   current: 'હાલનું',
 }
+

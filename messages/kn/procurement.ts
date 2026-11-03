@@ -245,3 +245,4 @@ export const procurement = {
   selectExpenseLabel: 'ಲಿಂಕ್ ಮಾಡಲು ವೆಚ್ಚವನ್ನು ಆಯ್ಕೆಮಾಡಿ *',
   searchProcurementTripsPlaceholder: 'ಪ್ರವಾಸ #, ಗ್ರಾಮ, ವಾಹನ, ಚಾಲಕನ ಮೂಲಕ ಹುಡುಕಿ...',
 }
+

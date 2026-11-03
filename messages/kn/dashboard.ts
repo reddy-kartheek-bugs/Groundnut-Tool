@@ -150,3 +150,4 @@ export const dashboard = {
   noRecentActivity: 'ಇನ್ನೂ ಯಾವುದೇ ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆ ದಾಖಲಾಗಿಲ್ಲ.',
   viewCalendarAgenda: 'ಕ್ಯಾಲೆಂಡರ್ & ಕಾರ್ಯಸೂಚಿ ನೋಡಿ →',
 }
+

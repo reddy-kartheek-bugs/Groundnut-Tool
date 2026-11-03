@@ -89,3 +89,4 @@ export const users = {
   deleting: 'ಅಳಿಸಲಾಗುತ್ತಿದೆ...',
   deleteUser: 'ಬಳಕೆದಾರರನ್ನು ಅಳಿಸಿ',
 }
+

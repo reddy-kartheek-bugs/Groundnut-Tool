@@ -35,3 +35,4 @@ export const navigation = {
   activeOperations: 'ಲೈವ್ ಕಡಲೆಕಾಯಿ ಕಾರ್ಯಾಚರಣೆಗಳು',
   systemStatus: 'ವ್ಯವಸ್ಥೆ ಸಕ್ರಿಯವಾಗಿದೆ',
 }
+

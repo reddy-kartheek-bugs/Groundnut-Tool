@@ -53,3 +53,4 @@ export const expenses = {
   actionTh: 'ಕ್ರಿಯೆ',
   categoryProcessing: 'ಸಂಸ್ಕರಣೆ / ಮಿಲ್ಲಿಂಗ್',
 }
+

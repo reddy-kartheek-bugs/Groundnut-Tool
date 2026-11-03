@@ -35,3 +35,4 @@ export const navigation = {
   activeOperations: 'લાઈવ મગફળી કામગીરી',
   systemStatus: 'સિસ્ટમ સામાન્ય છે',
 }
+

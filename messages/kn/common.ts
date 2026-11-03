@@ -110,3 +110,4 @@ export const common = {
   groundnutPlatformSubtitle: 'ಕಡಲೆಕಾಯಿ ವ್ಯಾಪಾರ ಮತ್ತು ಕಾರ್ಯಾಚರಣೆ ವೇದಿಕೆ',
   loginErrorPrefix: 'ದೋಷ:',
 }
+

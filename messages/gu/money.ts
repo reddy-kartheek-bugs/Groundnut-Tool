@@ -146,3 +146,4 @@ export const money = {
   creatingTask: 'બનાવી રહ્યું છે...',
   scheduleTaskBtn: 'કાર્ય શેડ્યૂલ કરો',
 }
+

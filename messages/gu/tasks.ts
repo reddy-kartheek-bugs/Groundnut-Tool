@@ -112,3 +112,4 @@ export const tasks = {
   returnedDeduction: 'પરત કપાત',
   confirmDeleteTaskPrompt: 'શું તમે ખરેખર આ કાર્ય કાઢી નાખવા માંગો છો? આ ક્રિયા પૂર્વવત્ કરી શકાતી નથી.',
 }
+

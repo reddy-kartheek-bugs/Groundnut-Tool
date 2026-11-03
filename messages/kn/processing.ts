@@ -118,3 +118,4 @@ export const processing = {
   unpaidStatus: 'ಪಾವತಿಸಿಲ್ಲ',
   storageRoomPlaceholder: 'ದಾಸ್ತಾನು ಕೊಠಡಿ ಆಯ್ಕೆಮಾಡಿ...',
 }
+
