@@ -1,13 +1,13 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { Scale, Bell, Users, TrendingUp } from 'lucide-react'
+import { Scale, Bell, Users, TrendingUp, Tag } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { Subnav, type SubnavItem } from '@/components/subnav'
 
 interface SettingsSubnavProps {
   activeAdminCount?: number
-  activeTab?: 'weights' | 'prices' | 'notifications' | 'users'
+  activeTab?: 'weights' | 'prices' | 'notifications' | 'users' | 'varieties'
 }
 
 export function SettingsSubnav({ activeAdminCount, activeTab }: SettingsSubnavProps = {}) {
@@ -21,6 +21,13 @@ export function SettingsSubnav({ activeAdminCount, activeTab }: SettingsSubnavPr
       href: '/settings',
       icon: Scale,
       isActive: activeTab ? activeTab === 'weights' : pathname === '/settings',
+    },
+    {
+      id: 'varieties',
+      label: t('varieties.title'),
+      href: '/settings/varieties',
+      icon: Tag,
+      isActive: activeTab ? activeTab === 'varieties' : pathname.startsWith('/settings/varieties'),
     },
     {
       id: 'prices',

@@ -38,10 +38,11 @@ Already-Processed Purchase
 Raw Stock
 → Raw Sale
 
-## Units
+## Units & Varieties
 
 Actual KG is always the source of truth. Equivalent bags must be calculated from actual KG (`actual KG / referenceBagWeightKg`).
 
+- Varieties Catalog & KG-First: Groundnut varieties (K6, Kadiri-9, TAG-24, G-4, G-5, Dharani, JL-24, TMV-2, Bold, Java) are managed in `/settings/varieties`. Varieties are decoupled from fixed bag weights because the same variety can be packed at 40kg, 42kg, 45kg, etc. Actual KG is the primary metric everywhere, with segregated variety and bag weight breakdowns avoiding misleading single-weight (43kg) conversions.
 - Raw stage (Up to Processing): Each purchase lot preserves its own purchase reference bag weight (e.g. 40kg, 42kg, 43kg, 45kg) as entered when bought. This weight is preserved throughout storage room transfers, stock adjustments, and partial processing deductions (so remaining bags do NOT revert to 43kg).
 - Processed stage (From Processing Onwards): Once processed/milled into kernels, everything is standardized into 50 KG per bag (`PROCESSED_REFERENCE_BAG_WEIGHT_KG`).
 - Sales: Raw groundnut sales default to the source stock lot's reference bag weight or allow editing per line item; processed sales use standard 50kg.

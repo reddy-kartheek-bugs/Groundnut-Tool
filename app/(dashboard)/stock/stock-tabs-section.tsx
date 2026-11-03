@@ -12,6 +12,7 @@ import {
   ArrowRightLeft,
   Sliders,
   GitMerge,
+  Tag,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import type {
@@ -49,11 +50,29 @@ export function StockTabsSection({
   const { t } = useTranslation()
   const [currentTab, setCurrentTab] = useState(initialTab)
   const [filter, setFilter] = useState(initialFilter)
+  const [selectedVariety, setSelectedVariety] = useState<string>('ALL')
 
   // Map valuations by stock ID for rapid lookup
   const valuationByStockId = useMemo(() => {
     return new Map(valuationItems.map((item) => [item.stockId, item]))
   }, [valuationItems])
+
+  // Segregated breakdown by variety for currently filtered state
+  const varietyBreakdown = useMemo(() => {
+    const map: Record<string, { variety: string; totalKg: number; totalBags: number }> = {}
+    for (const s of stocks) {
+      if (filter === 'RAW' && s.status !== 'RAW') continue
+      if (filter === 'PROCESSED' && s.status !== 'PROCESSED') continue
+      if (filter === 'HUSK' && s.status !== 'HUSK') continue
+      const v = s.variety.trim()
+      if (!map[v]) {
+        map[v] = { variety: v, totalKg: 0, totalBags: 0 }
+      }
+      map[v].totalKg += s.quantityKg
+      map[v].totalBags += s.equivalentBags
+    }
+    return Object.values(map).sort((a, b) => b.totalKg - a.totalKg)
+  }, [stocks, filter])
 
   // Sync tab change to URL without full page reload
   const handleTabChange = (tab: string) => {
@@ -68,6 +87,7 @@ export function StockTabsSection({
   // Sync filter change to URL without full page reload
   const handleFilterChange = (newFilter: string) => {
     setFilter(newFilter)
+    setSelectedVariety('ALL')
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href)
       if (newFilter === 'ALL') {
@@ -87,31 +107,34 @@ export function StockTabsSection({
       const statusParam = params.get('status') || 'ALL'
       setCurrentTab(tabParam)
       setFilter(statusParam)
+      setSelectedVariety('ALL')
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  // Filtered stocks for Tab 1
+  // Filtered stocks for Tab 1 (Status + Variety)
   const filteredStocks = useMemo(() => {
-    return stocks.filter((s: { status: string }) => {
-      if (filter === 'RAW') return s.status === 'RAW'
-      if (filter === 'PROCESSED') return s.status === 'PROCESSED'
-      if (filter === 'HUSK') return s.status === 'HUSK'
+    return stocks.filter((s: { status: string; variety: string }) => {
+      if (filter === 'RAW' && s.status !== 'RAW') return false
+      if (filter === 'PROCESSED' && s.status !== 'PROCESSED') return false
+      if (filter === 'HUSK' && s.status !== 'HUSK') return false
+      if (selectedVariety !== 'ALL' && s.variety.trim() !== selectedVariety) return false
       return true
     })
-  }, [stocks, filter])
+  }, [stocks, filter, selectedVariety])
 
   // Filtered traceability lots for Tab 5
   const filteredTraceabilityLots = useMemo(() => {
     if (!traceabilitySummary) return []
     return traceabilitySummary.lots.filter((lot) => {
-      if (filter === 'RAW') return lot.status === 'RAW'
-      if (filter === 'PROCESSED') return lot.status === 'PROCESSED'
-      if (filter === 'HUSK') return lot.status === 'HUSK'
+      if (filter === 'RAW' && lot.status !== 'RAW') return false
+      if (filter === 'PROCESSED' && lot.status !== 'PROCESSED') return false
+      if (filter === 'HUSK' && lot.status !== 'HUSK') return false
+      if (selectedVariety !== 'ALL' && lot.variety.trim() !== selectedVariety) return false
       return true
     })
-  }, [traceabilitySummary, filter])
+  }, [traceabilitySummary, filter, selectedVariety])
 
   return (
     <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl shadow-xs overflow-hidden">
@@ -230,6 +253,47 @@ export function StockTabsSection({
           </div>
         )}
       </div>
+
+      {/* Segregated Stock by Variety Strip */}
+      {(currentTab === 'inventory' || currentTab === 'traceability') && varietyBreakdown.length > 0 && (
+        <div className="px-4 py-2.5 bg-[#FBF9F4] border-b border-[#DDD8C9] flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-[#65705F] uppercase text-[10px] tracking-wider flex items-center gap-1.5 mr-1">
+            <Tag className="w-3.5 h-3.5 text-[#3F6B3A]" />
+            {t('varieties.stockByVariety')}:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedVariety('ALL')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              selectedVariety === 'ALL'
+                ? 'bg-[#3F6B3A] text-white shadow-2xs'
+                : 'bg-white text-[#283128] border border-[#DDD8C9] hover:bg-[#F7F4EA]'
+            }`}
+          >
+            {t('varieties.allVarieties')}
+          </button>
+          {varietyBreakdown.map((item) => (
+            <button
+              key={item.variety}
+              type="button"
+              onClick={() => setSelectedVariety(selectedVariety === item.variety ? 'ALL' : item.variety)}
+              className={`px-2.5 py-1 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
+                selectedVariety === item.variety
+                  ? 'bg-[#3F6B3A] text-white shadow-2xs font-bold'
+                  : 'bg-white text-[#283128] border border-[#DDD8C9] hover:bg-[#F7F4EA]'
+              }`}
+            >
+              <span className="font-bold">{item.variety}</span>
+              <span className={selectedVariety === item.variety ? 'text-white/95 font-black' : 'text-[#3F6B3A] font-black'}>
+                {item.totalKg.toLocaleString('en-IN')} kg
+              </span>
+              <span className={selectedVariety === item.variety ? 'text-white/70 text-[10px]' : 'text-[#65705F] text-[10px]'}>
+                ({item.totalBags.toLocaleString('en-IN')} bgs)
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* TAB 1: Current Stock Inventory */}
       {currentTab === 'inventory' && (

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { createPurchaseAction, ActionState } from '@/modules/procurement/actions'
+import { createVarietyAction } from '@/modules/varieties/actions'
 import { Contact } from '@/modules/contacts/queries'
 import {
   User,
@@ -22,6 +23,8 @@ import {
   Info,
   MapPin,
   Truck,
+  Plus,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -32,6 +35,7 @@ interface NewPurchaseFormProps {
   contacts: Contact[]
   storageLocations?: Array<{ id: string; name: string }>
   existingVarieties?: string[]
+  varietiesList?: Array<{ id: string; name: string; code?: string | null; isDefault: boolean }>
   defaultRawWeight?: number
   defaultProcessedWeight?: number
   initialStockState?: 'RAW' | 'PROCESSED'
@@ -44,6 +48,7 @@ export default function NewPurchaseForm({
   contacts,
   storageLocations = [],
   existingVarieties = [],
+  varietiesList = [],
   defaultRawWeight = 43,
   defaultProcessedWeight = 50,
   initialStockState = 'RAW',
@@ -54,6 +59,24 @@ export default function NewPurchaseForm({
   const { t } = useTranslation()
   const [isPending, startTransition] = useTransition()
   const [formState, setFormState] = useState<ActionState | null>(null)
+
+  // Varieties list state & modal
+  const [varieties, setVarieties] = useState(
+    varietiesList.length > 0
+      ? varietiesList
+      : existingVarieties.map((name) => ({ id: name, name, code: null, isDefault: false }))
+  )
+  const defaultVar =
+    varieties.find((v) => v.isDefault)?.name ||
+    varieties[0]?.name ||
+    (existingVarieties.length > 0 ? existingVarieties[0] : 'K6 (Kadiri-6)')
+
+  const [addVarietyOpen, setAddVarietyOpen] = useState(false)
+  const [newVarName, setNewVarName] = useState('')
+  const [newVarCode, setNewVarCode] = useState('')
+  const [newVarDesc, setNewVarDesc] = useState('')
+  const [addingVar, setAddingVar] = useState(false)
+  const [varError, setVarError] = useState<string | null>(null)
 
   // Form values for live calculations
   const [stockState, setStockState] = useState<'RAW' | 'PROCESSED'>(initialStockState)
@@ -72,9 +95,30 @@ export default function NewPurchaseForm({
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().split('T')[0]
   )
-  const [variety, setVariety] = useState(
-    existingVarieties.length > 0 ? existingVarieties[0] : 'TMV-2'
-  )
+  const [variety, setVariety] = useState(defaultVar)
+
+  async function handleQuickAddVariety(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newVarName.trim()) return
+    setAddingVar(true)
+    setVarError(null)
+    const fd = new FormData()
+    fd.append('name', newVarName.trim())
+    if (newVarCode.trim()) fd.append('code', newVarCode.trim())
+    if (newVarDesc.trim()) fd.append('description', newVarDesc.trim())
+    const res = await createVarietyAction(null, fd)
+    setAddingVar(false)
+    if (res?.error) {
+      setVarError(res.error)
+    } else if (res?.variety) {
+      setVarieties((prev) => [res.variety!, ...prev])
+      setVariety(res.variety.name)
+      setNewVarName('')
+      setNewVarCode('')
+      setNewVarDesc('')
+      setAddVarietyOpen(false)
+    }
+  }
 
   const [totalWeightKg, setTotalWeightKg] = useState<string>('')
   const [refBagWeightKg, setRefBagWeightKg] = useState<string>(
@@ -569,27 +613,39 @@ export default function NewPurchaseForm({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#65705F]" />
-              <span>Groundnut Variety</span>
-            </label>
-            <input
-              type="text"
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-[#65705F]" />
+                <span>{t('varieties.title')}</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setVarError(null)
+                  setAddVarietyOpen(true)
+                }}
+                className="text-[11px] font-bold text-[#3F6B3A] hover:text-[#2F562C] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{t('varieties.addNew')}</span>
+              </button>
+            </div>
+            <CustomSelect
               name="variety"
               value={variety}
-              onChange={(e) => setVariety(e.target.value)}
-              list="variety-suggestions"
-              placeholder="e.g. TMV-2, K-6, Kadiri-9"
-              className="w-full px-3.5 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-medium"
+              onChange={setVariety}
+              options={varieties.map((v) => ({
+                id: v.name,
+                label: v.name,
+                subtitle: v.code ? `Code: ${v.code}` : undefined,
+                badge: v.isDefault ? t('varieties.defaultBadge') : undefined,
+                badgeColor: v.isDefault ? 'green' : undefined,
+              }))}
+              searchable
+              placeholder={t('varieties.selectVariety')}
               required
             />
-            {existingVarieties.length > 0 && (
-              <datalist id="variety-suggestions">
-                {existingVarieties.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
-            )}
+            <input type="hidden" name="variety" value={variety} />
           </div>
 
           <div className="space-y-1.5">
@@ -947,6 +1003,93 @@ export default function NewPurchaseForm({
           )}
         </button>
       </div>
+
+      {/* QUICK ADD VARIETY MODAL */}
+      {addVarietyOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#DDD8C9]">
+              <div className="flex items-center gap-2">
+                <Tag className="w-5 h-5 text-[#3F6B3A]" />
+                <h3 className="text-base font-bold text-[#283128]">{t('varieties.quickAdd')}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddVarietyOpen(false)}
+                className="text-[#65705F] hover:text-[#283128] p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {varError && (
+              <div className="p-3 text-xs font-semibold rounded-xl bg-[#FFF0F0] text-[#D93838] border border-[#FAD0D0]">
+                {varError}
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  {t('varieties.varietyName')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newVarName}
+                  onChange={(e) => setNewVarName(e.target.value)}
+                  placeholder={t('varieties.varietyNamePlaceholder')}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] font-bold focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A] text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  {t('varieties.varietyCode')}
+                </label>
+                <input
+                  type="text"
+                  value={newVarCode}
+                  onChange={(e) => setNewVarCode(e.target.value)}
+                  placeholder={t('varieties.varietyCodePlaceholder')}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#283128] uppercase tracking-wider mb-1">
+                  {t('varieties.description')}
+                </label>
+                <textarea
+                  rows={2}
+                  value={newVarDesc}
+                  onChange={(e) => setNewVarDesc(e.target.value)}
+                  placeholder={t('varieties.descriptionPlaceholder')}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDD8C9] bg-white text-[#283128] focus:outline-hidden focus:ring-2 focus:ring-[#3F6B3A]/30 focus:border-[#3F6B3A]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DDD8C9]">
+                <button
+                  type="button"
+                  onClick={() => setAddVarietyOpen(false)}
+                  className="px-4 py-2 font-semibold text-[#65705F] hover:text-[#283128] cursor-pointer"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickAddVariety}
+                  disabled={addingVar || !newVarName.trim()}
+                  className="px-5 py-2 bg-[#3F6B3A] hover:bg-[#33562E] text-white font-bold rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {addingVar ? t('varieties.saving') : t('varieties.saveVariety')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   )
 }

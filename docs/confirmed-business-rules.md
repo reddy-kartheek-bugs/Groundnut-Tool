@@ -67,8 +67,15 @@ Physical 100g raw pod cracking sample is captured at purchase weighment to measu
 ## Already-processed purchases
 Already-processed groundnuts enter PROCESSED stock directly, use the 50 KG reference unit, may record quality, size and moisture, and do not require a raw processing run.
 
-## Quality and size
+## Quality, size and varieties
 Quality and size are independent. Quality names are flexible. Large/big and wrinkled/small are common examples, not fixed exhaustive values. Prices may vary by quality and size.
+
+### Groundnut Varieties Catalog & KG-First Stock Management
+Groundnut varieties (e.g. K6 / Kadiri-6, Kadiri-9, TAG-24, G-4, G-5, Dharani, JL-24, TMV-2, Western/Bold, Java) are managed via an authoritative, customizable catalog (`/settings/varieties`):
+- Varieties are decoupled from fixed bag weights because the same variety may be purchased in different packing weights (e.g. 40kg, 42kg, 45kg) depending on the individual deal, mandi, or farmer.
+- Actual Weight in KG is the universal primary source of truth across purchases, stock, and dashboard.
+- Stock and purchase summaries support segregated breakdown by variety and actual lot packing weights, eliminating misleading forced single-weight (43kg) conversions.
+- Fast purchase entry provides a searchable variety dropdown with one-tap inline quick-creation of new varieties.
 
 Husk is separate from processed kernel stock.
 

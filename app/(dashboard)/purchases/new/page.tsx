@@ -2,6 +2,7 @@ import { getContacts } from '@/modules/contacts/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
 import { getDistinctVarieties, getProcurementTrips } from '@/modules/procurement/queries'
 import { getReferenceBagWeights } from '@/modules/settings/queries'
+import { getVarieties } from '@/modules/varieties/queries'
 import { getTranslations } from '@/lib/i18n/server'
 import NewPurchaseForm from './new-purchase-form'
 import { ShoppingBag, ArrowLeft } from 'lucide-react'
@@ -24,12 +25,13 @@ export default async function NewPurchasePage({ searchParams }: NewPurchasePageP
   const initialTripId = params.tripId || undefined
   const initialVillage = params.village || undefined
 
-  const [contacts, storageLocations, distinctVarieties, refWeights, trips] = await Promise.all([
+  const [contacts, storageLocations, distinctVarieties, refWeights, trips, varieties] = await Promise.all([
     getContacts({}),
     getStorageLocations(),
     getDistinctVarieties(),
     getReferenceBagWeights(),
     getProcurementTrips(),
+    getVarieties({ activeOnly: true }),
   ])
 
   const locations = storageLocations.map((l) => ({ id: l.id, name: l.name }))
@@ -72,6 +74,7 @@ export default async function NewPurchasePage({ searchParams }: NewPurchasePageP
         contacts={contacts}
         storageLocations={locations}
         existingVarieties={distinctVarieties}
+        varietiesList={varieties}
         defaultRawWeight={refWeights.rawBagWeightKg}
         defaultProcessedWeight={refWeights.processedBagWeightKg}
         initialStockState={initialStockState}
