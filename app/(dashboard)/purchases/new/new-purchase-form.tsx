@@ -30,6 +30,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import CustomSelect from '@/components/ui/custom-select'
 import { useTranslation } from '@/lib/i18n/context'
+import { BagWiseEntryTable } from '@/components/procurement/bag-wise-entry-table'
 
 interface NewPurchaseFormProps {
   contacts: Contact[]
@@ -120,6 +121,10 @@ export default function NewPurchaseForm({
     }
   }
 
+  const [weighmentMode, setWeighmentMode] = useState<'BAG_WISE' | 'DIRECT_KG'>('BAG_WISE')
+  const [physicalBags, setPhysicalBags] = useState<
+    Array<{ bagNumber: number; weightKg: number; notes: string }>
+  >([])
   const [totalWeightKg, setTotalWeightKg] = useState<string>('')
   const [refBagWeightKg, setRefBagWeightKg] = useState<string>(
     initialStockState === 'PROCESSED'
@@ -671,41 +676,56 @@ export default function NewPurchaseForm({
         </div>
       </div>
 
-      {/* Section 2: Weighment & Derived Bags */}
+      {/* Section 2: Weighment & Equivalent Bags */}
       <div className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs">
-        <h2 className="text-base font-bold text-[#283128] flex items-center gap-2 border-b border-[#DDD8C9] pb-3">
-          <Scale className="w-5 h-5 text-[#3F6B3A]" />
-          <span>2. Weighment & Equivalent Bags</span>
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#DDD8C9] pb-3 gap-2">
+          <h2 className="text-base font-bold text-[#283128] flex items-center gap-2">
+            <Scale className="w-5 h-5 text-[#3F6B3A]" />
+            <span>2. Weighment & Equivalent Bags</span>
+          </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Total Weight in KG */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
-              Total Actual Weight (KG) <span className="text-[#3F6B3A]">*</span>
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                name="totalWeightKg"
-                step="0.001"
-                min="0.1"
-                value={totalWeightKg}
-                onChange={(e) => setTotalWeightKg(e.target.value)}
-                placeholder="e.g. 4300"
-                className="w-full pl-3.5 pr-12 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
-                required
-              />
-              <span className="absolute right-3.5 top-3 text-xs font-bold text-[#65705F]">
-                KG
-              </span>
-            </div>
-            {formState?.fieldErrors?.totalWeightKg && (
-              <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.totalWeightKg[0]}</p>
-            )}
+          {/* Weighment Mode Toggle */}
+          <div className="inline-flex items-center gap-1 bg-[#F7F4EA] p-1 rounded-xl border border-[#DDD8C9]">
+            <button
+              type="button"
+              onClick={() => setWeighmentMode('BAG_WISE')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
+                weighmentMode === 'BAG_WISE'
+                  ? 'bg-[#3F6B3A] text-white shadow-2xs'
+                  : 'text-[#65705F] hover:text-[#283128]'
+              )}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{t('procurement.bagWiseEntry') || 'Bag-Wise Weighment'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeighmentMode('DIRECT_KG')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
+                weighmentMode === 'DIRECT_KG'
+                  ? 'bg-[#3F6B3A] text-white shadow-2xs'
+                  : 'text-[#65705F] hover:text-[#283128]'
+              )}
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>{t('procurement.directWeightEntry') || 'Direct Total KG'}</span>
+            </button>
           </div>
+        </div>
 
-          {/* Configurable Reference Weight */}
+        {/* Hidden inputs to pass data safely in form submission */}
+        {weighmentMode === 'BAG_WISE' && (
+          <input
+            type="hidden"
+            name="physicalBags"
+            value={JSON.stringify(physicalBags)}
+          />
+        )}
+
+        {/* Configurable Reference Weight & Total KG */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1">
               <span>Reference Bag Weight (KG)</span>
@@ -721,15 +741,81 @@ export default function NewPurchaseForm({
                 min="1"
                 value={refBagWeightKg}
                 onChange={(e) => setRefBagWeightKg(e.target.value)}
-                className="w-full pl-3.5 pr-12 py-3 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
+                className="w-full pl-3.5 pr-16 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
                 required
               />
-              <span className="absolute right-3.5 top-3 text-xs font-bold text-[#65705F]">
+              <span className="absolute right-3.5 top-2.5 text-xs font-bold text-[#65705F]">
                 KG/Bag
               </span>
             </div>
           </div>
+
+          {weighmentMode === 'DIRECT_KG' ? (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
+                Total Actual Weight (KG) <span className="text-[#3F6B3A]">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="totalWeightKg"
+                  step="0.001"
+                  min="0.1"
+                  value={totalWeightKg}
+                  onChange={(e) => setTotalWeightKg(e.target.value)}
+                  placeholder="e.g. 4300"
+                  className="w-full pl-3.5 pr-12 py-2.5 bg-[#FFFDF7] border border-[#DDD8C9] rounded-xl text-[#283128] focus:outline-none focus:ring-2 focus:ring-[#3F6B3A] text-sm font-bold"
+                  required
+                />
+                <span className="absolute right-3.5 top-2.5 text-xs font-bold text-[#65705F]">
+                  KG
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#65705F] uppercase tracking-wider">
+                Total Weighed KG (Sum of Bags)
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="totalWeightKg"
+                  step="0.001"
+                  readOnly
+                  value={totalWeightKg}
+                  placeholder="0.00"
+                  className="w-full pl-3.5 pr-12 py-2.5 bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl text-[#283128] text-sm font-black cursor-not-allowed"
+                  required
+                />
+                <span className="absolute right-3.5 top-2.5 text-xs font-bold text-[#3F6B3A]">
+                  KG
+                </span>
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Dynamic Bag-Wise Entry Table */}
+        {weighmentMode === 'BAG_WISE' && (
+          <div className="pt-2">
+            <BagWiseEntryTable
+              referenceBagWeightKg={refWeightNum}
+              onChange={(bags, totals) => {
+                setPhysicalBags(bags)
+                if (totals.totalActualKg > 0) {
+                  setTotalWeightKg(String(totals.totalActualKg))
+                } else if (bags.length === 0) {
+                  setTotalWeightKg('')
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {formState?.fieldErrors?.totalWeightKg && (
+          <p className="text-xs text-rose-600 font-medium">{formState.fieldErrors.totalWeightKg[0]}</p>
+        )}
 
         {/* Read-Only Derived Equivalent Bags Output */}
         <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-inner">

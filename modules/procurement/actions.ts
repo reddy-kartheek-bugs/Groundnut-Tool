@@ -47,6 +47,32 @@ export async function createPurchaseAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
+  const physicalBagsRaw = formData.get('physicalBags') as string | null
+  let parsedBags: Array<{ bagNumber: number; weightKg: number; notes?: string | null }> | null = null
+  if (physicalBagsRaw) {
+    try {
+      const parsed = JSON.parse(physicalBagsRaw)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        parsedBags = parsed
+          .map((b, idx) => ({
+            bagNumber: Number(b.bagNumber) || idx + 1,
+            weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
+            notes: b.notes ? String(b.notes).trim() : null,
+          }))
+          .filter((b) => b.weightKg > 0)
+      }
+    } catch {
+      // ignore invalid json fallback
+    }
+  }
+
+  // If bag-wise measurements are present, authoritative total weight is the sum of bags
+  let totalWeightKg = formData.get('totalWeightKg')
+  if (parsedBags && parsedBags.length > 0) {
+    const bagSum = parsedBags.reduce((acc, b) => acc + b.weightKg, 0)
+    totalWeightKg = String(Math.round(bagSum * 1000) / 1000)
+  }
+
   const rawData = {
     supplierId: (formData.get('supplierId') as string) || '',
     sourceType: (formData.get('sourceType') as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') || 'DIRECT_FARMER',
@@ -58,7 +84,7 @@ export async function createPurchaseAction(
     quality: (formData.get('quality') as string) || null,
     sizeGrade: (formData.get('sizeGrade') as string) || null,
     storageLocationId: (formData.get('storageLocationId') as string) || null,
-    totalWeightKg: formData.get('totalWeightKg'),
+    totalWeightKg,
     referenceBagWeightKg: formData.get('referenceBagWeightKg') || '43',
     ratePerBag: formData.get('ratePerBag'),
     initialPayment: formData.get('initialPayment') || '0',
@@ -68,6 +94,7 @@ export async function createPurchaseAction(
     kernelWeightGrams: formData.get('kernelWeightGrams') || null,
     procurementTripId: (formData.get('procurementTripId') as string) || null,
     notes: (formData.get('notes') as string) || '',
+    physicalBags: parsedBags,
   }
 
   const validated = createPurchaseSchema.safeParse(rawData)
@@ -177,7 +204,23 @@ export async function createPurchaseAction(
 
       createdPurchaseId = purchase.id
 
-      // 1. Create Stock entry for this purchase (immediately ready for sales if PROCESSED)
+      // 1. Create Physical Bag measurement records if bag-wise weighment was used
+      if (parsedBags && parsedBags.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (tx as any).physicalBag.createMany({
+          data: parsedBags.map((b, idx) => ({
+            tenantId: context.tenantId,
+            purchaseId: purchase.id,
+            procurementTripId: data.procurementTripId || null,
+            supplierId: data.supplierId,
+            bagNumber: b.bagNumber || idx + 1,
+            weightKg: b.weightKg,
+            notes: b.notes || null,
+          })),
+        })
+      }
+
+      // 2. Create Stock entry for this purchase (immediately ready for sales if PROCESSED)
       await tx.stock.create({
         data: {
           tenantId: context.tenantId,
@@ -244,17 +287,20 @@ export async function createPurchaseAction(
         })
       }
 
-      // 4. Audit Log for Purchase Creation
+      // 5. Audit Log for Purchase Creation
       await recordAuditLog({
         action: 'CREATE',
         entityType: 'PURCHASE',
         entityId: purchase.id,
         entityCode: purchaseNumber,
-        description: `Purchase ${purchaseNumber} created for ${data.totalWeightKg} KG (${equivalentBags} bags) from ${supplier.name} at ₹${data.ratePerBag}/bag, Total ₹${totalAmount}`,
+        description: `Purchase ${purchaseNumber} created for ${data.totalWeightKg} KG (${equivalentBags} bags)${
+          parsedBags && parsedBags.length > 0 ? ` with ${parsedBags.length} physical bags weighed` : ''
+        } from ${supplier.name} at ₹${data.ratePerBag}/bag, Total ₹${totalAmount}`,
         afterData: {
           purchaseNumber,
           supplierName: supplier.name,
           totalWeightKg: data.totalWeightKg,
+          physicalBagsCount: parsedBags?.length || 0,
           ratePerBag: data.ratePerBag,
           totalAmount,
           amountPaid,
@@ -1083,5 +1129,152 @@ export async function settleTripHamaliAction(
     }
   }
 }
+
+export async function updatePurchaseBagsAction(
+  prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const context = await getTenantContext()
+
+  const purchaseId = (formData.get('purchaseId') as string) || ''
+  const physicalBagsRaw = formData.get('physicalBags') as string | null
+
+  if (!purchaseId) {
+    return { error: 'Purchase ID is required.' }
+  }
+
+  let parsedBags: Array<{ bagNumber: number; weightKg: number; notes?: string | null }> = []
+  if (physicalBagsRaw) {
+    try {
+      const parsed = JSON.parse(physicalBagsRaw)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        parsedBags = parsed
+          .map((b, idx) => ({
+            bagNumber: Number(b.bagNumber) || idx + 1,
+            weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
+            notes: b.notes ? String(b.notes).trim() : null,
+          }))
+          .filter((b) => b.weightKg > 0)
+      }
+    } catch {
+      return { error: 'Invalid physical bag data provided.' }
+    }
+  }
+
+  if (parsedBags.length === 0) {
+    return { error: 'At least one physical bag with valid weight is required.' }
+  }
+
+  try {
+    let tripIdToRevalidate: string | null = null
+
+    await db.$transaction(async (tx) => {
+      const purchase = await tx.purchase.findFirst({
+        where: { id: purchaseId, tenantId: context.tenantId },
+        include: { supplier: { select: { name: true } } },
+      })
+
+      if (!purchase) {
+        throw new Error('Purchase record not found.')
+      }
+
+      tripIdToRevalidate = purchase.procurementTripId
+
+      // Calculate new bag totals
+      const totalWeightKg = Math.round(parsedBags.reduce((acc, b) => acc + b.weightKg, 0) * 1000) / 1000
+      const refWeight = Number(purchase.referenceBagWeightKg) || 43
+      const equivalentBags = calculateEquivalentBags(totalWeightKg, refWeight)
+      const ratePerBag = Number(purchase.ratePerBag)
+      const totalAmount = calculateTotalAmount(equivalentBags, ratePerBag)
+      const amountPaid = Number(purchase.amountPaid)
+      const amountDue = Math.max(0, Math.round((totalAmount - amountPaid) * 100) / 100)
+      const paymentStatus = amountDue <= 0 ? 'PAID' : amountPaid > 0 ? 'PARTIAL' : 'UNPAID'
+
+      // 1. Delete old physical bags for this purchase
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const bagDelegate = (tx as any).physicalBag
+      await bagDelegate.deleteMany({
+        where: { purchaseId: purchase.id },
+      })
+
+      // 2. Create new physical bags
+      await bagDelegate.createMany({
+        data: parsedBags.map((b, idx) => ({
+          tenantId: context.tenantId,
+          purchaseId: purchase.id,
+          procurementTripId: purchase.procurementTripId,
+          supplierId: purchase.supplierId,
+          bagNumber: b.bagNumber || idx + 1,
+          weightKg: b.weightKg,
+          notes: b.notes || null,
+        })),
+      })
+
+      // 3. Update purchase totals
+      await tx.purchase.update({
+        where: { id: purchase.id },
+        data: {
+          totalWeightKg,
+          equivalentBags,
+          totalAmount,
+          amountDue,
+          paymentStatus,
+        },
+      })
+
+      // 4. Update associated Stock quantity and equivalent bags
+      await tx.stock.updateMany({
+        where: { sourcePurchaseId: purchase.id, tenantId: context.tenantId },
+        data: {
+          quantityKg: totalWeightKg,
+          equivalentBags,
+        },
+      })
+
+      // 5. Audit Log
+      await recordAuditLog(
+        {
+          tenantId: context.tenantId,
+          action: 'UPDATE',
+          entityType: 'PURCHASE',
+          entityId: purchase.id,
+          entityCode: purchase.purchaseNumber,
+          description: `Physical bag weights updated for Purchase ${purchase.purchaseNumber}: ${parsedBags.length} bags, total ${totalWeightKg} KG (${equivalentBags} bags) from ${purchase.supplier.name}`,
+          beforeData: {
+            totalWeightKg: Number(purchase.totalWeightKg),
+            equivalentBags: Number(purchase.equivalentBags),
+            totalAmount: Number(purchase.totalAmount),
+          },
+          afterData: {
+            physicalBagsCount: parsedBags.length,
+            totalWeightKg,
+            equivalentBags,
+            totalAmount,
+            amountDue,
+            paymentStatus,
+          },
+        },
+        tx
+      )
+    })
+
+    revalidatePath(`/purchases/${purchaseId}`)
+    revalidatePath('/purchases')
+    revalidatePath('/stock')
+    if (tripIdToRevalidate) {
+      revalidatePath(`/purchases/trips/${tripIdToRevalidate}`)
+    }
+    revalidatePath('/purchases/trips')
+    revalidatePath('/')
+
+    return { success: true }
+  } catch (err: unknown) {
+    console.error('Failed to update purchase bags:', err)
+    return {
+      error: err instanceof Error ? err.message : 'Failed to update physical bags. Please try again.',
+    }
+  }
+}
+
 
 

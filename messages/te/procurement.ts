@@ -264,6 +264,21 @@ export const procurement = {
   hamaliSettledSuccess: 'హమాలీ కూలీ విజయవంతంగా చెల్లించబడింది!',
   tripHamaliBadge: 'ట్రిప్ #{number} • హమాలీ',
   allHamaliSettled: 'ఈ ట్రిప్ కోసం అన్ని హమాలీ లోడింగ్ కూలీలు పూర్తిగా చెల్లించబడ్డాయి.',
+
+  // Physical Bag-Wise Weight Tracking
+  physicalBags: 'భౌతిక బస్తాలు',
+  actualWeightKg: 'వాస్తవ బరువు (కేజీ)',
+  standardBagEquivalent: 'ప్రామాణిక బస్తాల సమానం',
+  avgBagWeight: 'సగటు బస్తా బరువు',
+  bagWiseEntry: 'బస్తా వారీ తూకం',
+  directWeightEntry: 'నేరుగా మొత్తం కేజీ',
+  addBag: 'బస్తా జోడించండి',
+  removeBag: 'తొలగించు',
+  bagNumberTh: 'బస్తా #',
+  viewBags: 'బస్తాలు చూడండి',
+  noBagsRecorded: 'ఈ లాట్ కొరకు బస్తా వారీ తూకం నమోదు చేయబడలేదు',
+  bagWeighmentSheet: 'బస్తా తూకం షీట్',
+  supplierBagSummary: 'రైతు వారీ భౌతిక బస్తాల తూకం వివరాలు',
 }
 
 

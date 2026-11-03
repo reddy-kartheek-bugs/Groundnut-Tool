@@ -67,6 +67,12 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
   const equivalentBags = Number(purchase.equivalentBags)
   const ratePerBag = Number(purchase.ratePerBag)
 
+  const physicalBags = purchase.physicalBags || []
+  const hasPhysicalBags = physicalBags.length > 0
+  const physicalBagsCount = physicalBags.length
+  const physicalTotalKg = physicalBags.reduce((sum, b) => sum + Number(b.weightKg), 0)
+  const avgPhysicalBagWeight = physicalBagsCount > 0 ? physicalTotalKg / physicalBagsCount : 0
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Top Bar with Navigation */}
@@ -453,6 +459,72 @@ export default async function PurchaseDetailPage({ params }: PurchaseDetailPageP
               <span className="font-black text-[#C8943D] text-base">{equivalentBags} {t('purchases.equivalentBags').toLowerCase()}</span>
               <span className="text-[10px] text-[#65705F] block">{t('purchases.autoCalculated')}</span>
             </div>
+          </div>
+
+          {/* Physical Bag-Wise Weighment Section */}
+          <div className="pt-2 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-[#65705F] uppercase tracking-wider flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-[#8A5A32]" />
+                <span>{t('procurement.physicalBags') || 'Physical Bag Weighment'}</span>
+              </h4>
+              {hasPhysicalBags ? (
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#FAF4E6] text-[#8A5A32] border border-[#E8D5AC]">
+                  {physicalBagsCount} physical bags • {avgPhysicalBagWeight.toFixed(2)} kg avg
+                </span>
+              ) : (
+                <span className="text-[11px] text-[#65705F]/80 italic">
+                  Direct Total Entry (Single aggregate weighment)
+                </span>
+              )}
+            </div>
+
+            {hasPhysicalBags ? (
+              <div className="bg-[#FAF4E6]/50 rounded-xl border border-[#E8D5AC] p-3.5 space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="bg-[#FFFDF7] p-2.5 rounded-lg border border-[#DDD8C9]">
+                    <span className="text-[10px] text-[#65705F] uppercase font-bold block">Physical Bags</span>
+                    <span className="text-base font-black text-[#8A5A32]">{physicalBagsCount} bags</span>
+                  </div>
+                  <div className="bg-[#FFFDF7] p-2.5 rounded-lg border border-[#DDD8C9]">
+                    <span className="text-[10px] text-[#65705F] uppercase font-bold block">Actual Sum</span>
+                    <span className="text-base font-black text-[#283128]">{physicalTotalKg.toFixed(2)} kg</span>
+                  </div>
+                  <div className="bg-[#FFFDF7] p-2.5 rounded-lg border border-[#DDD8C9]">
+                    <span className="text-[10px] text-[#65705F] uppercase font-bold block">Avg Bag Weight</span>
+                    <span className="text-base font-black text-[#65705F]">{avgPhysicalBagWeight.toFixed(2)} kg</span>
+                  </div>
+                  <div className="bg-[#FFFDF7] p-2.5 rounded-lg border border-[#DDD8C9]">
+                    <span className="text-[10px] text-[#65705F] uppercase font-bold block">Standard Ref Bags</span>
+                    <span className="text-base font-black text-[#3F6B3A]">{equivalentBags} bags ({refBagKg}kg)</span>
+                  </div>
+                </div>
+
+                {/* Responsive Bag Weight Matrix */}
+                <div>
+                  <span className="text-[10px] font-bold text-[#65705F] uppercase tracking-wider block mb-1.5">
+                    Bag-by-Bag Weight Sheet (KG)
+                  </span>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto p-1 bg-[#FFFDF7] rounded-lg border border-[#DDD8C9]">
+                    {physicalBags.map((bag) => (
+                      <div
+                        key={bag.id}
+                        className="p-1.5 bg-[#FAF4E6] rounded border border-[#E8D5AC]/60 text-center"
+                      >
+                        <span className="text-[9px] font-bold text-[#8A5A32] block">#{bag.bagNumber}</span>
+                        <span className="text-xs font-black text-[#283128]">{Number(bag.weightKg).toFixed(1)}</span>
+                        <span className="text-[9px] text-[#65705F] block">kg</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3 bg-[#F7F4EA] rounded-xl border border-[#DDD8C9] text-xs text-[#65705F]">
+                Individual physical bag weights were not logged for this purchase lot. Total pod weight of{' '}
+                <strong className="text-[#283128]">{weightKg} kg</strong> was entered as a direct weighment.
+              </div>
+            )}
           </div>
         </div>
 

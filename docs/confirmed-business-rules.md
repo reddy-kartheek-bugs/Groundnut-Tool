@@ -62,6 +62,16 @@ Field procurement runs coordinate sourcing across multiple farmers in a village/
 - Analytical unit metrics: Actual KG is the source of truth; derived 43 KG raw reference bags; Cost/KG (`totalTripCost / totalPurchasedKg`); Cost/Ref Bag (`totalTripCost / (totalPurchasedKg / 43)`); All-in landed outlay (`totalPurchaseValue + totalTripCost`)
 - Incurred vs. Paid: Unsettled trip operating liabilities are tracked in Money / To Pay operating payables ledger.
 
+### Physical Bag-Wise Weight Tracking & Standard Bag Equivalent
+- **Three-Tier Measurement Distinction**: The system enforces strict separation between:
+  1. **Actual Physical Bag Count**: Integer count of gunny/jute bags physically weighed on the scale.
+  2. **Actual Measured KG**: Sum of all individual physical bag weights recorded at scale (`Decimal(10, 3)`), which is the universal source of truth for stock quantities, financial settlement, and accounting.
+  3. **Standard Reference Bag Equivalent**: Derived commercial reporting metric (`Actual Total KG / ReferenceBagWeightKg` — 43 KG for raw groundnuts, 50 KG for processed kernels, or configured lot weight). Standard bag equivalents are never counted as physical bags and never replace actual KG.
+- **Dynamic Unlimited Bag Entry**: Supports unlimited dynamic bag-by-bag entry per purchase (1, 5, 20, 50, 100+ bags) with rapid keyboard flow (`Enter` key adds next row and focuses input), bulk bag shortcuts (`+5 Bags`, `+10 Bags`), and real-time live telemetry.
+- **Weighment Mode Flexibility**: Both "Bag-Wise Weighment" and "Direct Total KG" entry are supported, allowing users to choose bag-by-bag recording or aggregate entry without breaking historical purchases.
+- **Zero Duplicate Stock Invariant**: Individual physical bags are pure measurement entries stored in `PhysicalBag`; `Stock` is created strictly once per purchase using the authoritative actual KG.
+- **Multi-Supplier Trip Aggregations**: Procurement trips aggregate supplier-wise physical bag breakdowns alongside trip-level physical bag counts, total actual KG, average bag weight, and standard bag equivalents across all participating farmers.
+
 ## Raw sampling (100g Pod Sample Testing)
 Physical 100g raw pod cracking sample is captured at purchase weighment to measure kernel yield:
 - Stores measured pod sample weight in grams (typically 100g) and kernel weight extracted in grams

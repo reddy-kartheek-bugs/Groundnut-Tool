@@ -264,6 +264,21 @@ export const procurement = {
   hamaliSettledSuccess: 'Hamali wages settled successfully!',
   tripHamaliBadge: 'Trip #{number} • Hamali',
   allHamaliSettled: 'All hamali loading wages for this trip are fully paid.',
+
+  // Physical Bag-Wise Weight Tracking
+  physicalBags: 'Physical Bags',
+  actualWeightKg: 'Actual Weight (KG)',
+  standardBagEquivalent: 'Standard Bag Equivalent',
+  avgBagWeight: 'Avg Bag Weight',
+  bagWiseEntry: 'Bag-Wise Weighment',
+  directWeightEntry: 'Direct Total KG',
+  addBag: 'Add Bag',
+  removeBag: 'Remove',
+  bagNumberTh: 'Bag #',
+  viewBags: 'View Bags',
+  noBagsRecorded: 'Bag-wise weighment not recorded for this lot',
+  bagWeighmentSheet: 'Bag Weighment Sheet',
+  supplierBagSummary: 'Supplier-Wise Physical Bag Weighment Summary',
 }
 
 

@@ -28,6 +28,13 @@ export interface TripWorkerWageItem {
   notes: string | null
 }
 
+export interface TripPhysicalBagItem {
+  id: string
+  bagNumber: number
+  weightKg: number
+  notes: string | null
+}
+
 export interface TripPurchaseItem {
   id: string
   purchaseNumber: string
@@ -52,6 +59,9 @@ export interface TripPurchaseItem {
   brokerName: string | null
   sampleTested: boolean
   kernelPercentage: number | null
+  physicalBagsCount: number
+  physicalBags: TripPhysicalBagItem[]
+  avgPhysicalBagWeightKg: number
 }
 
 export interface ProcurementTripCostAnalysisData {
@@ -76,6 +86,12 @@ export interface ProcurementTripCostAnalysisData {
   suppliersCount: number
   totalPurchasedKg: number
   totalReferenceBags: number // 43 KG raw reference
+  totalPhysicalBags: number // Actual count of physical bags weighed
+  tripAvgPhysicalBagWeightKg: number // totalPurchasedKg / totalPhysicalBags
+  rawPurchasesWeightKg: number
+  rawReferenceBags: number
+  processedPurchasesWeightKg: number
+  processedReferenceBags: number
   totalPurchaseValue: number // Groundnut purchase value
 
   // Trip Operating Costs Categorization (No double-counting)
@@ -208,6 +224,9 @@ export async function getProcurementTripCostAnalysis(
           broker: true,
           storageLocation: true,
           payments: true,
+          physicalBags: {
+            orderBy: { bagNumber: 'asc' },
+          },
         },
         orderBy: { purchaseDate: 'asc' },
       },
@@ -225,6 +244,11 @@ export async function getProcurementTripCostAnalysis(
   // 1. Process Purchases
   let totalPurchasedKg = 0
   let totalReferenceBags = 0
+  let totalPhysicalBags = 0
+  let rawPurchasesWeightKg = 0
+  let rawReferenceBags = 0
+  let processedPurchasesWeightKg = 0
+  let processedReferenceBags = 0
   let totalPurchaseValue = 0
   let purchasesIncurred = 0
   let purchasesPaid = 0
@@ -235,7 +259,7 @@ export async function getProcurementTripCostAnalysis(
 
   const purchaseItems: TripPurchaseItem[] = trip.purchases.map((p) => {
     const kg = Number(p.totalWeightKg)
-    const refBags = Number(p.equivalentBags) // Already calculated with 43 KG reference weight
+    const refBags = Number(p.equivalentBags) // Already calculated with reference weight
     const amount = Number(p.totalAmount)
     const paid = Number(p.amountPaid)
     const due = Number(p.amountDue)
@@ -246,6 +270,27 @@ export async function getProcurementTripCostAnalysis(
     purchasesIncurred += amount
     purchasesPaid += paid
     purchasesDue += due
+
+    // Process individual physical bags
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const bags: TripPhysicalBagItem[] = ((p as any).physicalBags || []).map((b: any) => ({
+      id: b.id,
+      bagNumber: b.bagNumber,
+      weightKg: Number(b.weightKg),
+      notes: b.notes || null,
+    }))
+    const physicalBagsCount = bags.length
+    const avgPhysicalBagWeightKg =
+      physicalBagsCount > 0 ? Math.round((kg / physicalBagsCount) * 1000) / 1000 : 0
+    totalPhysicalBags += physicalBagsCount
+
+    if (p.stockState === 'RAW') {
+      rawPurchasesWeightKg += kg
+      rawReferenceBags += refBags
+    } else {
+      processedPurchasesWeightKg += kg
+      processedReferenceBags += refBags
+    }
 
     if (p.supplier) {
       supplierMap.set(p.supplier.id, {
@@ -287,6 +332,9 @@ export async function getProcurementTripCostAnalysis(
       brokerName: p.broker?.name || null,
       sampleTested: p.sampleTested,
       kernelPercentage: p.kernelPercentage !== null ? Number(p.kernelPercentage) : null,
+      physicalBagsCount,
+      physicalBags: bags,
+      avgPhysicalBagWeightKg,
     }
   })
 
@@ -482,6 +530,13 @@ export async function getProcurementTripCostAnalysis(
     suppliersCount: supplierMap.size,
     totalPurchasedKg: Math.round(totalPurchasedKg * 100) / 100,
     totalReferenceBags: Math.round(totalReferenceBags * 100) / 100,
+    totalPhysicalBags,
+    tripAvgPhysicalBagWeightKg:
+      totalPhysicalBags > 0 ? Math.round((totalPurchasedKg / totalPhysicalBags) * 1000) / 1000 : 0,
+    rawPurchasesWeightKg: Math.round(rawPurchasesWeightKg * 1000) / 1000,
+    rawReferenceBags: Math.round(rawReferenceBags * 10000) / 10000,
+    processedPurchasesWeightKg: Math.round(processedPurchasesWeightKg * 1000) / 1000,
+    processedReferenceBags: Math.round(processedReferenceBags * 10000) / 10000,
     totalPurchaseValue: Math.round(totalPurchaseValue * 100) / 100,
     costs: {
       vehicleRentalCost: Math.round(vehicleRentalCost * 100) / 100,

@@ -161,6 +161,7 @@ model Tenant {
   businessAlerts    BusinessAlert[]
   auditLogs         AuditLog[]
   varieties         Variety[]
+  physicalBags      PhysicalBag[]
 
   @@map("tenants")
 }
@@ -262,6 +263,7 @@ model Contact {
   sales                   Sale[]        @relation("CustomerSales")
   salesReturns            SalesReturn[]
   tasks                   Task[]
+  physicalBags            PhysicalBag[]
 
   @@index([tenantId])
   @@index([contactType])
@@ -309,8 +311,9 @@ model ProcurementTrip {
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
   tenant    Tenant?    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  purchases Purchase[]
-  expenses  Expense[]
+  purchases    Purchase[]
+  expenses     Expense[]
+  physicalBags PhysicalBag[]
 
   @@unique([tenantId, tripNumber])
   @@index([tenantId])
@@ -356,10 +359,11 @@ model Purchase {
   createdAt            DateTime         @default(now()) @map("created_at")
   updatedAt            DateTime         @updatedAt @map("updated_at")
 
-  tenant   Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  payments PurchasePayment[]
-  tasks    Task[]
-  stocks   Stock[]
+  tenant       Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments     PurchasePayment[]
+  tasks        Task[]
+  stocks       Stock[]
+  physicalBags PhysicalBag[]
 
   @@unique([tenantId, purchaseNumber])
   @@index([tenantId])
@@ -374,6 +378,31 @@ model Purchase {
   @@index([promisedPaymentDate])
   @@index([nextFollowUpDate])
   @@map("purchases")
+}
+
+model PhysicalBag {
+  id                String           @id @default(cuid())
+  tenantId          String?          @map("tenant_id")
+  purchaseId        String           @map("purchase_id")
+  purchase          Purchase         @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  procurementTripId String?          @map("procurement_trip_id")
+  procurementTrip   ProcurementTrip? @relation(fields: [procurementTripId], references: [id], onDelete: SetNull)
+  supplierId        String           @map("supplier_id")
+  supplier          Contact          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  bagNumber         Int              @map("bag_number")
+  weightKg          Decimal          @map("weight_kg") @db.Decimal(10, 3)
+  notes             String?
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([purchaseId])
+  @@index([procurementTripId])
+  @@index([supplierId])
+  @@index([bagNumber])
+  @@map("physical_bags")
 }
 
 model Stock {

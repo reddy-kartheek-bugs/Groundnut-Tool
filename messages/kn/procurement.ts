@@ -264,6 +264,21 @@ export const procurement = {
   hamaliSettledSuccess: 'ಹಮಾಲಿ ಕೂಲಿ ಯಶಸ್ವಿಯಾಗಿ ಇತ್ಯರ್ಥವಾಯಿತು!',
   tripHamaliBadge: 'ಟ್ರಿಪ್ #{number} • ಹಮಾಲಿ',
   allHamaliSettled: 'ಈ ಟ್ರಿಪ್‌ನ ಎಲ್ಲಾ ಹಮಾಲಿ ಲೋಡಿಂಗ್ ಕೂಲಿ ಸಂಪೂರ್ಣವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ.',
+
+  // Physical Bag-Wise Weight Tracking
+  physicalBags: 'ಭೌತಿಕ ಚೀಲಗಳು',
+  actualWeightKg: 'ನಿಜವಾದ ತೂಕ (ಕೆಜಿ)',
+  standardBagEquivalent: 'ಮಾನದಂಡ ಚೀಲಗಳ ಸಮಾನ',
+  avgBagWeight: 'ಸರಾಸರಿ ಚೀಲದ ತೂಕ',
+  bagWiseEntry: 'ಚೀಲವಾರು ತೂಕ',
+  directWeightEntry: 'ನೇರ ಒಟ್ಟು ಕೆಜಿ',
+  addBag: 'ಚೀಲ ಸೇರಿಸಿ',
+  removeBag: 'ತೆಗೆದುಹಾಕಿ',
+  bagNumberTh: 'ಚೀಲ #',
+  viewBags: 'ಚೀಲಗಳನ್ನು ನೋಡಿ',
+  noBagsRecorded: 'ಈ ಲಾಟ್‌ಗೆ ಚೀಲವಾರು ತೂಕ ದಾಖಲಾಗಿಲ್ಲ',
+  bagWeighmentSheet: 'ಚೀಲ ತೂಕದ ಶೀಟ್',
+  supplierBagSummary: 'ರೈತವಾರು ಭೌತಿಕ ಚೀಲಗಳ ತೂಕದ ಸಾರಾಂಶ',
 }
 
 

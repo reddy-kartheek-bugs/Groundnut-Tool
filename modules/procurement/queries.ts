@@ -65,6 +65,9 @@ export async function getPurchaseById(id: string) {
       payments: {
         orderBy: { paymentDate: 'desc' },
       },
+      physicalBags: {
+        orderBy: { bagNumber: 'asc' },
+      },
       tasks: {
         orderBy: { createdAt: 'desc' },
       },

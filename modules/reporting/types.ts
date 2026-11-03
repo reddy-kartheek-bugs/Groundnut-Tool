@@ -432,6 +432,8 @@ export interface TripCostReportRow {
   driver: string | null
   totalWeightKg: number
   totalReferenceBags: number
+  totalPhysicalBags?: number
+  avgPhysicalBagWeightKg?: number
   totalPurchaseValue: number
   vehicleCost: number
   workerCost: number
@@ -453,6 +455,7 @@ export interface TripCostReportData {
     totalPurchasesCount: number
     totalWeightKg: number
     totalReferenceBags: number
+    totalPhysicalBags?: number
     totalPurchaseValue: number
     totalVehicleCost: number
     totalWorkerCost: number

@@ -1161,6 +1161,11 @@ export async function getProcurementTripCostReport(
           totalWeightKg: true,
           equivalentBags: true,
           totalAmount: true,
+          physicalBags: {
+            select: {
+              weightKg: true,
+            },
+          },
         },
       },
       expenses: {
@@ -1180,6 +1185,7 @@ export async function getProcurementTripCostReport(
   let sumPurchasesCount = 0
   let sumWeightKg = 0
   let sumReferenceBags = 0
+  let sumPhysicalBags = 0
   let sumPurchaseValue = 0
   let sumVehicleCost = 0
   let sumWorkerCost = 0
@@ -1190,13 +1196,17 @@ export async function getProcurementTripCostReport(
   const rows: TripCostReportRow[] = trips.map((trip) => {
     let weightKg = 0
     let refBags = 0
+    let physicalBagsCount = 0
     let purchaseVal = 0
 
     for (const p of trip.purchases) {
       weightKg += Number(p.totalWeightKg)
       refBags += Number(p.equivalentBags)
       purchaseVal += Number(p.totalAmount)
+      physicalBagsCount += p.physicalBags ? p.physicalBags.length : 0
     }
+
+    const avgBagWeight = physicalBagsCount > 0 ? weightKg / physicalBagsCount : 0
 
     let vehicleCost = 0
     let workerCost = 0
@@ -1226,6 +1236,7 @@ export async function getProcurementTripCostReport(
     sumPurchasesCount += trip.purchases.length
     sumWeightKg += weightKg
     sumReferenceBags += refBags
+    sumPhysicalBags += physicalBagsCount
     sumPurchaseValue += purchaseVal
     sumVehicleCost += vehicleCost
     sumWorkerCost += workerCost
@@ -1242,6 +1253,8 @@ export async function getProcurementTripCostReport(
       driver: trip.driver,
       totalWeightKg: Math.round(weightKg * 100) / 100,
       totalReferenceBags: Math.round(refBags * 100) / 100,
+      totalPhysicalBags: physicalBagsCount,
+      avgPhysicalBagWeightKg: Math.round(avgBagWeight * 100) / 100,
       totalPurchaseValue: Math.round(purchaseVal * 100) / 100,
       vehicleCost: Math.round(vehicleCost * 100) / 100,
       workerCost: Math.round(workerCost * 100) / 100,
@@ -1262,6 +1275,7 @@ export async function getProcurementTripCostReport(
       totalPurchasesCount: sumPurchasesCount,
       totalWeightKg: Math.round(sumWeightKg * 100) / 100,
       totalReferenceBags: Math.round(sumReferenceBags * 100) / 100,
+      totalPhysicalBags: sumPhysicalBags,
       totalPurchaseValue: Math.round(sumPurchaseValue * 100) / 100,
       totalVehicleCost: Math.round(sumVehicleCost * 100) / 100,
       totalWorkerCost: Math.round(sumWorkerCost * 100) / 100,

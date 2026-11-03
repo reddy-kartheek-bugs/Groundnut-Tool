@@ -20,6 +20,7 @@ import {
   ExternalLink,
   ShieldCheck,
   User,
+  Layers,
 } from 'lucide-react'
 import { getProcurementTripCostAnalysis } from '@/modules/procurement/trip-cost-analysis'
 import { getUnlinkedPurchases, getUnlinkedExpenses } from '@/modules/procurement/queries'
@@ -32,6 +33,7 @@ import { LinkExistingExpenseModal } from './link-existing-expense-modal'
 import { UnlinkItemButton } from './unlink-item-button'
 import { EditTripModal } from './edit-trip-modal'
 import { SettleHamaliModal } from '@/components/settle-hamali-modal'
+import { ViewPhysicalBagsModal } from '@/components/procurement/view-physical-bags-modal'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -63,6 +65,8 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
     suppliersCount,
     totalPurchasedKg,
     totalReferenceBags,
+    totalPhysicalBags,
+    tripAvgPhysicalBagWeightKg,
     totalPurchaseValue,
     costs,
     metrics,
@@ -241,7 +245,23 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
         </div>
 
         {/* Big Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4">
+          <div className="bg-[#FAF4E6] border border-[#E8D5AC] rounded-xl p-3 sm:p-4 space-y-1">
+            <span className="text-[10px] font-extrabold text-[#8A5A32] uppercase block">
+              {t('procurement.physicalBags') || 'Physical Bags'}
+            </span>
+            <p className="text-lg sm:text-xl font-black text-[#8A5A32] flex items-center gap-1">
+              <Layers className="w-4 h-4 text-[#C8943D]" />
+              <span>{totalPhysicalBags}</span>
+              <span className="text-xs font-normal">bags</span>
+            </p>
+            <p className="text-[10px] text-[#8A5A32]">
+              {totalPhysicalBags > 0
+                ? `${tripAvgPhysicalBagWeightKg.toFixed(1)} kg avg/bag`
+                : 'Direct total entries'}
+            </p>
+          </div>
+
           <div className="bg-[#F7F4EA] border border-[#DDD8C9] rounded-xl p-3 sm:p-4 space-y-1">
             <span className="text-[10px] font-extrabold text-[#65705F] uppercase block">
               {t('procurement.actualPurchasedKg')}
@@ -359,7 +379,8 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[#DDD8C9]">
+          <div className="space-y-4">
+            <div className="overflow-x-auto rounded-xl border border-[#DDD8C9]">
             <table className="w-full text-left text-xs sm:text-sm text-[#283128]">
               <thead className="bg-[#F7F4EA] text-[11px] font-bold text-[#65705F] uppercase tracking-wider border-b border-[#DDD8C9]">
                 <tr>
@@ -435,8 +456,26 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
                     <td className="py-2.5 px-3 text-right font-medium">
                       <span className="font-bold text-[#283128]">{p.totalWeightKg.toLocaleString('en-IN')} kg</span>
                       <span className="block text-[10px] text-[#65705F]">
-                        ({Number(p.equivalentBags).toFixed(2)} bags)
+                        ({Number(p.equivalentBags).toFixed(2)} ref bags)
                       </span>
+                      {p.physicalBagsCount > 0 ? (
+                        <div className="pt-0.5">
+                          <ViewPhysicalBagsModal
+                            purchaseNumber={p.purchaseNumber}
+                            supplierName={p.supplierName}
+                            village={p.village}
+                            variety={p.variety}
+                            stockState={p.stockState}
+                            totalWeightKg={p.totalWeightKg}
+                            equivalentBags={p.equivalentBags}
+                            referenceBagWeightKg={p.referenceBagWeightKg}
+                            bags={p.physicalBags}
+                            triggerText={`${p.physicalBagsCount} physical bags`}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-[9px] text-[#65705F]/70 italic">Direct total</span>
+                      )}
                     </td>
 
                     <td className="py-2.5 px-3 text-right font-medium text-[#8A5A32]">
@@ -498,8 +537,99 @@ export default async function ProcurementTripDetailPage({ params }: TripDetailPa
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+
+          {/* Supplier-Wise Physical Bag Summary */}
+          {totalPhysicalBags > 0 && (
+            <div className="pt-4 border-t border-[#DDD8C9] space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-[#8A5A32]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A5A32]">
+                    Supplier-Wise Physical Bag Weighment Summary
+                  </h3>
+                </div>
+                <span className="text-xs font-medium text-[#65705F]">
+                  {totalPhysicalBags} total bags across {purchases.filter((p) => p.physicalBagsCount > 0).length} suppliers
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-[#DDD8C9] bg-[#FAF4E6]/40">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#FAF4E6] text-[#8A5A32] font-semibold border-b border-[#DDD8C9]">
+                    <tr>
+                      <th className="py-2 px-3">Supplier</th>
+                      <th className="py-2 px-3 text-right">Physical Bags</th>
+                      <th className="py-2 px-3 text-right">Actual KG</th>
+                      <th className="py-2 px-3 text-right">Avg Bag Wt</th>
+                      <th className="py-2 px-3 text-right">Std Ref Bags</th>
+                      <th className="py-2 px-3 text-center">Weighment Sheet</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD8C9]/60">
+                    {purchases.map((p) => (
+                      <tr key={`bag-summary-${p.id}`} className="hover:bg-[#FAF4E6]/80 transition-colors">
+                        <td className="py-2 px-3">
+                          <span className="font-bold text-[#283128]">{p.supplierName}</span>
+                          {p.village && (
+                            <span className="block text-[10px] text-[#65705F]">{p.village}</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-right font-bold text-[#8A5A32]">
+                          {p.physicalBagsCount > 0 ? `${p.physicalBagsCount} bags` : '—'}
+                        </td>
+                        <td className="py-2 px-3 text-right font-medium text-[#283128]">
+                          {p.totalWeightKg.toLocaleString('en-IN')} kg
+                        </td>
+                        <td className="py-2 px-3 text-right text-[#65705F]">
+                          {p.physicalBagsCount > 0 ? `${p.avgPhysicalBagWeightKg.toFixed(2)} kg` : '—'}
+                        </td>
+                        <td className="py-2 px-3 text-right font-medium text-[#283128]">
+                          {Number(p.equivalentBags).toFixed(2)} bags
+                          <span className="block text-[9px] text-[#65705F]">
+                            ({p.referenceBagWeightKg}kg ref)
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          {p.physicalBagsCount > 0 ? (
+                            <ViewPhysicalBagsModal
+                              purchaseNumber={p.purchaseNumber}
+                              supplierName={p.supplierName}
+                              village={p.village}
+                              variety={p.variety}
+                              stockState={p.stockState}
+                              totalWeightKg={p.totalWeightKg}
+                              equivalentBags={p.equivalentBags}
+                              referenceBagWeightKg={p.referenceBagWeightKg}
+                              bags={p.physicalBags}
+                              triggerText="View Sheet"
+                            />
+                          ) : (
+                            <span className="text-[10px] text-[#65705F]/60 italic">Direct Entry</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {/* Trip Total Footer */}
+                    <tr className="bg-[#FAF4E6] font-bold text-[#283128] border-t border-[#DDD8C9]">
+                      <td className="py-2 px-3">Trip Total</td>
+                      <td className="py-2 px-3 text-right text-[#8A5A32]">{totalPhysicalBags} bags</td>
+                      <td className="py-2 px-3 text-right">{totalPurchasedKg.toLocaleString('en-IN')} kg</td>
+                      <td className="py-2 px-3 text-right text-[#65705F]">
+                        {totalPhysicalBags > 0 ? `${tripAvgPhysicalBagWeightKg.toFixed(2)} kg` : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        {totalReferenceBags.toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags
+                      </td>
+                      <td className="py-2 px-3"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
 
       {/* SECTION 3: Trip Operating Costs */}
       <section className="bg-[#FFFDF7] border border-[#DDD8C9] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">

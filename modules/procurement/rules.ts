@@ -54,6 +54,14 @@ export function calculateKernelPercentage(
   return Math.round(pct * 100) / 100
 }
 
+export const physicalBagItemSchema = z.object({
+  bagNumber: z.coerce.number().int().positive('Bag number must be positive'),
+  weightKg: z.coerce.number().positive('Bag weight must be greater than 0 kg'),
+  notes: z.string().optional().nullable(),
+})
+
+export type PhysicalBagItemInput = z.infer<typeof physicalBagItemSchema>
+
 export const createPurchaseSchema = z
   .object({
     supplierId: z.string().min(1, 'Please select a supplier'),
@@ -79,6 +87,7 @@ export const createPurchaseSchema = z
     kernelWeightGrams: z.coerce.number().min(0, 'Kernel weight cannot be negative').optional().nullable(),
     procurementTripId: z.string().optional().nullable(),
     notes: z.string().optional().nullable(),
+    physicalBags: z.array(physicalBagItemSchema).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.sourceType === 'BROKER' && (!data.brokerId || data.brokerId.trim() === '')) {
@@ -174,4 +183,46 @@ export const settleTripHamaliSchema = z.object({
 })
 
 export type SettleTripHamaliInput = z.infer<typeof settleTripHamaliSchema>
+
+export interface BagWiseTotals {
+  physicalBagCount: number
+  totalActualKg: number
+  avgBagWeightKg: number
+  standardBagEquivalent: number
+}
+
+export function calculateBagWiseTotals(
+  bags: Array<{ weightKg: number }>,
+  referenceBagWeightKg: number = DEFAULT_REFERENCE_BAG_WEIGHT_KG
+): BagWiseTotals {
+  const count = bags.length
+  if (count === 0) {
+    return {
+      physicalBagCount: 0,
+      totalActualKg: 0,
+      avgBagWeightKg: 0,
+      standardBagEquivalent: 0,
+    }
+  }
+
+  const totalKg = bags.reduce((acc, b) => acc + (Number(b.weightKg) || 0), 0)
+  const roundedTotalKg = Math.round(totalKg * 1000) / 1000
+  const avg = count > 0 ? Math.round((roundedTotalKg / count) * 1000) / 1000 : 0
+  const refWeight = referenceBagWeightKg > 0 ? referenceBagWeightKg : DEFAULT_REFERENCE_BAG_WEIGHT_KG
+  const eqBags = Math.round((roundedTotalKg / refWeight) * 10000) / 10000
+
+  return {
+    physicalBagCount: count,
+    totalActualKg: roundedTotalKg,
+    avgBagWeightKg: avg,
+    standardBagEquivalent: eqBags,
+  }
+}
+
+export const updatePurchaseBagsSchema = z.object({
+  purchaseId: z.string().min(1, 'Purchase ID is required'),
+  bags: z.array(physicalBagItemSchema).min(1, 'At least one physical bag is required'),
+})
+
+export type UpdatePurchaseBagsInput = z.infer<typeof updatePurchaseBagsSchema>
 

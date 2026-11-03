@@ -264,6 +264,21 @@ export const procurement = {
   hamaliSettledSuccess: 'હમાલી મજૂરી સફળતાપૂર્વક ચૂકવાઈ ગઈ!',
   tripHamaliBadge: 'ટ્રિપ #{number} • હમાલી',
   allHamaliSettled: 'આ ટ્રિપ માટે તમામ હમાલી લોડિંગ મજૂરી સંપૂર્ણપણે ચૂકવાઈ ગઈ છે.',
+
+  // Physical Bag-Wise Weight Tracking
+  physicalBags: 'વાસ્તવિક ગુણી',
+  actualWeightKg: 'વાસ્તવિક વજન (કિલો)',
+  standardBagEquivalent: 'માનક ગુણી સમકક્ષ',
+  avgBagWeight: 'સરેરાશ ગુણી વજન',
+  bagWiseEntry: 'ગુણી દીઠ વજન',
+  directWeightEntry: 'સીધું કુલ કિલો',
+  addBag: 'ગુણી ઉમેરો',
+  removeBag: 'કાઢી નાખો',
+  bagNumberTh: 'ગુણી #',
+  viewBags: 'ગુણી જુઓ',
+  noBagsRecorded: 'આ લોટ માટે ગુણી દીઠ વજન નોંધાયેલ નથી',
+  bagWeighmentSheet: 'ગુણી વજન પત્રક',
+  supplierBagSummary: 'ખેડૂત દીઠ ગુણી વજન સારાંશ',
 }
 
 
