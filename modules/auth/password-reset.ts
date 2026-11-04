@@ -184,8 +184,8 @@ export async function completePasswordResetAction(
       return { success: false, error: validation.error || 'Invalid reset token.' }
     }
 
-    if (!newPassword || newPassword.length < 6) {
-      return { success: false, error: 'Password must be at least 6 characters long.' }
+    if (!newPassword || newPassword.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d)/.test(newPassword)) {
+      return { success: false, error: 'Password must be at least 8 characters long and contain both letters and numbers.' }
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10)

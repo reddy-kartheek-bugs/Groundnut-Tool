@@ -17,6 +17,7 @@ import {
 import { getPayablesSummary } from '@/modules/finance/queries'
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { getTranslations } from '@/lib/i18n/server'
+import { requireRole } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { RecordMillPaymentModal } from './record-mill-payment-modal'
 import { RecordExpensePaymentModal } from './record-expense-payment-modal'
@@ -33,6 +34,7 @@ interface MoneyPageProps {
 }
 
 export default async function MoneyPage({ searchParams }: MoneyPageProps) {
+  await requireRole('ADMIN')
   const { t, locale } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''

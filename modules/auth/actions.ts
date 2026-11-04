@@ -3,12 +3,16 @@
 import bcrypt from 'bcryptjs'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { db } from '@/lib/db'
 import { loginSchema } from './rules'
 import { getUserByEmail } from './queries'
 import { createSession, destroySession } from '@/lib/auth'
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/rate-limit'
 import { recordAuditLog } from '@/modules/audit/service'
 import { getSession } from '@/lib/auth'
+
+// Precomputed constant bcrypt hash for timing attack mitigation (CWE-208)
+const DUMMY_BCRYPT_HASH = '$2a$10$e8wD1o5mYx5G9y4bH3fQoeQz7aO7uM9c1aP1kE2gR3tY5uI7oP9sK'
 
 export type AuthState = {
   error?: string
@@ -68,6 +72,8 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
     const user = await getUserByEmail(email)
 
     if (!user) {
+      // Execute dummy bcrypt comparison to neutralize response timing discrepancy (CWE-208)
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH)
       recordFailedAttempt(rateLimitKey)
       await recordAuditLog({
         actor: { name: email, email },
@@ -160,12 +166,22 @@ export async function logoutAction() {
   try {
     const session = await getSession()
     if (session) {
+      // Server-side session revocation: atomically increment tokenVersion in DB to invalidate copied/replayed JWTs
+      try {
+        await db.user.update({
+          where: { id: session.userId },
+          data: { tokenVersion: { increment: 1 } },
+        })
+      } catch (tokenErr) {
+        console.error('[AUTH] Failed to increment tokenVersion on logout:', tokenErr)
+      }
+
       await recordAuditLog({
         actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
         action: 'LOGOUT',
         entityType: 'AUTH',
         entityId: session.userId,
-        description: `User ${session.name} logged out`,
+        description: `User ${session.name} logged out (sessions revoked server-side)`,
       })
     }
   } catch {

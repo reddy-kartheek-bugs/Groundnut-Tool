@@ -133,6 +133,15 @@ export async function getPublicStatementData(token: string): Promise<PublicState
     return null
   }
 
+  // Token Expiration Guard: Enforce 90-day validity window for public statements (SEC-10)
+  if (contact.shareTokenCreatedAt) {
+    const maxAgeMs = 90 * 24 * 60 * 60 * 1000
+    const tokenAgeMs = Date.now() - new Date(contact.shareTokenCreatedAt).getTime()
+    if (tokenAgeMs > maxAgeMs) {
+      return null
+    }
+  }
+
   const isCustomer = contact.contactType === 'CUSTOMER' || contact.contactType === 'BOTH'
   const isFarmer = contact.contactType === 'FARMER' || contact.contactType === 'BROKER'
 

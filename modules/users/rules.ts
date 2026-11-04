@@ -9,8 +9,9 @@ export const createUserSchema = z.object({
     .toLowerCase(),
   password: z
     .string()
-    .min(6, 'Password must be at least 6 characters')
-    .max(100),
+    .min(8, 'Password must be at least 8 characters')
+    .max(100)
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password must contain at least one letter and one number'),
   role: z.enum(['ADMIN', 'DATA_ENTRY'], {
     message: 'Invalid role. Must be ADMIN or DATA_ENTRY',
   }),
@@ -34,8 +35,9 @@ export const resetPasswordSchema = z.object({
   id: z.string().min(1, 'User ID is required'),
   newPassword: z
     .string()
-    .min(6, 'New password must be at least 6 characters')
-    .max(100),
+    .min(8, 'New password must be at least 8 characters')
+    .max(100)
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password must contain at least one letter and one number'),
 })
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>

@@ -1,5 +1,5 @@
 import { Metadata } from 'next'
-import { requireAuth } from '@/lib/auth'
+import { requireRole } from '@/lib/auth'
 import {
   getCustomerFollowUps,
   getExpenseFollowUps,
@@ -24,7 +24,7 @@ interface FollowUpsPageProps {
 }
 
 export default async function FollowUpsPage({ searchParams }: FollowUpsPageProps) {
-  await requireAuth()
+  await requireRole('ADMIN')
 
   const params = await searchParams
   const initialTab = params.tab || 'RECEIVE'

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { getPurchaseProfitability } from '@/modules/procurement/profitability'
 import { getTranslations } from '@/lib/i18n/server'
+import { requireRole } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -46,6 +47,7 @@ const paymentStatusStyles: Record<string, string> = {
 }
 
 export default async function PurchaseProfitabilityPage({ params }: PurchaseProfitabilityPageProps) {
+  await requireRole('ADMIN')
   const { id } = await params
   const { t, locale } = await getTranslations()
   const data = await getPurchaseProfitability(id)

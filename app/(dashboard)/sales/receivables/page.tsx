@@ -14,6 +14,7 @@ import {
 import { getCustomerReceivablesSummary } from '@/modules/sales/queries'
 import { MoneySubnav } from '@/components/money-subnav'
 import { getTranslations } from '@/lib/i18n/server'
+import { requireRole } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getTenantContext } from '@/lib/tenant'
 import { WhatsAppReminderButton } from '@/components/money/whatsapp-reminder-button'
@@ -27,6 +28,7 @@ interface ReceivablesPageProps {
 }
 
 export default async function ReceivablesPage({ searchParams }: ReceivablesPageProps) {
+  await requireRole('ADMIN')
   const { t } = await getTranslations()
   const params = await searchParams
   const search = params.search || ''

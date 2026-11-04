@@ -138,23 +138,8 @@ export async function getSession(): Promise<SessionPayload | null> {
       session.tenantRole = user.memberships[0].role as 'ADMIN' | 'DATA_ENTRY'
     }
   } catch (error: unknown) {
-    const err = error as { code?: string; message?: string }
-    const isConnectionError =
-      err?.code === 'P1001' ||
-      err?.code === 'P2024' ||
-      err?.message?.includes("Can't reach database server") ||
-      err?.message?.includes('Timed out') ||
-      err?.message?.includes('Closed')
-
-    if (isConnectionError) {
-      console.warn(
-        '[AUTH] Database temporarily waking up or unreachable; proceeding with cryptographically verified token claims.'
-      )
-      return session
-    }
-
-    console.error('Session validation error:', error)
-    // If user record invalid or session revoked, fallback safely
+    console.error('[AUTH] Session validation database error (failing closed for security):', error)
+    // Fail-closed: Never trust unverified JWT claims when the database source of truth is unreachable
     return null
   }
 
