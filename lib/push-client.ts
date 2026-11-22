@@ -51,13 +51,20 @@ export async function subscribeToPush(
     const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey)
     let pushSub = await registration.pushManager.getSubscription()
 
-    if (!pushSub) {
-      pushSub = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        applicationServerKey: applicationServerKey as any,
-      })
+    // If an existing subscription exists, renew it with the authoritative VAPID key
+    if (pushSub) {
+      try {
+        await pushSub.unsubscribe()
+      } catch {
+        // Fallback safely if already revoked
+      }
     }
+
+    pushSub = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      applicationServerKey: applicationServerKey as any,
+    })
 
     const rawKey = pushSub.getKey('p256dh')
     const rawAuth = pushSub.getKey('auth')

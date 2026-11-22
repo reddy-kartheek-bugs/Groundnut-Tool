@@ -55,11 +55,38 @@ export default function NotificationSettingsView({
     return () => cancelAnimationFrame(handle)
   }, [])
 
-  const handleTogglePush = () => {
+  const handleRegisterDevice = () => {
     startPushTransition(async () => {
       setMessage(null)
+      try {
+        const { publicKey } = await getVapidPublicKeyAction()
+        const result = await subscribeToPush(publicKey)
 
-      if (permissionState === 'granted') {
+        if (result.success && result.subscription) {
+          await savePushSubscriptionAction(result.subscription)
+          setPermissionState('granted')
+          setDeviceCount((prev) => Math.max(1, prev + 1))
+          setMessage({ type: 'success', text: 'This device is now successfully registered for push notifications!' })
+        } else {
+          setPermissionState(getNotificationPermission())
+          setMessage({
+            type: 'error',
+            text: result.error || 'Failed to register push subscription for this device.',
+          })
+        }
+      } catch (err) {
+        setMessage({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Subscription error occurred.',
+        })
+      }
+    })
+  }
+
+  const handleTogglePush = () => {
+    if (permissionState === 'granted' && deviceCount > 0) {
+      startPushTransition(async () => {
+        setMessage(null)
         // Unsubscribe device
         const unreg = await unsubscribeFromPush()
         if (unreg.endpoint) {
@@ -68,40 +95,30 @@ export default function NotificationSettingsView({
         }
         setPermissionState(getNotificationPermission())
         setMessage({ type: 'success', text: 'Push notifications disabled for this device.' })
-      } else {
-        // Request & Subscribe
-        const { publicKey } = await getVapidPublicKeyAction()
-        const result = await subscribeToPush(publicKey)
-
-        if (result.success && result.subscription) {
-          await savePushSubscriptionAction(result.subscription)
-          setPermissionState('granted')
-          setDeviceCount((prev) => prev + 1)
-          setMessage({ type: 'success', text: t('alerts.settings.permissionGranted') })
-        } else {
-          setPermissionState(getNotificationPermission())
-          setMessage({
-            type: 'error',
-            text: result.error || 'Failed to enable push notifications on this device.',
-          })
-        }
-      }
-    })
+      })
+    } else {
+      handleRegisterDevice()
+    }
   }
 
   const handleSendTestPush = () => {
     startTestTransition(async () => {
       setMessage(null)
       const res = await sendTestPushNotificationAction()
-      if (res.success) {
+      if (res.success && res.sent > 0) {
         setMessage({
           type: 'success',
-          text: t('alerts.settings.testSent'),
+          text: `Test notification sent successfully to ${res.sent} registered device(s)!`,
+        })
+      } else if (res.attempted === 0) {
+        setMessage({
+          type: 'error',
+          text: 'No registered devices found in database. Click "Register this device" to link your device first.',
         })
       } else {
         setMessage({
           type: 'error',
-          text: 'Failed to dispatch test notification.',
+          text: `Failed to deliver test notification (${res.failed} device(s) failed).`,
         })
       }
     })
@@ -224,14 +241,14 @@ export default function NotificationSettingsView({
               onClick={handleTogglePush}
               disabled={isPushWorking}
               className={`px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
-                permissionState === 'granted'
+                permissionState === 'granted' && deviceCount > 0
                   ? 'bg-stone-200 text-stone-800 hover:bg-stone-300'
                   : 'bg-[#3F6B3A] text-white hover:bg-[#2F562C]'
               }`}
             >
               {isPushWorking && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>
-                {permissionState === 'granted'
+                {permissionState === 'granted' && deviceCount > 0
                   ? t('alerts.settings.disablePush')
                   : t('alerts.settings.enablePush')}
               </span>
@@ -239,19 +256,32 @@ export default function NotificationSettingsView({
           )}
 
           {permissionState === 'granted' && (
-            <button
-              type="button"
-              onClick={handleSendTestPush}
-              disabled={isTesting}
-              className="px-4 py-2 text-xs font-bold text-[#3F6B3A] bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 rounded-xl flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isTesting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Send className="w-3.5 h-3.5" />
-              )}
-              <span>{t('alerts.settings.sendTest')}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleRegisterDevice}
+                disabled={isPushWorking}
+                className="px-4 py-2 text-xs font-bold text-[#3F6B3A] bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 rounded-xl flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                title="Registers or refreshes the push notification subscription for this device"
+              >
+                {isPushWorking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Smartphone className="w-3.5 h-3.5" />}
+                <span>Sync This Device</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSendTestPush}
+                disabled={isTesting}
+                className="px-4 py-2 text-xs font-bold text-[#3F6B3A] bg-[#3F6B3A]/10 hover:bg-[#3F6B3A]/20 rounded-xl flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isTesting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{t('alerts.settings.sendTest')}</span>
+              </button>
+            </>
           )}
         </div>
       </div>

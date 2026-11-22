@@ -13,7 +13,7 @@ export async function ensureVapidConfig(): Promise<{ publicKey: string; privateK
   // Check env vars first
   const envPublic = process.env.VAPID_PUBLIC_KEY
   const envPrivate = process.env.VAPID_PRIVATE_KEY
-  const envSubject = process.env.VAPID_SUBJECT || 'mailto:admin@farmsaas.local'
+  const envSubject = process.env.VAPID_SUBJECT || 'mailto:support@groundnut-tool.com'
 
   if (envPublic && envPrivate) {
     if (!vapidConfigured) {
