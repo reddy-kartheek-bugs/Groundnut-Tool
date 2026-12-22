@@ -84,7 +84,7 @@ export const getUnsoldStockValueTool: AIToolDefinition<GetUnsoldStockValueInput>
       console.error('[getUnsoldStockValueTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve unsold stock valuation.',
+        error: 'Failed to retrieve unsold stock valuation.',
       }
     }
   },

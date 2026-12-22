@@ -179,9 +179,10 @@ export const getProcessingAnalysisTool: AIToolDefinition<GetProcessingAnalysisIn
         },
       }
     } catch (error) {
+      console.error('[getProcessingAnalysisTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve processing analysis: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve processing analysis.',
       }
     }
   },

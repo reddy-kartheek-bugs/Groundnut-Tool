@@ -191,9 +191,10 @@ export const getBusinessComparisonTool: AIToolDefinition<GetBusinessComparisonIn
         },
       }
     } catch (error) {
+      console.error('[getBusinessComparisonTool] Error:', error)
       return {
         success: false,
-        error: `Failed to execute comparative business analysis: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to execute comparative business analysis.',
       }
     }
   },

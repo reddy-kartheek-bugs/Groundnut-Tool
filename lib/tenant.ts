@@ -36,11 +36,14 @@ export async function getTenantContext(): Promise<TenantContext> {
       isPlatformAdmin: true,
       isActive: true,
       memberships: {
-        where: { status: 'ACTIVE' },
+        where: {
+          status: 'ACTIVE',
+          tenant: { status: TenantStatus.ACTIVE },
+        },
         include: {
           tenant: true,
         },
-        take: 1,
+        orderBy: { createdAt: 'asc' },
       },
     },
   })
@@ -49,30 +52,14 @@ export async function getTenantContext(): Promise<TenantContext> {
     redirect('/login')
   }
 
-  const activeMembership = user.memberships[0]
+  const activeMembership = session.tenantId
+    ? user.memberships.find((m) => m.tenantId === session.tenantId)
+    : user.memberships[0]
 
   if (!activeMembership) {
-    // If user is platform admin with no tenant membership, they might be accessing /platform-admin
     if (user.isPlatformAdmin) {
-      // Find default or first active tenant for platform admin operational access if available
-      const firstTenant = await db.tenant.findFirst({
-        where: { status: TenantStatus.ACTIVE },
-        orderBy: { createdAt: 'asc' },
-      })
-
-      if (firstTenant) {
-        return {
-          tenantId: firstTenant.id,
-          tenantName: firstTenant.name,
-          tenantSlug: firstTenant.slug,
-          role: 'ADMIN',
-          userRole: 'ADMIN',
-          userId: user.id,
-          userEmail: user.email,
-          userName: user.name,
-          isPlatformAdmin: true,
-        }
-      }
+      // Isolated to /platform-admin unless explicitly a member of a workspace (UBR-001)
+      throw new Error('Unauthorized: Platform Admin has no active workspace membership.')
     }
 
     throw new Error('Unauthorized: No active business workspace assigned to your account.')
@@ -110,7 +97,7 @@ export async function getTenantContext(): Promise<TenantContext> {
  */
 export async function requireTenantAdmin(): Promise<TenantContext> {
   const context = await getTenantContext()
-  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
+  if (context.role !== 'ADMIN') {
     throw new Error('Unauthorized: Tenant Administrator access required.')
   }
   return context
@@ -140,7 +127,10 @@ export async function requirePlatformAdmin(): Promise<{
     },
   })
 
-  if (!user || !user.isActive || !user.isPlatformAdmin) {
+  if (!user || !user.isActive) {
+    redirect('/login')
+  }
+  if (!user.isPlatformAdmin) {
     redirect('/')
   }
 

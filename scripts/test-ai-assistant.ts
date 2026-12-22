@@ -3,12 +3,15 @@ import { db } from '../lib/db'
 import { getToolByName, getAvailableTools } from '../modules/ai/tools/registry'
 import { askAssistant } from '../modules/ai/service'
 import { AIToolContext } from '../modules/ai/types'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runPhase2Tests() {
+  assertSafeTestDatabase('test-ai-assistant')
   console.log('====================================================')
   console.log('RUNNING AI BUSINESS ASSISTANT: PHASE 2 TEST SUITE')
   console.log('====================================================\n')
 
+  const defaultTenant = await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } })
   const adminUser = await db.user.findFirst({ where: { role: 'ADMIN' } })
   const dataEntryUser = await db.user.findFirst({ where: { role: 'DATA_ENTRY' } })
 
@@ -17,6 +20,7 @@ async function runPhase2Tests() {
     userName: adminUser?.name || 'Test Admin',
     userEmail: adminUser?.email || 'admin@farmsaas.local',
     userRole: 'ADMIN',
+    tenantId: defaultTenant?.id || 'tenant-primary-001',
   }
 
   const dataEntryContext: AIToolContext = {
@@ -24,6 +28,7 @@ async function runPhase2Tests() {
     userName: dataEntryUser?.name || 'Test Staff',
     userEmail: dataEntryUser?.email || 'staff@farmsaas.local',
     userRole: 'DATA_ENTRY',
+    tenantId: defaultTenant?.id || 'tenant-primary-001',
   }
 
   let passedTests = 0

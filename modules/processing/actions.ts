@@ -34,6 +34,18 @@ export type ActionState = {
   processingId?: string
 }
 
+class ProcessingValidationError extends Error {}
+
+function getSafeProcessingError(err: unknown, fallback: string): string {
+  if (err instanceof ProcessingValidationError) {
+    return err.message
+  }
+  if (err instanceof Error && err.message.startsWith('Unauthorized:')) {
+    return err.message
+  }
+  return fallback
+}
+
 async function generateProcessingNumber(tenantId: string): Promise<string> {
   const count = await db.processing.count({ where: { tenantId } })
   const nextNum = count + 1
@@ -127,45 +139,76 @@ export async function createProcessingRunAction(
   try {
     const processingNumber = await generateProcessingNumber(context.tenantId)
     const processingDate = new Date(data.processingDate)
+    const ratePerBag =
+      data.millType === 'EXTERNAL_MILL' && data.processingRatePerBag !== undefined
+        ? Math.round(data.processingRatePerBag * 100) / 100
+        : null
 
-    const run = await db.processing.create({
-      data: {
+    await db.$transaction(async (tx) => {
+      // Lock source raw stock row and verify non-negative availability atomically
+      const lockedStock = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "stocks"
+        WHERE id = ${data.sourceStockId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedStock.length === 0) {
+        throw new ProcessingValidationError('Selected raw stock lot was not found.')
+      }
+
+      const freshStock = await tx.stock.findFirst({
+        where: { id: data.sourceStockId, tenantId: context.tenantId },
+      })
+      if (!freshStock || freshStock.status !== 'RAW') {
+        throw new ProcessingValidationError('Processing can only be started from RAW stock.')
+      }
+      if (data.inputQuantityKg > Number(freshStock.quantityKg)) {
+        throw new ProcessingValidationError(
+          `Input weight (${data.inputQuantityKg} kg) exceeds available raw stock (${Number(freshStock.quantityKg)} kg).`
+        )
+      }
+
+      const run = await tx.processing.create({
+        data: {
+          tenantId: context.tenantId,
+          processingNumber,
+          processingDate,
+          sourceStockId: data.sourceStockId,
+          inputQuantityKg: data.inputQuantityKg,
+          inputEquivalentBags,
+          millType: data.millType,
+          externalMillContactId: data.millType === 'EXTERNAL_MILL' ? resolvedContactId : null,
+          externalMillName: data.millType === 'EXTERNAL_MILL' ? resolvedMillName : null,
+          processingRatePerBag: ratePerBag,
+          processingCost,
+          status: data.status,
+          notes: data.notes || null,
+        },
+      })
+
+      createdId = run.id
+
+      await recordAuditLog({
         tenantId: context.tenantId,
-        processingNumber,
-        processingDate,
-        sourceStockId: data.sourceStockId,
-        inputQuantityKg: data.inputQuantityKg,
-        inputEquivalentBags,
-        millType: data.millType,
-        externalMillContactId: data.millType === 'EXTERNAL_MILL' ? resolvedContactId : null,
-        externalMillName: data.millType === 'EXTERNAL_MILL' ? resolvedMillName : null,
-        processingRatePerBag: data.millType === 'EXTERNAL_MILL' ? data.processingRatePerBag : null,
-        processingCost,
-        status: data.status,
-        notes: data.notes || null,
-      },
-    })
-
-    createdId = run.id
-
-    await recordAuditLog({
-      tenantId: context.tenantId,
-      action: 'PROCESSING_CREATED',
-      entityType: 'PROCESSING',
-      entityId: run.id,
-      entityCode: processingNumber,
-      description: `Processing run ${processingNumber} created with ${data.inputQuantityKg} KG (${inputEquivalentBags} bags) input at ${data.millType}`,
-      afterData: {
-        processingNumber,
-        millType: data.millType,
-        inputQuantityKg: data.inputQuantityKg,
-        status: data.status,
-      },
+        action: 'PROCESSING_CREATED',
+        entityType: 'PROCESSING',
+        entityId: run.id,
+        entityCode: processingNumber,
+        description: `Processing run ${processingNumber} created with ${data.inputQuantityKg} KG (${inputEquivalentBags} bags) input at ${data.millType}`,
+        afterData: {
+          processingNumber,
+          millType: data.millType,
+          inputQuantityKg: data.inputQuantityKg,
+          status: data.status,
+        },
+      }, tx)
     })
   } catch (err) {
     console.error('Failed to create processing run:', err)
     return {
-      error: 'Failed to record processing run. Please check details and try again.',
+      error: getSafeProcessingError(
+        err,
+        'Failed to record processing run. Please check details and try again.'
+      ),
     }
   }
 
@@ -264,7 +307,10 @@ export async function addProcessingOutputAction(
   } catch (err) {
     console.error('Failed to add processing output:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record processing output. Please try again.',
+      error: getSafeProcessingError(
+        err,
+        'Failed to record processing output. Please try again.'
+      ),
     }
   }
 
@@ -278,21 +324,41 @@ export async function deleteProcessingOutputAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
-  const run = await db.processing.findFirst({
-    where: { id: processingId, tenantId: context.tenantId },
-  })
-
-  if (!run || run.status === 'COMPLETED') {
-    return { error: 'Cannot modify outputs of a completed processing run.' }
+  if (!outputId || !processingId) {
+    return { error: 'Output ID and processing ID are required.' }
   }
 
   try {
-    await db.processingOutput.deleteMany({
-      where: { id: outputId, tenantId: context.tenantId },
+    await db.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "processings"
+        WHERE id = ${processingId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (locked.length === 0) {
+        throw new ProcessingValidationError('Processing run not found.')
+      }
+
+      const run = await tx.processing.findFirst({
+        where: { id: processingId, tenantId: context.tenantId },
+        select: { status: true },
+      })
+
+      if (!run || run.status === 'COMPLETED') {
+        throw new ProcessingValidationError('Cannot modify outputs of a completed processing run.')
+      }
+
+      await tx.processingOutput.deleteMany({
+        where: {
+          id: outputId,
+          processingId,
+          tenantId: context.tenantId,
+        },
+      })
     })
   } catch (err) {
     console.error('Failed to delete output:', err)
-    return { error: 'Failed to remove output.' }
+    return { error: getSafeProcessingError(err, 'Failed to remove output.') }
   }
 
   safeRevalidatePath(`/processing/${processingId}`)
@@ -304,8 +370,22 @@ export async function completeProcessingRunAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
+  if (!processingId) {
+    return { error: 'Processing run ID is required.' }
+  }
+
   try {
     await db.$transaction(async (tx) => {
+      // Lock the Processing run first so concurrent completion attempts serialize cleanly
+      const lockedRun = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "processings"
+        WHERE id = ${processingId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedRun.length === 0) {
+        throw new ProcessingValidationError('Processing run not found.')
+      }
+
       const currentRun = await tx.processing.findFirst({
         where: { id: processingId, tenantId: context.tenantId },
         include: {
@@ -315,25 +395,42 @@ export async function completeProcessingRunAction(
       })
 
       if (!currentRun) {
-        throw new Error('Processing run not found.')
+        throw new ProcessingValidationError('Processing run not found.')
       }
 
       if (currentRun.status === 'COMPLETED') {
-        throw new Error('This processing run is already completed.')
+        throw new ProcessingValidationError('This processing run is already completed.')
       }
 
       if (currentRun.outputs.length === 0) {
-        throw new Error('Please record at least one output grade before completing the run.')
+        throw new ProcessingValidationError('Please record at least one output grade before completing the run.')
+      }
+
+      // Lock the source Stock row so concurrent runs or sales cannot interleave
+      const lockedStock = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "stocks"
+        WHERE id = ${currentRun.sourceStockId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedStock.length === 0) {
+        throw new ProcessingValidationError('Source raw stock lot was not found.')
+      }
+
+      // Re-claim run status atomically before mutating stock
+      const claimedRun = await tx.processing.updateMany({
+        where: {
+          id: processingId,
+          tenantId: context.tenantId,
+          status: { not: 'COMPLETED' },
+        },
+        data: { status: 'COMPLETED' },
+      })
+
+      if (claimedRun.count !== 1) {
+        throw new ProcessingValidationError('This processing run is already completed.')
       }
 
       const inputKg = Number(currentRun.inputQuantityKg)
-      const availableKg = Number(currentRun.sourceStock.quantityKg)
-
-      if (inputKg > availableKg) {
-        throw new Error(
-          `Not enough raw stock available in this lot. Available: ${availableKg} kg, Required: ${inputKg} kg.`
-        )
-      }
 
       // 1. Deduct raw stock from source lot atomically (enforcing non-negative stock and concurrency safety)
       const deductionResult = await tx.stock.updateMany({
@@ -348,7 +445,7 @@ export async function completeProcessingRunAction(
       })
 
       if (deductionResult.count === 0) {
-        throw new Error(
+        throw new ProcessingValidationError(
           `Not enough raw stock available in this lot. Another operation may have consumed the stock.`
         )
       }
@@ -417,49 +514,7 @@ export async function completeProcessingRunAction(
         }
       }
 
-      // 3. Mark processing run COMPLETED
-      await tx.processing.update({
-        where: { id: processingId },
-        data: { status: 'COMPLETED' },
-      })
-
-      // 4. If EXTERNAL mill and has processingCost > 0: auto-create PAY_SUPPLIER task
-      if (
-        currentRun.millType === 'EXTERNAL_MILL' &&
-        currentRun.processingCost &&
-        Number(currentRun.processingCost) > 0
-      ) {
-        const cost = Number(currentRun.processingCost)
-        const millName = currentRun.externalMillName || 'External Mill'
-        const dueDate = new Date()
-        dueDate.setDate(dueDate.getDate() + 7)
-
-        // Check if task already exists
-        const existingTask = await tx.task.findFirst({
-          where: {
-            tenantId: context.tenantId,
-            taskType: 'PAY_SUPPLIER',
-            title: { contains: currentRun.processingNumber },
-          },
-        })
-
-        if (!existingTask) {
-          await tx.task.create({
-            data: {
-              tenantId: context.tenantId,
-              title: `Pay milling fee ₹${cost.toLocaleString('en-IN')} to ${millName} (${currentRun.processingNumber})`,
-              description: `Milling charges for ${currentRun.inputEquivalentBags} bags processed at ${millName}`,
-              taskType: 'PAY_SUPPLIER',
-              dueDate,
-              priority: 'HIGH',
-              status: 'PENDING',
-              relatedContactId: currentRun.externalMillContactId || null,
-              notes: `External milling run ${currentRun.processingNumber} completed on ${new Date().toLocaleDateString('en-IN')}`,
-            },
-          })
-        }
-      }
-
+      // 3. Audit Log
       await recordAuditLog({
         tenantId: context.tenantId,
         action: 'STATUS_CHANGED',

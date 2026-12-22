@@ -4,10 +4,12 @@
  */
 import { PrismaClient, TenantStatus } from '@prisma/client'
 import assert from 'assert'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 const prisma = new PrismaClient()
 
 async function runIsolationTest() {
+  assertSafeTestDatabase('test-multi-tenancy-isolation')
   console.log('\n======================================================')
   console.log('  RUNNING MULTI-TENANCY DATA ISOLATION TEST SUITE')
   console.log('======================================================\n')

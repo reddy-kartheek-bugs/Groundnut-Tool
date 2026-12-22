@@ -35,7 +35,7 @@ export interface AIToolContext {
   userName: string
   userEmail: string
   userRole: 'ADMIN' | 'DATA_ENTRY'
-  tenantId?: string
+  tenantId: string
   tenantName?: string
 }
 

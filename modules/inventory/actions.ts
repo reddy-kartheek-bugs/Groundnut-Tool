@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   createStorageLocationSchema,
@@ -13,6 +13,18 @@ import {
   calculateEquivalentBags,
 } from './rules'
 import { getReferenceBagWeights } from '../settings/queries'
+
+class InventoryValidationError extends Error {}
+
+function getSafeInventoryError(err: unknown, fallback: string): string {
+  if (err instanceof InventoryValidationError) {
+    return err.message
+  }
+  if (err instanceof Error && err.message.startsWith('Unauthorized:')) {
+    return err.message
+  }
+  return fallback
+}
 
 export type ActionState = {
   error?: string
@@ -94,29 +106,39 @@ export async function recordStockMovementAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
+      // Lock source stock lot for update to serialize concurrent moves/sales
+      const lockedSource = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "stocks"
+        WHERE id = ${stockId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedSource.length === 0) {
+        throw new InventoryValidationError('Selected stock lot not found in your business.')
+      }
+
       const sourceStock = await tx.stock.findFirst({
         where: { id: stockId, tenantId: context.tenantId },
         include: { storageLocation: true },
       })
 
       if (!sourceStock) {
-        throw new Error('Selected stock lot not found in your business.')
+        throw new InventoryValidationError('Selected stock lot not found in your business.')
       }
 
       if (sourceStock.storageLocationId === destinationLocationId) {
-        throw new Error('Source and destination storage rooms cannot be identical.')
+        throw new InventoryValidationError('Source and destination storage rooms cannot be identical.')
       }
 
       const destLocation = await tx.storageLocation.findFirst({
         where: { id: destinationLocationId, tenantId: context.tenantId },
       })
       if (!destLocation) {
-        throw new Error('Destination storage room not found in your business.')
+        throw new InventoryValidationError('Destination storage room not found in your business.')
       }
 
       const availableKg = Number(sourceStock.quantityKg)
       if (quantityKg > availableKg) {
-        throw new Error(
+        throw new InventoryValidationError(
           `Insufficient stock in ${sourceStock.storageLocation.name}. Available: ${availableKg.toLocaleString('en-IN')} kg, Requested: ${quantityKg.toLocaleString('en-IN')} kg.`
         )
       }
@@ -134,7 +156,7 @@ export async function recordStockMovementAction(
       })
 
       if (decrementResult.count === 0) {
-        throw new Error('Stock transfer failed due to concurrent modification. Please retry.')
+        throw new InventoryValidationError('Stock transfer failed due to concurrent modification. Please retry.')
       }
 
       const refWeight = Number(
@@ -150,7 +172,7 @@ export async function recordStockMovementAction(
         data: { equivalentBags: updatedSourceBags },
       })
 
-      // Find or create matching stock row at destination
+      // Find or create matching stock row at destination (lock if existing)
       const destExisting = await tx.stock.findFirst({
         where: {
           tenantId: context.tenantId,
@@ -165,14 +187,24 @@ export async function recordStockMovementAction(
       const movedBags = calculateEquivalentBags(quantityKg, refWeight)
 
       if (destExisting) {
-        const newDestKg = Number(destExisting.quantityKg) + quantityKg
-        const newDestBags = calculateEquivalentBags(newDestKg, refWeight)
+        await tx.$queryRaw`
+          SELECT id FROM "stocks"
+          WHERE id = ${destExisting.id} AND tenant_id = ${context.tenantId}
+          FOR UPDATE
+        `
         await tx.stock.update({
           where: { id: destExisting.id },
           data: {
-            quantityKg: newDestKg,
-            equivalentBags: newDestBags,
-            referenceBagWeightKg: refWeight,
+            quantityKg: { increment: quantityKg },
+          },
+        })
+        const refreshedDest = await tx.stock.findUniqueOrThrow({ where: { id: destExisting.id } })
+        const destRefWeight = Number(refreshedDest.referenceBagWeightKg || refWeight)
+        await tx.stock.update({
+          where: { id: destExisting.id },
+          data: {
+            equivalentBags: calculateEquivalentBags(Number(refreshedDest.quantityKg), destRefWeight),
+            referenceBagWeightKg: destRefWeight,
           },
         })
       } else {
@@ -235,8 +267,7 @@ export async function recordStockMovementAction(
     revalidatePath('/stock')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to record stock movement.'
-    return { error: message }
+    return { error: getSafeInventoryError(err, 'Failed to record stock movement.') }
   }
 }
 
@@ -244,10 +275,7 @@ export async function adjustStockAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const context = await getTenantContext()
-  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
-    throw new Error('Unauthorized: Admin access required.')
-  }
+  const context = await requireTenantAdmin()
 
   const rawData = {
     stockId: (formData.get('stockId') as string) || '',
@@ -267,13 +295,22 @@ export async function adjustStockAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
+      const lockedStock = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "stocks"
+        WHERE id = ${stockId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedStock.length === 0) {
+        throw new InventoryValidationError('Stock lot not found in your business.')
+      }
+
       const stock = await tx.stock.findFirst({
         where: { id: stockId, tenantId: context.tenantId },
         include: { storageLocation: true },
       })
 
       if (!stock) {
-        throw new Error('Stock lot not found in your business.')
+        throw new InventoryValidationError('Stock lot not found in your business.')
       }
 
       const refWeight = Number(
@@ -285,7 +322,7 @@ export async function adjustStockAction(
       if (adjustmentType === 'DECREASE') {
         const availableKg = Number(stock.quantityKg)
         if (quantityKg > availableKg) {
-          throw new Error(
+          throw new InventoryValidationError(
             `Adjustment would cause negative inventory in ${stock.storageLocation.name}. Current: ${availableKg} kg, Decrement: ${quantityKg} kg.`
           )
         }
@@ -302,7 +339,7 @@ export async function adjustStockAction(
         })
 
         if (res.count === 0) {
-          throw new Error('Stock adjustment failed due to concurrent modification.')
+          throw new InventoryValidationError('Stock adjustment failed due to concurrent modification.')
         }
       } else {
         await tx.stock.update({
@@ -358,8 +395,7 @@ export async function adjustStockAction(
     revalidatePath('/stock')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to adjust stock.'
-    return { error: message }
+    return { error: getSafeInventoryError(err, 'Failed to adjust stock.') }
   }
 }
 
@@ -367,10 +403,7 @@ export async function recordMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const context = await getTenantContext()
-  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
-    throw new Error('Unauthorized: Admin access required.')
-  }
+  const context = await requireTenantAdmin()
 
   const rawData = {
     variety: (formData.get('variety') as string) || '',
@@ -432,8 +465,7 @@ export async function recordMarketPriceAction(
     revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to record market price.'
-    return { error: message }
+    return { error: getSafeInventoryError(err, 'Failed to record market price.') }
   }
 }
 
@@ -441,10 +473,7 @@ export async function updateMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const context = await getTenantContext()
-  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
-    throw new Error('Unauthorized: Admin access required.')
-  }
+  const context = await requireTenantAdmin()
 
   const rawData = {
     id: (formData.get('id') as string) || '',
@@ -516,8 +545,7 @@ export async function updateMarketPriceAction(
     revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to update market price.'
-    return { error: message }
+    return { error: getSafeInventoryError(err, 'Failed to update market price.') }
   }
 }
 
@@ -525,10 +553,7 @@ export async function deleteMarketPriceAction(
   prevState: ActionState | null,
   formData: FormData
 ): Promise<ActionState> {
-  const context = await getTenantContext()
-  if (context.role !== 'ADMIN' && !context.isPlatformAdmin) {
-    throw new Error('Unauthorized: Admin access required.')
-  }
+  const context = await requireTenantAdmin()
 
   const id = formData.get('id') as string
   if (!id) {
@@ -565,7 +590,6 @@ export async function deleteMarketPriceAction(
     revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to delete market price.'
-    return { error: message }
+    return { error: getSafeInventoryError(err, 'Failed to delete market price.') }
   }
 }

@@ -61,7 +61,7 @@ export const getTasksDueTool: AIToolDefinition<GetTasksDueInput> = {
       console.error('[getTasksDueTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve tasks.',
+        error: 'Failed to retrieve tasks.',
       }
     }
   },

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
+import { recordAuditLog } from '@/modules/audit/service'
 import {
   createFollowUpTaskSchema,
   updateFollowUpDateSchema,
@@ -36,29 +37,56 @@ export async function updatePromisedDateAction(
     ? new Date(promisedPaymentDate)
     : null
 
+  if (dateVal && Number.isNaN(dateVal.getTime())) {
+    return { error: 'Invalid promised payment date.' }
+  }
+
   try {
+    let updatedCount = 0
+
     if (targetType === 'CONTACT') {
-      await db.contact.updateMany({
+      const res = await db.contact.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'SALE') {
-      await db.sale.updateMany({
+      const res = await db.sale.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'PURCHASE') {
-      await db.purchase.updateMany({
+      const res = await db.purchase.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { promisedPaymentDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'EXPENSE') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db as any).expense.updateMany({
+      const res = await (db as any).expense.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { dueDate: dateVal },
       })
+      updatedCount = res.count
     }
+
+    if (updatedCount === 0) {
+      return { error: 'Target record not found in your business.' }
+    }
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'UPDATE',
+      entityType: targetType,
+      entityId: targetId,
+      description: `Promised payment date ${dateVal ? `set to ${dateVal.toISOString().split('T')[0]}` : 'cleared'} (${targetType})`,
+      afterData: {
+        targetType,
+        targetId,
+        promisedPaymentDate: dateVal ? dateVal.toISOString() : null,
+      },
+    })
 
     revalidatePath('/')
     revalidatePath('/money')
@@ -96,29 +124,56 @@ export async function updateFollowUpDateAction(
     ? new Date(nextFollowUpDate)
     : null
 
+  if (dateVal && Number.isNaN(dateVal.getTime())) {
+    return { error: 'Invalid follow-up date.' }
+  }
+
   try {
+    let updatedCount = 0
+
     if (targetType === 'CONTACT') {
-      await db.contact.updateMany({
+      const res = await db.contact.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'SALE') {
-      await db.sale.updateMany({
+      const res = await db.sale.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'PURCHASE') {
-      await db.purchase.updateMany({
+      const res = await db.purchase.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
+      updatedCount = res.count
     } else if (targetType === 'EXPENSE') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (db as any).expense.updateMany({
+      const res = await (db as any).expense.updateMany({
         where: { id: targetId, tenantId: context.tenantId },
         data: { nextFollowUpDate: dateVal },
       })
+      updatedCount = res.count
     }
+
+    if (updatedCount === 0) {
+      return { error: 'Target record not found in your business.' }
+    }
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'UPDATE',
+      entityType: targetType,
+      entityId: targetId,
+      description: `Follow-up date ${dateVal ? `set to ${dateVal.toISOString().split('T')[0]}` : 'cleared'} (${targetType})`,
+      afterData: {
+        targetType,
+        targetId,
+        nextFollowUpDate: dateVal ? dateVal.toISOString() : null,
+      },
+    })
 
     revalidatePath('/')
     revalidatePath('/money')
@@ -166,6 +221,9 @@ export async function createFollowUpTaskAction(
 
   try {
     const taskDueDate = new Date(dueDate)
+    if (Number.isNaN(taskDueDate.getTime())) {
+      return { error: 'Invalid task due date.' }
+    }
 
     await assertTenantOwnership(context.tenantId, {
       contactId: relatedContactId,
@@ -216,6 +274,25 @@ export async function createFollowUpTaskAction(
       })
     }
 
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'CREATE',
+      entityType: 'TASK',
+      entityId: task.id,
+      entityCode: title,
+      description: `Follow-up task scheduled: ${title}`,
+      afterData: {
+        title,
+        dueDate: taskDueDate.toISOString(),
+        priority,
+        taskType,
+        relatedContactId: relatedContactId || null,
+        relatedSaleId: relatedSaleId || null,
+        relatedPurchaseId: relatedPurchaseId || null,
+        relatedExpenseId: relatedExpenseId || null,
+      },
+    })
+
     revalidatePath('/')
     revalidatePath('/tasks')
     revalidatePath('/calendar')
@@ -229,6 +306,11 @@ export async function createFollowUpTaskAction(
     return { success: true, taskId: task.id }
   } catch (err) {
     console.error('Failed to create follow-up task:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to create follow-up task. Please try again.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? 'Unauthorized: You do not have access to this record.'
+          : 'Failed to create follow-up task. Please try again.',
+    }
   }
 }

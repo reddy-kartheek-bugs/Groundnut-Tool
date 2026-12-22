@@ -9,23 +9,38 @@ export const EXPENSE_CATEGORIES = [
   'OTHER',
 ] as const
 
+const validDateString = z
+  .string()
+  .trim()
+  .min(1, 'Date is required.')
+  .refine((val) => !Number.isNaN(new Date(val).getTime()), 'Please provide a valid date.')
+
 export const createExpenseSchema = z
   .object({
-    expenseDate: z.string().min(1, 'Expense date is required.'),
+    expenseDate: validDateString,
     category: z.enum(EXPENSE_CATEGORIES, {
       message: 'Please select a valid expense category.',
     }),
-    description: z.string().trim().min(1, 'Description is required.'),
-    amount: z.coerce.number().positive('Expense amount must be greater than 0.'),
-    initialPayment: z.coerce.number().min(0, 'Payment amount cannot be negative.').default(0),
+    description: z.string().trim().min(1, 'Description is required.').max(500),
+    amount: z.coerce
+      .number()
+      .finite('Expense amount must be a valid number.')
+      .positive('Expense amount must be greater than 0.')
+      .max(100_000_000, 'Expense amount exceeds maximum allowed limit.'),
+    initialPayment: z.coerce
+      .number()
+      .finite('Payment amount must be a valid number.')
+      .min(0, 'Payment amount cannot be negative.')
+      .max(100_000_000, 'Payment amount exceeds maximum allowed limit.')
+      .default(0),
     paymentMethod: z
       .enum(['CASH', 'UPI', 'BANK_TRANSFER'], {
         message: 'Payment method must be CASH, UPI, or BANK_TRANSFER.',
       })
       .optional()
       .nullable(),
-    reference: z.string().trim().optional().nullable(),
-    notes: z.string().trim().optional().nullable(),
+    reference: z.string().trim().max(200).optional().nullable(),
+    notes: z.string().trim().max(1000).optional().nullable(),
     procurementTripId: z.string().trim().optional().nullable(),
     workerId: z.string().trim().optional().nullable(),
   })
@@ -57,14 +72,18 @@ export const createExpenseSchema = z
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>
 
 export const recordExpensePaymentSchema = z.object({
-  expenseId: z.string().min(1, 'Expense ID is required.'),
-  amount: z.coerce.number().positive('Payment amount must be greater than 0.'),
-  paymentDate: z.string().min(1, 'Payment date is required.'),
+  expenseId: z.string().trim().min(1, 'Expense ID is required.'),
+  amount: z.coerce
+    .number()
+    .finite('Payment amount must be a valid number.')
+    .positive('Payment amount must be greater than 0.')
+    .max(100_000_000, 'Payment amount exceeds maximum allowed limit.'),
+  paymentDate: validDateString,
   paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER'], {
     message: 'Payment method must be CASH, UPI, or BANK_TRANSFER.',
   }),
-  reference: z.string().trim().optional().nullable(),
-  notes: z.string().trim().optional().nullable(),
+  reference: z.string().trim().max(200).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 })
 
 export type RecordExpensePaymentInput = z.infer<typeof recordExpensePaymentSchema>

@@ -128,13 +128,16 @@ export async function executeAITool(
     }
   } catch (error) {
     console.error(`[executeAITool] Error executing ${toolName}:`, error)
-    const errorMsg = error instanceof Error ? error.message : 'Tool execution failed.'
+    const rawMsg = error instanceof Error ? error.message : 'Tool execution failed.'
+    const safeMsg = /unauthorized/i.test(rawMsg)
+      ? rawMsg
+      : 'Failed to retrieve requested business data.'
     return {
-      result: { success: false, error: errorMsg },
+      result: { success: false, error: safeMsg },
       record: {
         toolName,
         args: parseResult.data as Record<string, unknown>,
-        error: errorMsg,
+        error: safeMsg,
       },
     }
   }

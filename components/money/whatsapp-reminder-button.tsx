@@ -63,7 +63,7 @@ export function WhatsAppReminderButton({
       )
 
       const url = getWhatsAppShareUrl(contactPhone, message)
-      window.open(url, '_blank')
+      window.open(url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       console.error('Failed to send reminder via WhatsApp:', err)
     } finally {

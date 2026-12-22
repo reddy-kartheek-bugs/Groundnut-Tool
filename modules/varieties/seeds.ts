@@ -77,17 +77,20 @@ export const STANDARD_VARIETIES = [
  * Ensures default varieties exist for the specified tenant,
  * and automatically backfills any distinct historical varieties found in purchases or stock.
  */
-export async function ensureDefaultVarieties(tenantId?: string | null) {
+export async function ensureDefaultVarieties(tenantId: string) {
+  if (!tenantId || !tenantId.trim()) {
+    throw new Error('tenantId is required to seed varieties.')
+  }
   try {
     const existingCount = await db.variety.count({
-      where: tenantId ? { tenantId } : {},
+      where: { tenantId },
     })
 
     if (existingCount === 0) {
       for (const item of STANDARD_VARIETIES) {
         await db.variety.create({
           data: {
-            tenantId: tenantId || null,
+            tenantId,
             name: item.name,
             code: item.code,
             description: item.description,
@@ -99,15 +102,15 @@ export async function ensureDefaultVarieties(tenantId?: string | null) {
       }
     }
 
-    // Historical sync: find any custom varieties previously typed into purchases/stocks
+    // Historical sync: find any custom varieties previously typed into purchases/stocks for THIS tenant
     const [historicalPurchases, historicalStocks] = await Promise.all([
       db.purchase.findMany({
-        where: tenantId ? { tenantId } : {},
+        where: { tenantId },
         select: { variety: true },
         distinct: ['variety'],
       }),
       db.stock.findMany({
-        where: tenantId ? { tenantId } : {},
+        where: { tenantId },
         select: { variety: true },
         distinct: ['variety'],
       }),
@@ -123,7 +126,7 @@ export async function ensureDefaultVarieties(tenantId?: string | null) {
 
     if (historicalNames.size > 0) {
       const existingVarieties = await db.variety.findMany({
-        where: tenantId ? { tenantId } : {},
+        where: { tenantId },
         select: { name: true },
       })
       const existingNameSet = new Set(existingVarieties.map((v) => v.name.toLowerCase().trim()))
@@ -132,7 +135,7 @@ export async function ensureDefaultVarieties(tenantId?: string | null) {
         if (!existingNameSet.has(hName.toLowerCase())) {
           await db.variety.create({
             data: {
-              tenantId: tenantId || null,
+              tenantId,
               name: hName,
               code: hName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10).toUpperCase() || null,
               description: 'Historical variety from previous purchases/stock',

@@ -87,9 +87,10 @@ export const getExpenseSummaryTool: AIToolDefinition<GetExpenseSummaryInput> = {
         },
       }
     } catch (error) {
+      console.error('[getExpenseSummaryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve expense summary: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve expense summary.',
       }
     }
   },

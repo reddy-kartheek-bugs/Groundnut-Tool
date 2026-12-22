@@ -385,8 +385,8 @@ ${d.financials?.processingCost ? `- Milling Fee / Cost: ₹${d.financials.proces
 export async function askAssistant(params: AskAssistantParams): Promise<AskAssistantResult> {
   const { messages, userMessage, context } = params
 
-  // 1. Rate Limiting Check: 15 AI requests per minute per user (protects Gemini free tier 15 RPM)
-  const rateLimitKey = `ai_user_${context.userId}`
+  // 1. Rate Limiting Check: 15 AI requests per minute per tenant + user
+  const rateLimitKey = `ai_user_${context.tenantId}_${context.userId}`
   const limitStatus = checkRateLimit(rateLimitKey, {
     maxAttempts: 15,
     windowMs: 60 * 1000,

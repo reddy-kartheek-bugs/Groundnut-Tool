@@ -9,8 +9,10 @@ import {
   getProcurementTripById,
   getFarmersProcurementDirectory,
 } from '../modules/procurement/queries'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runTests() {
+  assertSafeTestDatabase('test-procurement-intelligence')
   console.log('--- STARTING PROCUREMENT INTELLIGENCE VERIFICATION TESTS ---')
 
   let passed = 0
@@ -48,9 +50,14 @@ async function runTests() {
   let testExpenseId = ''
 
   try {
+    const tenant = await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } })
+    if (!tenant) throw new Error('No tenant found in test DB')
+    const tenantId = tenant.id
+
     // Create test farmer contact
     const testFarmer = await db.contact.create({
       data: {
+        tenantId,
         name: `Farmer Sreenivasulu ${testSuffix}`,
         phone: '9848011223',
         location: 'Kadiri',
@@ -61,12 +68,13 @@ async function runTests() {
     testContactId = testFarmer.id
 
     // Get a storage location
-    const godown = await db.storageLocation.findFirst()
+    const godown = await db.storageLocation.findFirst({ where: { tenantId } })
     if (!godown) throw new Error('No storage location found in DB')
 
     // Create a procurement trip
     const testTrip = await db.procurementTrip.create({
       data: {
+        tenantId,
         tripNumber: `TRIP-TEST-${Date.now().toString().slice(-4)}`,
         tripDate: new Date(),
         village: `Kadiri Mandi ${testSuffix}`,
@@ -82,6 +90,7 @@ async function runTests() {
     // Create Purchase 1: with 100g sample test (100g sample, 71.5g kernel = 71.5%), linked to trip & village
     const p1 = await db.purchase.create({
       data: {
+        tenantId,
         purchaseNumber: `PUR-TEST-1-${Date.now().toString().slice(-4)}`,
         purchaseDate: new Date(),
         supplierId: testFarmer.id,
@@ -110,6 +119,7 @@ async function runTests() {
     // Create Purchase 2: WITHOUT sample testing (explicitly sampleTested = false, null grams), unassigned village
     const p2 = await db.purchase.create({
       data: {
+        tenantId,
         purchaseNumber: `PUR-TEST-2-${Date.now().toString().slice(-4)}`,
         purchaseDate: new Date(),
         supplierId: testFarmer.id,
@@ -139,6 +149,7 @@ async function runTests() {
     // Create a trip expense (Transport: ₹6,000)
     const exp = await db.expense.create({
       data: {
+        tenantId,
         expenseDate: new Date(),
         category: 'TRANSPORT',
         description: 'Lorry transport hire from Kadiri Mandi',

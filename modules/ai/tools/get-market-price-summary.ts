@@ -134,9 +134,10 @@ export const getMarketPriceSummaryTool: AIToolDefinition<GetMarketPriceSummaryIn
         },
       }
     } catch (error) {
+      console.error('[getMarketPriceSummaryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve market price summary: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve market price summary.',
       }
     }
   },

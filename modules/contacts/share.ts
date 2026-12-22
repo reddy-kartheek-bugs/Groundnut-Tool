@@ -1,33 +1,39 @@
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
-import { getTenantContext } from '@/lib/tenant'
+import { requireTenantAdmin } from '@/lib/tenant'
 import { randomBytes } from 'crypto'
 import { revalidatePath } from 'next/cache'
+import { TenantStatus } from '@prisma/client'
 
 /**
- * Retrieves existing share token or generates a new 24-char crypto token for a contact.
+ * Retrieves existing valid share token or generates a new 32-char crypto token for a contact.
+ * Restricted to Workspace Administrators (UBR-005).
  */
 export async function getOrCreateContactShareToken(contactId: string): Promise<string> {
-  const { tenantId } = await getTenantContext()
-  await requireAuth()
+  const { tenantId } = await requireTenantAdmin()
 
   const contact = await db.contact.findFirst({
     where: { id: contactId, tenantId },
-    select: { id: true, shareToken: true },
+    select: { id: true, shareToken: true, shareTokenCreatedAt: true },
   })
 
   if (!contact) {
     throw new Error('Contact not found')
   }
 
-  if (contact.shareToken) {
+  const maxAgeMs = 90 * 24 * 60 * 60 * 1000
+  const isTokenValid =
+    Boolean(contact.shareToken) &&
+    Boolean(contact.shareTokenCreatedAt) &&
+    Date.now() - new Date(contact.shareTokenCreatedAt!).getTime() <= maxAgeMs
+
+  if (isTokenValid && contact.shareToken) {
     return contact.shareToken
   }
 
   const newToken = randomBytes(16).toString('hex')
 
-  await db.contact.update({
-    where: { id: contact.id },
+  await db.contact.updateMany({
+    where: { id: contact.id, tenantId },
     data: {
       shareToken: newToken,
       shareTokenCreatedAt: new Date(),
@@ -39,10 +45,10 @@ export async function getOrCreateContactShareToken(contactId: string): Promise<s
 
 /**
  * Regenerates / revokes previous share token for a contact.
+ * Restricted to Workspace Administrators (UBR-005).
  */
 export async function rotateContactShareTokenAction(contactId: string) {
-  const { tenantId } = await getTenantContext()
-  await requireAuth()
+  const { tenantId } = await requireTenantAdmin()
 
   const contact = await db.contact.findFirst({
     where: { id: contactId, tenantId },
@@ -54,8 +60,8 @@ export async function rotateContactShareTokenAction(contactId: string) {
 
   const newToken = randomBytes(16).toString('hex')
 
-  await db.contact.update({
-    where: { id: contact.id },
+  await db.contact.updateMany({
+    where: { id: contact.id, tenantId },
     data: {
       shareToken: newToken,
       shareTokenCreatedAt: new Date(),
@@ -106,20 +112,25 @@ export interface PublicStatementData {
   }
   ledger: StatementLedgerEntry[]
   isCustomerView: boolean
+  isCombinedView?: boolean
+  netBalanceDirection?: 'RECEIVABLE' | 'PAYABLE'
 }
 
 /**
  * Fetches secure, read-only public statement data for a contact using their public share token.
- * Excludes sensitive tenant cost, profit, and internal notes.
+ * Enforces active tenant status, mandatory 90-day token expiry, and excludes internal payment notes.
  */
 export async function getPublicStatementData(token: string): Promise<PublicStatementData | null> {
-  if (!token || token.trim().length === 0) return null
+  const normalizedToken = (token || '').trim()
+  if (!normalizedToken || normalizedToken.length < 16) return null
 
   const contact = await db.contact.findUnique({
-    where: { shareToken: token },
+    where: { shareToken: normalizedToken },
     include: {
       tenant: {
         select: {
+          id: true,
+          status: true,
           name: true,
           phone: true,
           upiId: true,
@@ -129,27 +140,34 @@ export async function getPublicStatementData(token: string): Promise<PublicState
     },
   })
 
-  if (!contact || !contact.tenant) {
+  if (!contact || !contact.tenant || !contact.tenantId) {
     return null
   }
 
-  // Token Expiration Guard: Enforce 90-day validity window for public statements (SEC-10)
-  if (contact.shareTokenCreatedAt) {
-    const maxAgeMs = 90 * 24 * 60 * 60 * 1000
-    const tokenAgeMs = Date.now() - new Date(contact.shareTokenCreatedAt).getTime()
-    if (tokenAgeMs > maxAgeMs) {
-      return null
-    }
+  // Only serve public passbooks for active business tenants
+  if (contact.tenant.status !== TenantStatus.ACTIVE) {
+    return null
   }
 
-  const isCustomer = contact.contactType === 'CUSTOMER' || contact.contactType === 'BOTH'
-  const isFarmer = contact.contactType === 'FARMER' || contact.contactType === 'BROKER'
+  // Require an explicit token creation timestamp and enforce 90-day expiration
+  if (!contact.shareTokenCreatedAt) {
+    return null
+  }
+  const maxAgeMs = 90 * 24 * 60 * 60 * 1000
+  const tokenAgeMs = Date.now() - new Date(contact.shareTokenCreatedAt).getTime()
+  if (tokenAgeMs > maxAgeMs) {
+    return null
+  }
 
-  // Fetch relevant transactions based on whether party is a customer or supplier/farmer
+  const tenantId = contact.tenantId
+  const supportsCustomer = ['CUSTOMER', 'BOTH', 'TRADER'].includes(contact.contactType)
+  const supportsSupplier = ['FARMER', 'BROKER', 'BOTH', 'TRADER'].includes(contact.contactType)
+
+  // Fetch tenant-scoped transactions
   const [sales, purchases, purchasePayments, salePayments] = await Promise.all([
-    isCustomer
+    supportsCustomer
       ? db.sale.findMany({
-          where: { customerId: contact.id },
+          where: { customerId: contact.id, tenantId },
           include: {
             items: true,
             returns: true,
@@ -158,28 +176,33 @@ export async function getPublicStatementData(token: string): Promise<PublicState
           orderBy: { saleDate: 'asc' },
         })
       : Promise.resolve([]),
-    isFarmer
+    supportsSupplier
       ? db.purchase.findMany({
-          where: { supplierId: contact.id },
+          where: { supplierId: contact.id, tenantId },
           include: {
             payments: { orderBy: { paymentDate: 'asc' } },
           },
           orderBy: { purchaseDate: 'asc' },
         })
       : Promise.resolve([]),
-    isFarmer
+    supportsSupplier
       ? db.purchasePayment.findMany({
-          where: { purchase: { supplierId: contact.id } },
+          where: { tenantId, purchase: { supplierId: contact.id, tenantId } },
           orderBy: { paymentDate: 'asc' },
         })
       : Promise.resolve([]),
-    isCustomer
+    supportsCustomer
       ? db.salePayment.findMany({
-          where: { sale: { customerId: contact.id } },
+          where: { tenantId, sale: { customerId: contact.id, tenantId } },
           orderBy: { paymentDate: 'asc' },
         })
       : Promise.resolve([]),
   ])
+
+  const hasSales = sales.length > 0
+  const hasPurchases = purchases.length > 0
+  const isCombinedView = supportsCustomer && supportsSupplier && (hasSales && hasPurchases)
+  const isCustomerView = supportsCustomer && (!supportsSupplier || hasSales)
 
   const ledger: StatementLedgerEntry[] = []
   let totalBilledOrSupplied = 0
@@ -188,8 +211,102 @@ export async function getPublicStatementData(token: string): Promise<PublicState
   let totalWeightKg = 0
   let totalBags = 0
 
-  if (isCustomer) {
-    // 1. Add all sales
+  if (isCombinedView) {
+    // Combined trading ledger (Sales increase counterparty balance; Purchases decrease/offset it)
+    for (const sale of sales) {
+      const grossAmount = sale.items.reduce((s, it) => s + Number(it.amount), 0)
+      const saleKg = sale.items.reduce((s, it) => s + Number(it.quantityKg), 0)
+      const saleBags = sale.items.reduce((s, it) => s + Number(it.equivalentBags), 0)
+
+      totalBilledOrSupplied += grossAmount
+      totalWeightKg += saleKg
+      totalBags += saleBags
+
+      ledger.push({
+        id: `sale-${sale.id}`,
+        date: sale.saleDate.toISOString(),
+        type: 'SALE',
+        reference: sale.saleNumber,
+        description: `Sale of ${sale.items.map((i) => `${i.quality} (${i.sizeGrade})`).join(', ')}`,
+        weightKg: saleKg,
+        equivalentBags: saleBags,
+        ratePerBag: sale.items[0]?.ratePerBag ? Number(sale.items[0].ratePerBag) : undefined,
+        debit: grossAmount,
+        credit: 0,
+        runningBalance: 0,
+      })
+
+      for (const ret of sale.returns) {
+        const retAmount = Number(ret.deductedAmount)
+        totalReturnsDeducted += retAmount
+        ledger.push({
+          id: `ret-${ret.id}`,
+          date: ret.createdAt.toISOString(),
+          type: 'SALE_RETURN',
+          reference: ret.returnNumber,
+          description: `Return deduction: ${ret.quality} (${ret.sizeGrade})`,
+          weightKg: Number(ret.quantityKg),
+          equivalentBags: Number(ret.equivalentBags),
+          ratePerBag: Number(ret.ratePerBag),
+          debit: 0,
+          credit: retAmount,
+          runningBalance: 0,
+        })
+      }
+    }
+
+    for (const pay of salePayments) {
+      const payAmount = Number(pay.amount)
+      totalPaid += payAmount
+      ledger.push({
+        id: `spay-${pay.id}`,
+        date: pay.paymentDate.toISOString(),
+        type: 'PAYMENT',
+        reference: `Receipt (${pay.paymentMethod})`,
+        description: `Payment received (${pay.paymentMethod})`,
+        debit: 0,
+        credit: payAmount,
+        runningBalance: 0,
+      })
+    }
+
+    for (const purchase of purchases) {
+      const purAmount = Number(purchase.totalAmount)
+      const purKg = Number(purchase.totalWeightKg)
+      const purBags = Number(purchase.equivalentBags)
+      totalWeightKg += purKg
+      totalBags += purBags
+
+      ledger.push({
+        id: `pur-${purchase.id}`,
+        date: purchase.purchaseDate.toISOString(),
+        type: 'PURCHASE',
+        reference: purchase.purchaseNumber,
+        description: `Supplied ${purchase.variety}${purchase.quality ? ` (${purchase.quality})` : ''} Groundnuts`,
+        weightKg: purKg,
+        equivalentBags: purBags,
+        ratePerBag: Number(purchase.ratePerBag),
+        debit: 0,
+        credit: purAmount,
+        runningBalance: 0,
+      })
+    }
+
+    for (const pay of purchasePayments) {
+      const payAmount = Number(pay.amount)
+      ledger.push({
+        id: `ppay-${pay.id}`,
+        date: pay.paymentDate.toISOString(),
+        type: 'PAYMENT',
+        reference: `Payout (${pay.paymentMethod})`,
+        description: `Payment made to party (${pay.paymentMethod})`,
+        debit: payAmount,
+        credit: 0,
+        runningBalance: 0,
+      })
+    }
+  } else if (isCustomerView) {
+    // Customer-side view
     for (const sale of sales) {
       const grossAmount = sale.items.reduce((s, it) => s + Number(it.amount), 0)
       const saleKg = sale.items.reduce((s, it) => s + Number(it.quantityKg), 0)
@@ -233,7 +350,7 @@ export async function getPublicStatementData(token: string): Promise<PublicState
       }
     }
 
-    // 2. Add customer payments
+    // 2. Add customer payments (strictly omit internal staff notes)
     for (const pay of salePayments) {
       const payAmount = Number(pay.amount)
       totalPaid += payAmount
@@ -241,7 +358,7 @@ export async function getPublicStatementData(token: string): Promise<PublicState
         id: `pay-${pay.id}`,
         date: pay.paymentDate.toISOString(),
         type: 'PAYMENT',
-        reference: pay.notes || 'PAYMENT',
+        reference: pay.paymentMethod || 'PAYMENT',
         description: `Payment received (${pay.paymentMethod})`,
         debit: 0,
         credit: payAmount,
@@ -274,6 +391,7 @@ export async function getPublicStatementData(token: string): Promise<PublicState
       })
     }
 
+    // Strictly omit internal staff notes on public passbooks
     for (const pay of purchasePayments) {
       const payAmount = Number(pay.amount)
       totalPaid += payAmount
@@ -281,8 +399,8 @@ export async function getPublicStatementData(token: string): Promise<PublicState
         id: `pay-${pay.id}`,
         date: pay.paymentDate.toISOString(),
         type: 'PAYMENT',
-        reference: pay.notes || 'PAYMENT',
-        description: `Payment made to farmer (${pay.paymentMethod})`,
+        reference: pay.paymentMethod || 'PAYMENT',
+        description: `Payment made to supplier (${pay.paymentMethod})`,
         debit: 0,
         credit: payAmount,
         runningBalance: 0,
@@ -300,7 +418,17 @@ export async function getPublicStatementData(token: string): Promise<PublicState
     entry.runningBalance = Math.round(currentBal * 100) / 100
   }
 
-  const netBalanceDue = Math.max(0, Math.round(currentBal * 100) / 100)
+  const roundedBal = Math.round(currentBal * 100) / 100
+  const netBalanceDirection: 'RECEIVABLE' | 'PAYABLE' = isCombinedView
+    ? roundedBal >= 0
+      ? 'RECEIVABLE'
+      : 'PAYABLE'
+    : isCustomerView
+    ? 'RECEIVABLE'
+    : 'PAYABLE'
+  const netBalanceDue = isCombinedView
+    ? Math.abs(roundedBal)
+    : Math.max(0, roundedBal)
 
   return {
     business: {
@@ -322,11 +450,13 @@ export async function getPublicStatementData(token: string): Promise<PublicState
       totalReturnsDeducted: Math.round(totalReturnsDeducted * 100) / 100,
       totalPaid: Math.round(totalPaid * 100) / 100,
       netBalanceDue,
-      totalOrdersCount: isCustomer ? sales.length : purchases.length,
+      totalOrdersCount: sales.length + purchases.length,
       totalWeightKg: Math.round(totalWeightKg * 10) / 10,
       totalBags: Math.round(totalBags * 100) / 100,
     },
     ledger,
-    isCustomerView: isCustomer,
+    isCustomerView,
+    isCombinedView,
+    netBalanceDirection,
   }
 }

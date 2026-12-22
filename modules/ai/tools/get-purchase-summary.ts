@@ -79,7 +79,7 @@ export const getPurchaseSummaryTool: AIToolDefinition<GetPurchaseSummaryInput> =
       console.error('[getPurchaseSummaryTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve purchase summary.',
+        error: 'Failed to retrieve purchase summary.',
       }
     }
   },

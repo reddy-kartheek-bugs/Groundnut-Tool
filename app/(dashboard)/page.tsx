@@ -54,7 +54,7 @@ export default async function DashboardPage() {
     getStockSummary(),
     getTaskCounts(),
     getInventoryValuation(),
-    getAlertSummary(session.userId),
+    getAlertSummary(session.userId, session.tenantId),
   ])
 
   const [

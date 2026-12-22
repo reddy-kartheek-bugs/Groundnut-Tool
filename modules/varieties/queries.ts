@@ -7,11 +7,16 @@ export async function getVarieties(options?: {
   tenantId?: string | null
 }): Promise<VarietyItem[]> {
   try {
-    await ensureDefaultVarieties(options?.tenantId)
+    let resolvedTenantId = options?.tenantId?.trim() || ''
+    if (!resolvedTenantId) {
+      const { getTenantContext } = await import('@/lib/tenant')
+      resolvedTenantId = (await getTenantContext()).tenantId
+    }
 
-    const whereClause: Record<string, unknown> = {}
-    if (options?.tenantId) {
-      whereClause.tenantId = options.tenantId
+    await ensureDefaultVarieties(resolvedTenantId)
+
+    const whereClause: Record<string, unknown> = {
+      tenantId: resolvedTenantId,
     }
     if (options?.activeOnly) {
       whereClause.isActive = true
@@ -44,7 +49,12 @@ export async function getVarietyUsageStats(
   tenantId?: string | null
 ): Promise<Record<string, VarietyUsageStats>> {
   try {
-    const whereTenant = tenantId ? { tenantId } : {}
+    let resolvedTenantId = tenantId?.trim() || ''
+    if (!resolvedTenantId) {
+      const { getTenantContext } = await import('@/lib/tenant')
+      resolvedTenantId = (await getTenantContext()).tenantId
+    }
+    const whereTenant = { tenantId: resolvedTenantId }
 
     const [purchases, stocks] = await Promise.all([
       db.purchase.findMany({

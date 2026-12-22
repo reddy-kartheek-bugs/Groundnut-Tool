@@ -253,8 +253,12 @@ export function UsersClientView({
     e.preventDefault()
     if (!selectedUser) return
 
-    if (newPassword.length < 6) {
-      setFormError('Password must be at least 6 characters.')
+    if (
+      newPassword.length < 8 ||
+      newPassword.length > 100 ||
+      !/^(?=.*[A-Za-z])(?=.*\d)/.test(newPassword)
+    ) {
+      setFormError('Password must be 8-100 characters with at least one letter and one number.')
       return
     }
 
@@ -664,7 +668,8 @@ export function UsersClientView({
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
+                    maxLength={100}
                     value={createPassword}
                     onChange={(e) => setCreatePassword(e.target.value)}
                     placeholder={t('users.initialPasswordPlaceholder')}
@@ -940,7 +945,8 @@ export function UsersClientView({
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={8}
+                    maxLength={100}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('users.newPasswordPlaceholder')}
@@ -964,7 +970,8 @@ export function UsersClientView({
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
+                  maxLength={100}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder={t('users.confirmNewPasswordPlaceholder')}

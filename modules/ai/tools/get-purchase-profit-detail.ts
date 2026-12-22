@@ -178,10 +178,10 @@ export const getPurchaseProfitDetailTool: AIToolDefinition<GetPurchaseProfitDeta
         },
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err)
+      console.error('[getPurchaseProfitDetailTool] Error:', err)
       return {
         success: false,
-        error: `Failed to retrieve purchase profitability details: ${msg}`,
+        error: 'Failed to retrieve purchase profitability details.',
       }
     }
   },

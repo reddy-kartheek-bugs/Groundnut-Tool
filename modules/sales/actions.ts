@@ -24,6 +24,18 @@ export type ActionState = {
   saleId?: string
 }
 
+class SaleValidationError extends Error {}
+
+function getSafeSaleError(err: unknown, fallback: string): string {
+  if (err instanceof SaleValidationError) {
+    return err.message
+  }
+  if (err instanceof Error && err.message.startsWith('Unauthorized:')) {
+    return err.message
+  }
+  return fallback
+}
+
 export async function generateSaleNumber(tenantId: string): Promise<string> {
   const count = await db.sale.count({ where: { tenantId } })
   const candidate = `S-${String(count + 1).padStart(5, '0')}`
@@ -45,11 +57,15 @@ export async function createSaleAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
-  let rawItems = []
+  let rawItems: unknown = []
   const itemsJson = formData.get('itemsJson') as string
   if (itemsJson) {
     try {
-      rawItems = JSON.parse(itemsJson)
+      const parsed = JSON.parse(itemsJson)
+      if (!Array.isArray(parsed)) {
+        return { error: 'Sale items must be provided as a list.' }
+      }
+      rawItems = parsed
     } catch {
       return { error: 'Invalid items format submitted.' }
     }
@@ -135,16 +151,26 @@ export async function createSaleAction(
       async (tx) => {
         // 1. Verify and deduct stock (raw or processed) for each sale item
       for (const item of processedItems) {
-        // Find matching available stock
+        // Find matching available stock, verifying stockId matches requested room, variety, quality, state
         let stock: StockWithLocation | null = null
         if (item.stockId) {
           stock = await tx.stock.findFirst({
-            where: { id: item.stockId, tenantId: context.tenantId },
+            where: {
+              id: item.stockId,
+              tenantId: context.tenantId,
+              storageLocationId: item.storageLocationId,
+              variety: item.variety,
+              quality: item.quality,
+              status: item.stockState as StockState,
+            },
             include: { storageLocation: true },
           })
-        }
-
-        if (!stock) {
+          if (!stock) {
+            throw new SaleValidationError(
+              `Selected stock lot does not match ${item.variety} (${item.quality}, ${item.stockState}) in the selected storage room.`
+            )
+          }
+        } else {
           stock = await tx.stock.findFirst({
             where: {
               tenantId: context.tenantId,
@@ -154,21 +180,25 @@ export async function createSaleAction(
               status: item.stockState as StockState,
               quantityKg: { gt: 0 },
             },
+            orderBy: { createdAt: 'asc' },
             include: { storageLocation: true },
           })
         }
 
         if (!stock) {
-          throw new Error(
+          throw new SaleValidationError(
             `No available ${item.stockState.toLowerCase()} stock found for ${item.variety} (${item.quality}) in the selected storage room.`
           )
         }
 
-        const availableKg = Number(stock.quantityKg)
-        if (item.quantityKg > availableKg) {
-          throw new Error(
-            `Not enough ${item.variety} (${item.quality}) stock in ${stock.storageLocation.name}. Available: ${availableKg.toLocaleString('en-IN')} kg, Requested: ${item.quantityKg.toLocaleString('en-IN')} kg.`
-          )
+        // Lock selected stock row to prevent concurrent equivalentBags overwrites and negative stock
+        const lockedStock = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "stocks"
+          WHERE id = ${stock.id} AND tenant_id = ${context.tenantId}
+          FOR UPDATE
+        `
+        if (lockedStock.length === 0) {
+          throw new SaleValidationError('Selected stock lot was not found.')
         }
 
         // Atomic conditional decrement to eliminate concurrency races and prevent negative stock
@@ -184,8 +214,10 @@ export async function createSaleAction(
         })
 
         if (updateResult.count === 0) {
-          throw new Error(
-            `Not enough ${item.variety} stock available in ${stock.storageLocation.name}. Another transaction may have consumed the stock.`
+          const fresh = await tx.stock.findUnique({ where: { id: stock.id }, select: { quantityKg: true } })
+          const avail = Number(fresh?.quantityKg ?? 0)
+          throw new SaleValidationError(
+            `Not enough ${item.variety} (${item.quality}) stock available in ${stock.storageLocation.name}. Available: ${avail.toLocaleString('en-IN')} kg, Requested: ${item.quantityKg.toLocaleString('en-IN')} kg.`
           )
         }
 
@@ -331,7 +363,7 @@ export async function createSaleAction(
   } catch (err) {
     console.error('Failed to create sale:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record sale. Please try again.',
+      error: getSafeSaleError(err, 'Failed to record sale. Please try again.'),
     }
   }
 
@@ -365,27 +397,37 @@ export async function recordSalePaymentAction(
   }
 
   const data = validated.data
-  const paymentAmount = data.amount
+  const paymentAmount = Math.round(data.amount * 100) / 100
 
   try {
     await db.$transaction(
       async (tx) => {
+        // Lock the Sale row for update to prevent concurrent overpayment races
+        const lockedSale = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "sales"
+          WHERE id = ${data.saleId} AND tenant_id = ${context.tenantId}
+          FOR UPDATE
+        `
+        if (lockedSale.length === 0) {
+          throw new SaleValidationError('Sale record not found.')
+        }
+
         const sale = await tx.sale.findFirst({
           where: { id: data.saleId, tenantId: context.tenantId },
           include: { customer: true, payments: true },
         })
 
         if (!sale) {
-          throw new Error('Sale record not found.')
+          throw new SaleValidationError('Sale record not found.')
         }
 
-        const currentDue = Number(sale.amountDue)
+        const currentDue = Math.round(Number(sale.amountDue) * 100) / 100
         if (currentDue <= 0) {
-          throw new Error('This sale is already fully paid.')
+          throw new SaleValidationError('This sale is already fully paid.')
         }
 
         if (paymentAmount > currentDue) {
-          throw new Error(
+          throw new SaleValidationError(
             `Payment amount (₹${paymentAmount.toLocaleString('en-IN')}) exceeds the outstanding balance (₹${currentDue.toLocaleString('en-IN')}).`
           )
         }
@@ -484,7 +526,7 @@ export async function recordSalePaymentAction(
   } catch (err) {
     console.error('Failed to record sale payment:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record payment. Please try again.',
+      error: getSafeSaleError(err, 'Failed to record payment. Please try again.'),
     }
   }
 
@@ -496,14 +538,18 @@ export async function recordSalePaymentAction(
 }
 
 const salesReturnSchema = z.object({
-  saleId: z.string().min(1, 'Sale is required'),
-  saleItemId: z.string().min(1, 'Sale item is required'),
-  destinationLocationId: z.string().min(1, 'Destination storage room is required (Admin chosen)'),
-  variety: z.string().min(1, 'Variety is required'),
-  quality: z.string().min(1, 'Quality classification is required (Admin chosen)'),
-  sizeGrade: z.string().min(1, 'Size grade classification is required (Admin chosen)'),
-  quantityKg: z.coerce.number().positive('Return quantity must be greater than 0'),
-  reason: z.string().min(3, 'Return reason is required for auditability'),
+  saleId: z.string().trim().min(1, 'Sale is required'),
+  saleItemId: z.string().trim().min(1, 'Sale item is required'),
+  destinationLocationId: z.string().trim().min(1, 'Destination storage room is required (Admin chosen)'),
+  variety: z.string().trim().min(1, 'Variety is required').max(100),
+  quality: z.string().trim().min(1, 'Quality classification is required (Admin chosen)').max(100),
+  sizeGrade: z.string().trim().min(1, 'Size grade classification is required (Admin chosen)').max(100),
+  quantityKg: z.coerce
+    .number()
+    .finite('Return quantity must be a valid number')
+    .positive('Return quantity must be greater than 0')
+    .max(10_000_000),
+  reason: z.string().trim().min(3, 'Return reason is required for auditability').max(1000),
 })
 
 export async function recordSalesReturnAction(
@@ -534,18 +580,28 @@ export async function recordSalesReturnAction(
     const refWeights = await getReferenceBagWeights()
 
     await db.$transaction(async (tx) => {
+      // Lock Sale row so concurrent return submissions serialize cleanly against returned quantities
+      const lockedSale = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "sales"
+        WHERE id = ${data.saleId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedSale.length === 0) {
+        throw new SaleValidationError('Sale not found.')
+      }
+
       const sale = await tx.sale.findFirst({
         where: { id: data.saleId, tenantId: context.tenantId },
         include: { items: true, returns: true },
       })
 
       if (!sale) {
-        throw new Error('Sale not found.')
+        throw new SaleValidationError('Sale not found.')
       }
 
       const saleItem = sale.items.find((it) => it.id === data.saleItemId)
       if (!saleItem) {
-        throw new Error('Selected sale item was not found.')
+        throw new SaleValidationError('Selected sale item was not found.')
       }
 
       // Check return quantity does not exceed remaining delivered quantity for this item
@@ -555,9 +611,9 @@ export async function recordSalesReturnAction(
         .filter((r: any) => r.saleItemId === saleItem.id)
         .reduce((sum, r) => sum + Number(r.quantityKg), 0)
 
-      const remainingDeliveredKg = Number(saleItem.quantityKg) - alreadyReturnedKg
+      const remainingDeliveredKg = Math.round((Number(saleItem.quantityKg) - alreadyReturnedKg) * 1000) / 1000
       if (data.quantityKg > remainingDeliveredKg) {
-        throw new Error(
+        throw new SaleValidationError(
           `Return quantity (${data.quantityKg} kg) cannot exceed remaining delivered quantity (${remainingDeliveredKg} kg).`
         )
       }
@@ -594,14 +650,23 @@ export async function recordSalesReturnAction(
       })
 
       if (existingStock) {
-        const stockRef = Number(existingStock.referenceBagWeightKg || refWeight)
-        const newKg = Number(existingStock.quantityKg) + data.quantityKg
-        const newBags = calculateEquivalentBags(newKg, stockRef)
+        await tx.$queryRaw`
+          SELECT id FROM "stocks"
+          WHERE id = ${existingStock.id} AND tenant_id = ${context.tenantId}
+          FOR UPDATE
+        `
         await tx.stock.update({
           where: { id: existingStock.id },
           data: {
-            quantityKg: newKg,
-            equivalentBags: newBags,
+            quantityKg: { increment: data.quantityKg },
+          },
+        })
+        const refreshedStock = await tx.stock.findUniqueOrThrow({ where: { id: existingStock.id } })
+        const stockRef = Number(refreshedStock.referenceBagWeightKg || refWeight)
+        await tx.stock.update({
+          where: { id: existingStock.id },
+          data: {
+            equivalentBags: calculateEquivalentBags(Number(refreshedStock.quantityKg), stockRef),
           },
         })
       } else {
@@ -646,11 +711,13 @@ export async function recordSalesReturnAction(
         },
       })
 
-      // Deduct returned money from the sale total and recalculate due balance
+      // Deduct returned money from the sale total and floor due balance at ₹0 (excess tracked as customer advance credit per UBR-006)
       const currentTotal = Number(sale.totalAmount)
       const currentPaid = Number(sale.amountPaid)
       const newTotalAmount = Math.max(0, Math.round((currentTotal - deductedAmount) * 100) / 100)
       const newAmountDue = Math.max(0, Math.round((newTotalAmount - currentPaid) * 100) / 100)
+      const excessCustomerCredit =
+        currentPaid > newTotalAmount ? Math.round((currentPaid - newTotalAmount) * 100) / 100 : 0
       const newPaymentStatus =
         newAmountDue === 0
           ? 'PAID'
@@ -685,6 +752,7 @@ export async function recordSalesReturnAction(
           deductedAmount,
           totalAmount: newTotalAmount,
           amountDue: newAmountDue,
+          excessCustomerCredit,
           paymentStatus: newPaymentStatus,
         },
       }, tx)
@@ -699,8 +767,7 @@ export async function recordSalesReturnAction(
     revalidatePath('/reports')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to record sales return.'
-    return { error: message }
+    return { error: getSafeSaleError(err, 'Failed to record sales return.') }
   }
 }
 
@@ -710,17 +777,30 @@ export async function allocateCustomerPaymentAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
-  const customerId = (formData.get('customerId') as string) || ''
-  const paymentDateStr = (formData.get('paymentDate') as string) || ''
-  const amount = parseFloat((formData.get('amount') as string) || '0')
-  const paymentMethod = (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH'
-  const notes = (formData.get('notes') as string) || ''
-  const manualAllocationsJson = (formData.get('manualAllocationsJson') as string) || ''
+  const customerId = ((formData.get('customerId') as string) || '').trim()
+  const paymentDateStr = ((formData.get('paymentDate') as string) || '').trim()
+  const rawAmount = parseFloat((formData.get('amount') as string) || '0')
+  const amount = Math.round(rawAmount * 100) / 100
+  const paymentMethodRaw = ((formData.get('paymentMethod') as string) || 'CASH').trim()
+  if (paymentMethodRaw !== 'CASH' && paymentMethodRaw !== 'UPI' && paymentMethodRaw !== 'BANK_TRANSFER') {
+    return { error: 'Payment method must be CASH, UPI, or BANK_TRANSFER.' }
+  }
+  const paymentMethod = paymentMethodRaw
+  const notes = ((formData.get('notes') as string) || '').trim().slice(0, 1000)
+  const manualAllocationsJson = ((formData.get('manualAllocationsJson') as string) || '').trim()
 
   if (!customerId) return { error: 'Customer is required.' }
-  if (isNaN(amount) || amount <= 0) return { error: 'Payment amount must be greater than zero.' }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
+    return { error: 'Payment amount must be a valid positive number.' }
+  }
 
-  const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+  if (!paymentDateStr) {
+    return { error: 'Payment date is required.' }
+  }
+  const paymentDate = new Date(paymentDateStr)
+  if (Number.isNaN(paymentDate.getTime())) {
+    return { error: 'Please provide a valid payment date.' }
+  }
 
   // If manual override is requested, verify caller is ADMIN
   let manualAllocations: Array<{ saleId: string; amount: number }> | null = null
@@ -729,7 +809,27 @@ export async function allocateCustomerPaymentAction(
       return { error: 'Only administrators can manually override payment allocations.' }
     }
     try {
-      manualAllocations = JSON.parse(manualAllocationsJson)
+      const parsedManual = JSON.parse(manualAllocationsJson)
+      if (!Array.isArray(parsedManual)) {
+        return { error: 'Manual allocations must be a JSON array.' }
+      }
+      const seenSaleIds = new Set<string>()
+      const normalizedManual: Array<{ saleId: string; amount: number }> = []
+      for (const entry of parsedManual) {
+        const sId = typeof entry?.saleId === 'string' ? entry.saleId.trim() : ''
+        const allocAmt = Math.round(Number(entry?.amount) * 100) / 100
+        if (!sId || !Number.isFinite(allocAmt) || allocAmt < 0) {
+          return { error: 'Every manual allocation must have a valid sale ID and non-negative amount.' }
+        }
+        if (seenSaleIds.has(sId)) {
+          return { error: 'Duplicate sale IDs are not allowed in manual allocation.' }
+        }
+        seenSaleIds.add(sId)
+        if (allocAmt > 0) {
+          normalizedManual.push({ saleId: sId, amount: allocAmt })
+        }
+      }
+      manualAllocations = normalizedManual
     } catch {
       return { error: 'Invalid manual allocation format.' }
     }
@@ -739,25 +839,44 @@ export async function allocateCustomerPaymentAction(
     await db.$transaction(async (tx) => {
       await assertTenantOwnership(context.tenantId, { contactId: customerId }, tx)
 
+      const customer = await tx.contact.findFirst({
+        where: { id: customerId, tenantId: context.tenantId },
+        select: { name: true },
+      })
+
       if (manualAllocations && manualAllocations.length > 0) {
         // ADMIN manual override allocation
-        const totalManual = manualAllocations.reduce((sum, a) => sum + Number(a.amount || 0), 0)
+        const totalManual = Math.round(
+          manualAllocations.reduce((sum, a) => sum + a.amount, 0) * 100
+        ) / 100
         if (Math.abs(totalManual - amount) > 0.01) {
-          throw new Error(
+          throw new SaleValidationError(
             `Sum of manual allocations (₹${totalManual}) must equal total payment amount (₹${amount}).`
           )
         }
 
-        for (const alloc of manualAllocations) {
-          if (alloc.amount <= 0) continue
-          const sale = await tx.sale.findFirst({
-            where: { id: alloc.saleId, tenantId: context.tenantId },
-          })
-          if (!sale) throw new Error(`Sale not found for ID ${alloc.saleId}`)
+        // Lock all outstanding sales for this customer to prevent concurrent allocation races
+        await tx.$queryRaw`
+          SELECT id FROM "sales"
+          WHERE customer_id = ${customerId} AND tenant_id = ${context.tenantId} AND amount_due > 0
+          FOR UPDATE
+        `
 
-          const due = Number(sale.amountDue)
+        for (const alloc of manualAllocations) {
+          const sale = await tx.sale.findFirst({
+            where: {
+              id: alloc.saleId,
+              customerId,
+              tenantId: context.tenantId,
+            },
+          })
+          if (!sale) {
+            throw new SaleValidationError(`Sale not found for this customer: ${alloc.saleId}`)
+          }
+
+          const due = Math.round(Number(sale.amountDue) * 100) / 100
           if (alloc.amount > due) {
-            throw new Error(
+            throw new SaleValidationError(
               `Allocated amount (₹${alloc.amount}) exceeds outstanding balance (₹${due}) for sale ${sale.saleNumber}.`
             )
           }
@@ -778,8 +897,8 @@ export async function allocateCustomerPaymentAction(
             where: { saleId: sale.id },
             _sum: { amount: true },
           })
-          const newPaid = Number(sumAgg._sum.amount || 0)
-          const newDue = Math.max(0, Number(sale.totalAmount) - newPaid)
+          const newPaid = Math.round(Number(sumAgg._sum.amount || 0) * 100) / 100
+          const newDue = Math.max(0, Math.round((Number(sale.totalAmount) - newPaid) * 100) / 100)
           const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
 
           await tx.sale.update({
@@ -790,8 +909,32 @@ export async function allocateCustomerPaymentAction(
               paymentStatus: newStatus,
             },
           })
+
+          await tx.task.updateMany({
+            where: {
+              tenantId: context.tenantId,
+              relatedSaleId: sale.id,
+              taskType: 'COLLECT_PAYMENT',
+              status: 'PENDING',
+            },
+            data:
+              newStatus === 'PAID'
+                ? { status: 'DONE' }
+                : { title: `Collect balance ₹${newDue.toLocaleString('en-IN')} from ${customer?.name || 'Customer'}` },
+          })
         }
       } else {
+        if (manualAllocationsJson) {
+          throw new SaleValidationError('Please specify positive manual allocation amounts.')
+        }
+
+        // Lock customer's outstanding sales before FIFO calculation
+        await tx.$queryRaw`
+          SELECT id FROM "sales"
+          WHERE customer_id = ${customerId} AND tenant_id = ${context.tenantId} AND amount_due > 0
+          FOR UPDATE
+        `
+
         // Default Rule: Oldest outstanding sale first
         const outstandingSales = await tx.sale.findMany({
           where: {
@@ -803,15 +946,16 @@ export async function allocateCustomerPaymentAction(
         })
 
         if (outstandingSales.length === 0) {
-          throw new Error('This customer has no outstanding balances to allocate payment against.')
+          throw new SaleValidationError(
+            'This customer has no outstanding balances to allocate payment against.'
+          )
         }
 
-        const totalOutstandingDue = outstandingSales.reduce(
-          (sum, s) => sum + Number(s.amountDue),
-          0
-        )
+        const totalOutstandingDue = Math.round(
+          outstandingSales.reduce((sum, s) => sum + Number(s.amountDue), 0) * 100
+        ) / 100
         if (amount > totalOutstandingDue) {
-          throw new Error(
+          throw new SaleValidationError(
             `Payment amount (₹${amount.toLocaleString('en-IN')}) exceeds total outstanding balance (₹${totalOutstandingDue.toLocaleString('en-IN')}). Overpayments must not be partially discarded.`
           )
         }
@@ -820,8 +964,8 @@ export async function allocateCustomerPaymentAction(
         for (const sale of outstandingSales) {
           if (remainingToAllocate <= 0) break
 
-          const saleDue = Number(sale.amountDue)
-          const allocAmount = Math.min(remainingToAllocate, saleDue)
+          const saleDue = Math.round(Number(sale.amountDue) * 100) / 100
+          const allocAmount = Math.round(Math.min(remainingToAllocate, saleDue) * 100) / 100
 
           await tx.salePayment.create({
             data: {
@@ -838,8 +982,8 @@ export async function allocateCustomerPaymentAction(
             where: { saleId: sale.id },
             _sum: { amount: true },
           })
-          const newPaid = Number(sumAgg._sum.amount || 0)
-          const newDue = Math.max(0, Number(sale.totalAmount) - newPaid)
+          const newPaid = Math.round(Number(sumAgg._sum.amount || 0) * 100) / 100
+          const newDue = Math.max(0, Math.round((Number(sale.totalAmount) - newPaid) * 100) / 100)
           const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
 
           await tx.sale.update({
@@ -851,11 +995,24 @@ export async function allocateCustomerPaymentAction(
             },
           })
 
+          await tx.task.updateMany({
+            where: {
+              tenantId: context.tenantId,
+              relatedSaleId: sale.id,
+              taskType: 'COLLECT_PAYMENT',
+              status: 'PENDING',
+            },
+            data:
+              newStatus === 'PAID'
+                ? { status: 'DONE' }
+                : { title: `Collect balance ₹${newDue.toLocaleString('en-IN')} from ${customer?.name || 'Customer'}` },
+          })
+
           remainingToAllocate = Math.round((remainingToAllocate - allocAmount) * 100) / 100
         }
 
         if (remainingToAllocate > 0.01) {
-          throw new Error(
+          throw new SaleValidationError(
             `Payment could not be fully allocated. Remaining unallocated: ₹${remainingToAllocate.toLocaleString('en-IN')}.`
           )
         }
@@ -867,7 +1024,6 @@ export async function allocateCustomerPaymentAction(
     revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to allocate customer payment.'
-    return { error: message }
+    return { error: getSafeSaleError(err, 'Failed to allocate customer payment.') }
   }
 }

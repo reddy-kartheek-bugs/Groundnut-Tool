@@ -19,12 +19,12 @@ export async function updateReferenceBagWeightsAction(
   const rawBagWeightKg = parseFloat(formData.get('rawBagWeightKg') as string)
   const processedBagWeightKg = parseFloat(formData.get('processedBagWeightKg') as string)
 
-  if (isNaN(rawBagWeightKg) || rawBagWeightKg <= 0) {
-    return { error: 'Raw reference bag weight must be a positive number.' }
+  if (!Number.isFinite(rawBagWeightKg) || rawBagWeightKg <= 0 || rawBagWeightKg > 500) {
+    return { error: 'Raw reference bag weight must be between 0.1 and 500 KG.' }
   }
 
-  if (isNaN(processedBagWeightKg) || processedBagWeightKg <= 0) {
-    return { error: 'Processed reference bag weight must be a positive number.' }
+  if (!Number.isFinite(processedBagWeightKg) || processedBagWeightKg <= 0 || processedBagWeightKg > 500) {
+    return { error: 'Processed reference bag weight must be between 0.1 and 500 KG.' }
   }
 
   try {

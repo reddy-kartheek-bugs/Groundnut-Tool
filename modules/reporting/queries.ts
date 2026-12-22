@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import {
   ReportPeriod,
   ProfitReportFilters,
@@ -67,7 +67,7 @@ import {
  * Clearly marked as an operational estimate, not formal tax or GAAP P&L.
  */
 export async function getProfitReport(filters: ProfitReportFilters = {}): Promise<ProfitReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
@@ -654,7 +654,7 @@ export async function getPurchasesReport(filters: PurchasesReportFilters = {}): 
  * Live inventory snapshot organized by storage room / godown, stock state (RAW/PROCESSED), variety, and grade.
  */
 export async function getStockReport(filters: StockReportFilters = {}): Promise<StockReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const where: Prisma.StockWhereInput = {
     tenantId: context.tenantId,
     quantityKg: { gt: 0 },
@@ -957,7 +957,7 @@ export async function getProcessingReport(filters: ProcessingReportFilters = {})
  * along with an auditable payment history ledger.
  */
 export async function getExpensesReport(filters: ExpensesReportFilters = {}): Promise<ExpensesReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
 
   const dateFilter = dateRange.start && dateRange.end
@@ -1139,7 +1139,7 @@ interface RawRecentPayment extends RawExpensePayment {
 export async function getProcurementTripCostReport(
   filters: TripCostReportFilters = {}
 ): Promise<TripCostReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const where: Prisma.ProcurementTripWhereInput = {
     tenantId: context.tenantId,
@@ -1292,7 +1292,7 @@ export async function getProcurementTripCostReport(
  * 8. SUPPLIER / FARMER REPORT
  */
 export async function getSupplierReport(filters: SupplierReportFilters = {}): Promise<SupplierReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -1424,7 +1424,7 @@ export async function getSupplierReport(filters: SupplierReportFilters = {}): Pr
  * 9. VILLAGE PROCUREMENT REPORT
  */
 export async function getVillageProcurementReport(filters: VillageReportFilters = {}): Promise<VillageProcurementReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -1575,7 +1575,7 @@ export async function getVillageProcurementReport(filters: VillageReportFilters 
  * 10. CUSTOMER RECEIVABLES REPORT
  */
 export async function getCustomerReceivablesReport(filters: CustomerReceivablesReportFilters = {}): Promise<CustomerReceivablesReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -1740,7 +1740,7 @@ export async function getCustomerReceivablesReport(filters: CustomerReceivablesR
  * 11. RAW STOCK REPORT
  */
 export async function getRawStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string } = {}): Promise<RawStockReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const marketPrices = await getMarketPrices()
 
   const stocks = await db.stock.findMany({
@@ -1833,7 +1833,7 @@ export async function getRawStockReport(filters: { storageLocationId?: string; v
  * 12. PROCESSED STOCK REPORT
  */
 export async function getProcessedStockReport(filters: { storageLocationId?: string; variety?: string; quality?: string; sizeGrade?: string } = {}): Promise<ProcessedStockReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const marketPrices = await getMarketPrices()
 
   const stocks = await db.stock.findMany({
@@ -1941,7 +1941,7 @@ export async function getProcessedStockReport(filters: { storageLocationId?: str
  * 13. STOCK MOVEMENT REPORT
  */
 export async function getStockMovementReport(filters: { storageLocationId?: string; variety?: string; status?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<StockMovementReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2010,7 +2010,7 @@ export async function getStockMovementReport(filters: { storageLocationId?: stri
  * 14. PROCESSING OUTPUT REPORT
  */
 export async function getProcessingOutputReport(filters: { millType?: MillType | 'ALL'; variety?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<ProcessingOutputReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2021,8 +2021,10 @@ export async function getProcessingOutputReport(filters: { millType?: MillType |
         tenantId: context.tenantId,
         ...(dateFilter ? { processingDate: dateFilter } : {}),
         ...(filters.millType && filters.millType !== 'ALL' ? { millType: filters.millType } : {}),
+        ...(filters.variety
+          ? { sourceStock: { variety: { contains: filters.variety, mode: 'insensitive' } } }
+          : {}),
       },
-      ...(filters.variety ? { variety: { contains: filters.variety, mode: 'insensitive' } } : {}),
     },
     include: {
       processing: {
@@ -2104,7 +2106,7 @@ export async function getProcessingOutputReport(filters: { millType?: MillType |
  * 15. COMBINED PAYABLES REPORT (Trade Suppliers + External Mills + Operating Expenses)
  */
 export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIER' | 'EXTERNAL_MILL' | 'OPERATING_EXPENSE'; paymentStatus?: PaymentStatus | 'ALL'; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PayablesReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2234,7 +2236,7 @@ export async function getPayablesReport(filters: { type?: 'ALL' | 'TRADE_SUPPLIE
  * 16. PURCHASE PAYMENT REPORT
  */
 export async function getPurchasePaymentReport(filters: { supplierId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<PurchasePaymentReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2295,7 +2297,7 @@ export async function getPurchasePaymentReport(filters: { supplierId?: string; p
  * 17. SALES PAYMENT REPORT
  */
 export async function getSalesPaymentReport(filters: { customerId?: string; paymentMethod?: string; period?: ReportPeriod; startDate?: string; endDate?: string } = {}): Promise<SalesPaymentReportData> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const dateRange = resolveDateRange(filters.period, filters.startDate, filters.endDate)
   const dateFilter = dateRange.start && dateRange.end ? { gte: dateRange.start, lte: dateRange.end } : undefined
 
@@ -2356,6 +2358,7 @@ export async function getSalesPaymentReport(filters: { customerId?: string; paym
  * 18. UNSOLD STOCK MARKET VALUATION REPORT
  */
 export async function getUnsoldStockValuationReport(): Promise<UnsoldStockValuationReportData> {
+  await requireTenantAdmin()
   const valuation = await getInventoryValuation()
 
   const items: UnsoldStockValuationReportRow[] = valuation.items.map((v) => ({

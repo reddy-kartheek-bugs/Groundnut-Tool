@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import { Priority, Prisma, TaskStatus, TaskType } from '@prisma/client'
 
 export interface TaskItem {
@@ -365,7 +365,7 @@ export interface TodayOperationsSummary {
 }
 
 export async function getDashboardOperations(targetDate?: Date): Promise<TodayOperationsSummary> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const ref = targetDate ? new Date(targetDate) : new Date()
   const startOfDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 0, 0, 0, 0)
   const endOfDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), 23, 59, 59, 999)
@@ -525,7 +525,7 @@ interface ActivityExpensePayment {
 }
 
 export async function getRecentActivity(limit = 6): Promise<ActivityFeedItem[]> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const [purchases, sales, salePayments, purchasePayments, processings, expensePayments] = await Promise.all([
     db.purchase.findMany({
       where: { tenantId: context.tenantId },

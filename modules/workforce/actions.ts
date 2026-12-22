@@ -107,7 +107,7 @@ export async function updateWorkerAction(
   const data = validated.data
 
   try {
-    await db.worker.updateMany({
+    const updated = await db.worker.updateMany({
       where: { id: data.id, tenantId: context.tenantId },
       data: {
         name: data.name,
@@ -119,6 +119,10 @@ export async function updateWorkerAction(
         notes: data.notes || null,
       },
     })
+
+    if (updated.count === 0) {
+      return { error: 'Worker not found in your business.' }
+    }
 
     await recordAuditLog({
       tenantId: context.tenantId,
@@ -144,13 +148,40 @@ export async function updateWorkerAction(
   }
 }
 
-export async function toggleWorkerStatusAction(workerId: string, currentActive: boolean) {
+export async function toggleWorkerStatusAction(workerId: string, _currentActive: boolean) {
   const context = await getTenantContext()
+  void _currentActive
 
   try {
-    await db.worker.updateMany({
+    const existing = await db.worker.findFirst({
       where: { id: workerId, tenantId: context.tenantId },
-      data: { active: !currentActive },
+      select: { id: true, name: true, active: true },
+    })
+
+    if (!existing) {
+      return { error: 'Worker not found.' }
+    }
+
+    const nextActive = !existing.active
+
+    const updated = await db.worker.updateMany({
+      where: { id: workerId, tenantId: context.tenantId },
+      data: { active: nextActive },
+    })
+
+    if (updated.count === 0) {
+      return { error: 'Worker not found.' }
+    }
+
+    await recordAuditLog({
+      tenantId: context.tenantId,
+      action: 'UPDATE',
+      entityType: 'WORKER',
+      entityId: workerId,
+      entityCode: existing.name,
+      description: `Worker status changed for ${existing.name}: ${existing.active ? 'Active' : 'Inactive'} → ${nextActive ? 'Active' : 'Inactive'}`,
+      beforeData: { active: existing.active },
+      afterData: { active: nextActive },
     })
 
     revalidatePath(`/workers/${workerId}`)

@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { getTenantContext } from '@/lib/tenant'
 import { db } from '@/lib/db'
@@ -9,14 +10,53 @@ import { syncUserAlerts } from './engine'
 import { getVapidPublicKey, sendPushToUser } from './push'
 import { NotificationPreferences, PushSubscriptionData } from './types'
 
-export async function markAlertAsReadAction(alertId: string) {
-  const session = await requireAuth()
+const notificationPreferencesSchema = z.object({
+  paymentsEnabled: z.boolean(),
+  tasksEnabled: z.boolean(),
+  stockEnabled: z.boolean(),
+  processingEnabled: z.boolean(),
+  businessEnabled: z.boolean(),
+  pushEnabled: z.boolean(),
+})
 
-  // Ensure user owns the alert
+const pushSubscriptionSchema = z.object({
+  endpoint: z
+    .string()
+    .trim()
+    .url('Invalid push subscription endpoint')
+    .max(2048)
+    .refine((urlStr) => {
+      try {
+        const u = new URL(urlStr)
+        if (u.protocol === 'https:') return true
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          u.protocol === 'http:' &&
+          (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
+        ) {
+          return true
+        }
+        return false
+      } catch {
+        return false
+      }
+    }, 'Push subscription endpoint must use HTTPS'),
+  keys: z.object({
+    p256dh: z.string().trim().min(10).max(512),
+    auth: z.string().trim().min(10).max(512),
+  }),
+  userAgent: z.string().trim().max(500).optional().nullable(),
+})
+
+export async function markAlertAsReadAction(alertId: string) {
+  const context = await getTenantContext()
+
+  // Ensure user and current tenant own the alert
   const alert = await db.businessAlert.findFirst({
     where: {
       id: alertId,
-      userId: session.userId,
+      userId: context.userId,
+      tenantId: context.tenantId,
     },
   })
 
@@ -24,8 +64,12 @@ export async function markAlertAsReadAction(alertId: string) {
     return { success: false, error: 'Alert not found' }
   }
 
-  await db.businessAlert.update({
-    where: { id: alertId },
+  await db.businessAlert.updateMany({
+    where: {
+      id: alertId,
+      userId: context.userId,
+      tenantId: context.tenantId,
+    },
     data: {
       isRead: true,
       readAt: new Date(),
@@ -37,11 +81,12 @@ export async function markAlertAsReadAction(alertId: string) {
 }
 
 export async function markAllAlertsAsReadAction() {
-  const session = await requireAuth()
+  const context = await getTenantContext()
 
   await db.businessAlert.updateMany({
     where: {
-      userId: session.userId,
+      userId: context.userId,
+      tenantId: context.tenantId,
       isRead: false,
     },
     data: {
@@ -66,42 +111,47 @@ export async function updateNotificationPreferencesAction(
 ) {
   const session = await requireAuth()
 
+  const parsed = notificationPreferencesSchema.safeParse(data)
+  if (!parsed.success) {
+    return { success: false, error: 'Invalid notification preferences payload.' }
+  }
+  const clean = parsed.data
+
   await db.notificationPreference.upsert({
     where: { userId: session.userId },
     update: {
-      paymentsEnabled: data.paymentsEnabled,
-      tasksEnabled: data.tasksEnabled,
-      stockEnabled: data.stockEnabled,
-      processingEnabled: data.processingEnabled,
-      businessEnabled: data.businessEnabled,
-      pushEnabled: data.pushEnabled,
+      paymentsEnabled: clean.paymentsEnabled,
+      tasksEnabled: clean.tasksEnabled,
+      stockEnabled: clean.stockEnabled,
+      processingEnabled: clean.processingEnabled,
+      businessEnabled: clean.businessEnabled,
+      pushEnabled: clean.pushEnabled,
     },
     create: {
       userId: session.userId,
-      paymentsEnabled: data.paymentsEnabled,
-      tasksEnabled: data.tasksEnabled,
-      stockEnabled: data.stockEnabled,
-      processingEnabled: data.processingEnabled,
-      businessEnabled: data.businessEnabled,
-      pushEnabled: data.pushEnabled,
+      paymentsEnabled: clean.paymentsEnabled,
+      tasksEnabled: clean.tasksEnabled,
+      stockEnabled: clean.stockEnabled,
+      processingEnabled: clean.processingEnabled,
+      businessEnabled: clean.businessEnabled,
+      pushEnabled: clean.pushEnabled,
     },
   })
 
   await recordAuditLog({
-    actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+    tenantId: session.tenantId ?? null,
+    actor: {
+      id: session.userId,
+      name: session.name,
+      email: session.email,
+      role: session.tenantRole ?? session.role,
+    },
     action: 'NOTIFICATION_SETTING_CHANGED',
     entityType: 'SETTINGS',
     entityId: session.userId,
     entityCode: 'NOTIFICATIONS',
     description: `Notification preferences updated for ${session.name}`,
-    afterData: {
-      paymentsEnabled: data.paymentsEnabled,
-      tasksEnabled: data.tasksEnabled,
-      stockEnabled: data.stockEnabled,
-      processingEnabled: data.processingEnabled,
-      businessEnabled: data.businessEnabled,
-      pushEnabled: data.pushEnabled,
-    },
+    afterData: clean,
   })
 
   revalidatePath('/settings/notifications')
@@ -111,25 +161,36 @@ export async function updateNotificationPreferencesAction(
 export async function savePushSubscriptionAction(sub: PushSubscriptionData) {
   const session = await requireAuth()
 
-  if (!sub.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
+  const parsed = pushSubscriptionSchema.safeParse(sub)
+  if (!parsed.success) {
     return { success: false, error: 'Invalid subscription payload' }
+  }
+  const cleanSub = parsed.data
+
+  // Prevent overwriting a push subscription endpoint registered to another user
+  const existing = await db.pushSubscription.findUnique({
+    where: { endpoint: cleanSub.endpoint },
+    select: { userId: true },
+  })
+
+  if (existing && existing.userId !== session.userId) {
+    return { success: false, error: 'Unauthorized: Push subscription belongs to another user.' }
   }
 
   await db.pushSubscription.upsert({
-    where: { endpoint: sub.endpoint },
+    where: { endpoint: cleanSub.endpoint },
     update: {
-      userId: session.userId,
-      p256dh: sub.keys.p256dh,
-      auth: sub.keys.auth,
-      userAgent: sub.userAgent || null,
+      p256dh: cleanSub.keys.p256dh,
+      auth: cleanSub.keys.auth,
+      userAgent: cleanSub.userAgent || null,
       updatedAt: new Date(),
     },
     create: {
       userId: session.userId,
-      endpoint: sub.endpoint,
-      p256dh: sub.keys.p256dh,
-      auth: sub.keys.auth,
-      userAgent: sub.userAgent || null,
+      endpoint: cleanSub.endpoint,
+      p256dh: cleanSub.keys.p256dh,
+      auth: cleanSub.keys.auth,
+      userAgent: cleanSub.userAgent || null,
     },
   })
 

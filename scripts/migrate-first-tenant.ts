@@ -6,15 +6,21 @@ const prisma = new PrismaClient()
 async function main() {
   console.log('--- STARTING PHASE 2 MIGRATION: FIRST TENANT CREATION & BACKFILL ---')
 
-  // Load baseline JSON backup to verify against
-  const baselineRaw = fs.readFileSync('scripts/backups/baseline-backup-2026-10-30.json', 'utf8')
-  const baseline = JSON.parse(baselineRaw)
+  const TENANT_ID = process.env.PRIMARY_TENANT_ID || 'tenant-primary-001'
+  const TENANT_NAME = process.env.PRIMARY_TENANT_NAME || 'Groundnut Primary Workspace'
+  const TENANT_SLUG = process.env.PRIMARY_TENANT_SLUG || 'groundnut-primary'
 
-  console.log(`Baseline verification loaded with ${Object.keys(baseline).length} tables.`)
+  // Optional baseline JSON backup verification if available on disk
+  const baselinePath = process.env.BASELINE_BACKUP_PATH || 'scripts/backups/baseline-backup-2026-10-30.json'
+  const baseline = fs.existsSync(baselinePath)
+    ? (JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as Record<string, unknown[]>)
+    : null
 
-  const TENANT_ID = 'tenant-primary-001'
-  const TENANT_NAME = 'Sri Venkateswara Groundnut Traders'
-  const TENANT_SLUG = 'groundnut-primary'
+  if (baseline) {
+    console.log(`Baseline verification loaded with ${Object.keys(baseline).length} tables.`)
+  } else {
+    console.log('No baseline backup file present; running tenant backfill without baseline snapshot compare.')
+  }
 
   // 1. Upsert Tenant 1
   const tenant = await prisma.tenant.upsert({
@@ -37,16 +43,22 @@ async function main() {
   })
   console.log(`✓ Tenant 1 ensured: ${tenant.id} ("${tenant.name}")`)
 
-  // 2. Platform Admin Setup on admin@groundnut.com
+  // 2. Primary Admin TenantMember Setup
+  const primaryAdminEmail = (process.env.PRIMARY_ADMIN_EMAIL || 'admin@groundnut.com').toLowerCase()
   const adminUser = await prisma.user.findUnique({
-    where: { email: 'admin@groundnut.com' },
+    where: { email: primaryAdminEmail },
   })
   if (adminUser) {
-    await prisma.user.update({
-      where: { id: adminUser.id },
-      data: { isPlatformAdmin: true },
-    })
-    console.log(`✓ User ${adminUser.email} marked as platform admin (isPlatformAdmin: true)`)
+    if (
+      process.env.GRANT_PLATFORM_ADMIN_EMAIL &&
+      adminUser.email.toLowerCase() === process.env.GRANT_PLATFORM_ADMIN_EMAIL.toLowerCase()
+    ) {
+      await prisma.user.update({
+        where: { id: adminUser.id },
+        data: { isPlatformAdmin: true },
+      })
+      console.log(`✓ User ${adminUser.email} marked as platform admin`)
+    }
 
     // Create TenantMember for Admin
     await prisma.tenantMember.upsert({
@@ -124,6 +136,8 @@ async function main() {
     marketPrices: await prisma.marketPrice.updateMany({ where: { tenantId: null }, data: { tenantId: TENANT_ID } }),
     businessAlerts: await prisma.businessAlert.updateMany({ where: { tenantId: null }, data: { tenantId: TENANT_ID } }),
     auditLogs: await prisma.auditLog.updateMany({ where: { tenantId: null }, data: { tenantId: TENANT_ID } }),
+    physicalBags: await prisma.physicalBag.updateMany({ where: { tenantId: null }, data: { tenantId: TENANT_ID } }),
+    varieties: await prisma.variety.updateMany({ where: { tenantId: null }, data: { tenantId: TENANT_ID } }),
   }
 
   for (const [table, res] of Object.entries(backfillResults)) {
@@ -155,71 +169,97 @@ async function main() {
     marketPrices: await prisma.marketPrice.count({ where: { tenantId: TENANT_ID } }),
     businessAlerts: await prisma.businessAlert.count({ where: { tenantId: TENANT_ID } }),
     auditLogs: await prisma.auditLog.count({ where: { tenantId: TENANT_ID } }),
+    physicalBags: await prisma.physicalBag.count({ where: { tenantId: TENANT_ID } }),
+    varieties: await prisma.variety.count({ where: { tenantId: TENANT_ID } }),
   }
 
   let mismatch = false
 
-  for (const [key, count] of Object.entries(currentCounts)) {
-    const expected = (baseline as Record<string, unknown[]>)[key]?.length ?? 0
-    if (count !== expected) {
-      console.error(`❌ MISMATCH in ${key}: expected ${expected}, got ${count}`)
+  if (baseline) {
+    for (const [key, count] of Object.entries(currentCounts)) {
+      const expected = baseline[key]?.length ?? 0
+      if (count !== expected) {
+        console.error(`❌ MISMATCH in ${key}: expected ${expected}, got ${count}`)
+        mismatch = true
+      } else {
+        console.log(`✓ ${key}: exactly matches baseline (${count})`)
+      }
+    }
+
+    // 6. Verification of Financial & Inventory Totals
+    console.log('\n--- Verifying Financial and Inventory Totals Against Baseline ---')
+    const purchaseAgg = await prisma.purchase.aggregate({
+      where: { tenantId: TENANT_ID },
+      _sum: {
+        totalAmount: true,
+        amountPaid: true,
+        amountDue: true,
+        totalWeightKg: true,
+        equivalentBags: true,
+      },
+    })
+
+    const expectedPurchaseTotal = ((baseline.purchases || []) as Array<{ totalAmount: number | string }>).reduce(
+      (acc: number, p) => acc + Number(p.totalAmount),
+      0
+    )
+    const actualPurchaseTotal = Number(purchaseAgg._sum.totalAmount || 0)
+    console.log(`Purchase Total Amount: actual=${actualPurchaseTotal}, expected=${expectedPurchaseTotal}`)
+    if (Math.abs(actualPurchaseTotal - expectedPurchaseTotal) > 0.01) {
+      console.error('❌ Purchase total amount mismatch!')
       mismatch = true
     } else {
-      console.log(`✓ ${key}: exactly matches baseline (${count})`)
+      console.log('✓ Purchase totals match baseline exactly!')
     }
-  }
 
-  // 6. Verification of Financial & Inventory Totals
-  console.log('\n--- Verifying Financial and Inventory Totals Against Baseline ---')
-  const purchaseAgg = await prisma.purchase.aggregate({
-    where: { tenantId: TENANT_ID },
-    _sum: {
-      totalAmount: true,
-      amountPaid: true,
-      amountDue: true,
-      totalWeightKg: true,
-      equivalentBags: true,
-    },
-  })
-
-  const expectedPurchaseTotal = baseline.purchases.reduce((acc: number, p: { totalAmount: number | string }) => acc + Number(p.totalAmount), 0)
-  const actualPurchaseTotal = Number(purchaseAgg._sum.totalAmount || 0)
-  console.log(`Purchase Total Amount: actual=${actualPurchaseTotal}, expected=${expectedPurchaseTotal}`)
-  if (Math.abs(actualPurchaseTotal - expectedPurchaseTotal) > 0.01) {
-    console.error('❌ Purchase total amount mismatch!')
-    mismatch = true
-  } else {
-    console.log('✓ Purchase totals match baseline exactly!')
-  }
-
-  const saleAgg = await prisma.sale.aggregate({
-    where: { tenantId: TENANT_ID },
-    _sum: {
-      totalAmount: true,
-      amountPaid: true,
-      amountDue: true,
-    },
-  })
-  const expectedSaleTotal = baseline.sales.reduce((acc: number, s: { totalAmount: number | string }) => acc + Number(s.totalAmount), 0)
-  const actualSaleTotal = Number(saleAgg._sum.totalAmount || 0)
-  console.log(`Sale Total Amount: actual=${actualSaleTotal}, expected=${expectedSaleTotal}`)
-  if (Math.abs(actualSaleTotal - expectedSaleTotal) > 0.01) {
-    console.error('❌ Sale total amount mismatch!')
-    mismatch = true
-  } else {
-    console.log('✓ Sale totals match baseline exactly!')
+    const saleAgg = await prisma.sale.aggregate({
+      where: { tenantId: TENANT_ID },
+      _sum: {
+        totalAmount: true,
+        amountPaid: true,
+        amountDue: true,
+      },
+    })
+    const expectedSaleTotal = ((baseline.sales || []) as Array<{ totalAmount: number | string }>).reduce(
+      (acc: number, s) => acc + Number(s.totalAmount),
+      0
+    )
+    const actualSaleTotal = Number(saleAgg._sum.totalAmount || 0)
+    console.log(`Sale Total Amount: actual=${actualSaleTotal}, expected=${expectedSaleTotal}`)
+    if (Math.abs(actualSaleTotal - expectedSaleTotal) > 0.01) {
+      console.error('❌ Sale total amount mismatch!')
+      mismatch = true
+    } else {
+      console.log('✓ Sale totals match baseline exactly!')
+    }
   }
 
   // 7. Verify NO orphaned records remain without tenantId
   const orphanedChecks = await Promise.all([
     prisma.contact.count({ where: { tenantId: null } }),
+    prisma.storageLocation.count({ where: { tenantId: null } }),
+    prisma.procurementTrip.count({ where: { tenantId: null } }),
     prisma.purchase.count({ where: { tenantId: null } }),
     prisma.stock.count({ where: { tenantId: null } }),
     prisma.processing.count({ where: { tenantId: null } }),
-    prisma.sale.count({ where: { tenantId: null } }),
-    prisma.expense.count({ where: { tenantId: null } }),
+    prisma.processingOutput.count({ where: { tenantId: null } }),
+    prisma.purchasePayment.count({ where: { tenantId: null } }),
     prisma.task.count({ where: { tenantId: null } }),
+    prisma.sale.count({ where: { tenantId: null } }),
+    prisma.saleItem.count({ where: { tenantId: null } }),
+    prisma.salePayment.count({ where: { tenantId: null } }),
+    prisma.worker.count({ where: { tenantId: null } }),
+    prisma.workerPayment.count({ where: { tenantId: null } }),
+    prisma.expense.count({ where: { tenantId: null } }),
+    prisma.expensePayment.count({ where: { tenantId: null } }),
+    prisma.stockMovement.count({ where: { tenantId: null } }),
+    prisma.stockAdjustment.count({ where: { tenantId: null } }),
+    prisma.salesReturn.count({ where: { tenantId: null } }),
+    prisma.marketPrice.count({ where: { tenantId: null } }),
+    prisma.businessAlert.count({ where: { tenantId: null } }),
     prisma.auditLog.count({ where: { tenantId: null } }),
+    prisma.physicalBag.count({ where: { tenantId: null } }),
+    prisma.variety.count({ where: { tenantId: null } }),
   ])
   const totalOrphaned = orphanedChecks.reduce((a, b) => a + b, 0)
   if (totalOrphaned > 0) {

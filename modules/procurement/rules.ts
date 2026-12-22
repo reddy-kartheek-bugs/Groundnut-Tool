@@ -54,40 +54,78 @@ export function calculateKernelPercentage(
   return Math.round(pct * 100) / 100
 }
 
+const validDateString = z
+  .string()
+  .trim()
+  .min(1, 'Date is required')
+  .refine((val) => !Number.isNaN(new Date(val).getTime()), 'Please provide a valid date')
+
 export const physicalBagItemSchema = z.object({
-  bagNumber: z.coerce.number().int().positive('Bag number must be positive'),
-  weightKg: z.coerce.number().positive('Bag weight must be greater than 0 kg'),
-  notes: z.string().optional().nullable(),
+  bagNumber: z.coerce.number().int().positive('Bag number must be positive').max(100000),
+  weightKg: z.coerce
+    .number()
+    .finite('Bag weight must be a valid number')
+    .positive('Bag weight must be greater than 0 kg')
+    .max(500, 'Single bag weight cannot exceed 500 kg'),
+  notes: z.string().trim().max(500).optional().nullable(),
 })
 
 export type PhysicalBagItemInput = z.infer<typeof physicalBagItemSchema>
 
 export const createPurchaseSchema = z
   .object({
-    supplierId: z.string().min(1, 'Please select a supplier'),
+    supplierId: z.string().trim().min(1, 'Please select a supplier'),
     sourceType: z.enum(['DIRECT_FARMER', 'BROKER', 'OTHER_TRADER']),
-    brokerId: z.string().optional().nullable(),
-    village: z.string().optional().nullable(),
-    purchaseDate: z.string().min(1, 'Purchase date is required'),
-    variety: z.string().min(1, 'Groundnut variety is required'),
+    brokerId: z.string().trim().optional().nullable(),
+    village: z.string().trim().max(150).optional().nullable(),
+    purchaseDate: validDateString,
+    variety: z.string().trim().min(1, 'Groundnut variety is required').max(100),
     stockState: z.enum(['RAW', 'PROCESSED']).default('RAW'),
-    quality: z.string().optional().nullable(),
-    sizeGrade: z.string().optional().nullable(),
-    storageLocationId: z.string().optional().nullable(),
-    totalWeightKg: z.coerce.number().gt(0, 'Total weight must be greater than 0 kg'),
+    quality: z.string().trim().max(100).optional().nullable(),
+    sizeGrade: z.string().trim().max(100).optional().nullable(),
+    storageLocationId: z.string().trim().optional().nullable(),
+    totalWeightKg: z.coerce
+      .number()
+      .finite('Total weight must be a valid number')
+      .gt(0, 'Total weight must be greater than 0 kg')
+      .max(10_000_000, 'Total weight exceeds maximum limit'),
     referenceBagWeightKg: z.coerce
       .number()
+      .finite('Reference bag weight must be a valid number')
       .gt(0, 'Reference bag weight must be greater than 0 kg')
+      .max(500, 'Reference bag weight cannot exceed 500 kg')
       .default(DEFAULT_REFERENCE_BAG_WEIGHT_KG),
-    ratePerBag: z.coerce.number().gt(0, 'Rate per bag must be greater than 0'),
-    initialPayment: z.coerce.number().min(0, 'Initial payment cannot be negative').optional().default(0),
+    ratePerBag: z.coerce
+      .number()
+      .finite('Rate per bag must be a valid number')
+      .gt(0, 'Rate per bag must be greater than 0')
+      .max(10_000_000, 'Rate per bag exceeds maximum limit'),
+    initialPayment: z.coerce
+      .number()
+      .finite('Initial payment must be a valid number')
+      .min(0, 'Initial payment cannot be negative')
+      .max(100_000_000, 'Initial payment exceeds maximum limit')
+      .optional()
+      .default(0),
     initialPaymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']).optional().nullable(),
     sampleTested: z.coerce.boolean().optional().default(false),
-    sampleWeightGrams: z.coerce.number().min(0, 'Sample weight cannot be negative').optional().nullable(),
-    kernelWeightGrams: z.coerce.number().min(0, 'Kernel weight cannot be negative').optional().nullable(),
-    procurementTripId: z.string().optional().nullable(),
-    notes: z.string().optional().nullable(),
-    physicalBags: z.array(physicalBagItemSchema).optional().nullable(),
+    sampleWeightGrams: z.coerce
+      .number()
+      .finite()
+      .min(0, 'Sample weight cannot be negative')
+      .max(10000)
+      .optional()
+      .nullable(),
+    kernelWeightGrams: z.coerce
+      .number()
+      .finite()
+      .min(0, 'Kernel weight cannot be negative')
+      .max(10000)
+      .optional()
+      .nullable(),
+    procurementTripId: z.string().trim().optional().nullable(),
+    notes: z.string().trim().max(1000).optional().nullable(),
+    physicalBags: z.array(physicalBagItemSchema).max(10000).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.sourceType === 'BROKER' && (!data.brokerId || data.brokerId.trim() === '')) {
@@ -136,50 +174,60 @@ export const createPurchaseSchema = z
 export type CreatePurchaseInput = z.infer<typeof createPurchaseSchema>
 
 export const recordPurchasePaymentSchema = z.object({
-  purchaseId: z.string().min(1, 'Purchase ID is required'),
-  paymentDate: z.string().min(1, 'Payment date is required'),
-  amount: z.coerce.number().gt(0, 'Payment amount must be greater than ₹0'),
+  purchaseId: z.string().trim().min(1, 'Purchase ID is required'),
+  paymentDate: validDateString,
+  amount: z.coerce
+    .number()
+    .finite('Payment amount must be a valid number')
+    .gt(0, 'Payment amount must be greater than ₹0')
+    .max(100_000_000),
   paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']),
-  notes: z.string().optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 })
 
 export type RecordPurchasePaymentInput = z.infer<typeof recordPurchasePaymentSchema>
 
 export const createProcurementTripSchema = z.object({
-  tripDate: z.string().min(1, 'Trip date is required'),
-  village: z.string().min(1, 'Village / Location is required'),
-  vehicle: z.string().optional().nullable(),
-  driver: z.string().optional().nullable(),
+  tripDate: validDateString,
+  village: z.string().trim().min(1, 'Village / Location is required').max(150),
+  vehicle: z.string().trim().max(100).optional().nullable(),
+  driver: z.string().trim().max(100).optional().nullable(),
   fuelIncluded: z.boolean().default(false),
   driverIncluded: z.boolean().default(false),
   status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).default('COMPLETED'),
-  notes: z.string().optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 })
 
 export type CreateProcurementTripInput = z.infer<typeof createProcurementTripSchema>
 
 export const updateProcurementTripSchema = z.object({
-  tripId: z.string().min(1, 'Trip ID is required'),
-  tripDate: z.string().min(1, 'Trip date is required'),
-  village: z.string().min(1, 'Village / Location is required'),
-  vehicle: z.string().optional().nullable(),
-  driver: z.string().optional().nullable(),
+  tripId: z.string().trim().min(1, 'Trip ID is required'),
+  tripDate: validDateString,
+  village: z.string().trim().min(1, 'Village / Location is required').max(150),
+  vehicle: z.string().trim().max(100).optional().nullable(),
+  driver: z.string().trim().max(100).optional().nullable(),
   fuelIncluded: z.boolean().default(false),
   driverIncluded: z.boolean().default(false),
   status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).default('COMPLETED'),
-  notes: z.string().optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 })
 
 export type UpdateProcurementTripInput = z.infer<typeof updateProcurementTripSchema>
 
 export const settleTripHamaliSchema = z.object({
-  tripId: z.string().min(1, 'Trip ID is required'),
-  expenseId: z.string().optional().nullable(),
-  amount: z.coerce.number().min(0).optional().nullable(),
+  tripId: z.string().trim().min(1, 'Trip ID is required'),
+  expenseId: z.string().trim().optional().nullable(),
+  amount: z.coerce
+    .number()
+    .finite('Amount must be a valid number')
+    .min(0)
+    .max(100_000_000)
+    .optional()
+    .nullable(),
   paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']).default('CASH'),
-  paymentDate: z.string().min(1, 'Payment date is required'),
-  reference: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
+  paymentDate: validDateString,
+  reference: z.string().trim().max(200).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 })
 
 export type SettleTripHamaliInput = z.infer<typeof settleTripHamaliSchema>

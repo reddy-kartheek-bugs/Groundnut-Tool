@@ -261,10 +261,10 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
         },
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err)
+      console.error('[getStockTraceabilityTool] Error:', err)
       return {
         success: false,
-        error: `Failed to retrieve stock traceability: ${msg}`,
+        error: 'Failed to retrieve stock traceability.',
       }
     }
   },

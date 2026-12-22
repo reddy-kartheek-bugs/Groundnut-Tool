@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth'
 import { syncUserAlerts } from '@/modules/alerts/engine'
 import { getUserAlerts, getAlertSummary } from '@/modules/alerts/queries'
@@ -7,6 +8,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function AlertsPage() {
   const session = await requireAuth()
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
 
   // Ensure current alerts are synchronized before rendering
   try {
@@ -16,8 +20,8 @@ export default async function AlertsPage() {
   }
 
   const [{ alerts }, summary] = await Promise.all([
-    getUserAlerts(session.userId, { limit: 100 }),
-    getAlertSummary(session.userId),
+    getUserAlerts(session.userId, { limit: 100, tenantId: session.tenantId }),
+    getAlertSummary(session.userId, session.tenantId),
   ])
 
   return (

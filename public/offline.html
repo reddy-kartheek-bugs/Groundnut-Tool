@@ -166,15 +166,11 @@
       Your server records, payments, and stock balances remain safe and up to date on the FarmSaaS cloud database.
     </div>
 
-    <button type="button" class="btn" onclick="window.location.reload()">
+    <button type="button" id="offline-retry-btn" class="btn">
       Retry Connection / మళ్ళీ ప్రయత్నించండి
     </button>
   </div>
 
-  <script>
-    window.addEventListener('online', function() {
-      window.location.reload();
-    });
-  </script>
+  <script src="/offline.js"></script>
 </body>
 </html>

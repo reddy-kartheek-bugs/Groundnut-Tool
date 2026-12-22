@@ -59,6 +59,10 @@ export async function updateTaskStatusAction(
 ) {
   const context = await getTenantContext()
 
+  if (!taskId || (status !== 'PENDING' && status !== 'IN_PROGRESS' && status !== 'DONE')) {
+    return { error: 'Invalid task update parameters.' }
+  }
+
   try {
     const existing = await db.task.findFirst({
       where: { id: taskId, tenantId: context.tenantId },
@@ -179,7 +183,7 @@ export async function createTaskAction(
     console.error('Failed to create task:', err)
     return {
       error:
-        err instanceof Error
+        err instanceof Error && err.message.startsWith('Unauthorized:')
           ? err.message
           : 'Failed to create task. Please verify that related records exist and try again.',
     }
@@ -288,7 +292,12 @@ export async function updateTaskAction(
     })
   } catch (err) {
     console.error('Failed to update task:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to update task. Please try again.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? err.message
+          : 'Failed to update task. Please try again.',
+    }
   }
 
   revalidatePath('/')

@@ -28,8 +28,10 @@ import {
 import { getWorkers, getWorkforceSummary } from '../modules/workforce/queries'
 import { getContacts } from '../modules/contacts/queries'
 import { getReferenceBagWeights } from '../modules/settings/queries'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runSystemAudit() {
+  assertSafeTestDatabase('test-app-audit')
   console.log('========================================')
   console.log('COMPREHENSIVE GROUNDNUT SAAS AUDIT')
   console.log('========================================\n')

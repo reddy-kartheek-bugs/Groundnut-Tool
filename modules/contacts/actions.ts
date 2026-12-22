@@ -118,6 +118,26 @@ export async function updateContactAction(
       return { error: 'Contact record not found in your business.' }
     }
 
+    if (validated.data.phone) {
+      const duplicatePhone = await db.contact.findFirst({
+        where: {
+          phone: validated.data.phone,
+          tenantId: context.tenantId,
+          NOT: { id: existing.id },
+        },
+        select: { name: true, contactType: true },
+      })
+      if (duplicatePhone) {
+        return {
+          fieldErrors: {
+            phone: [
+              `A contact with phone ${validated.data.phone} already exists (${duplicatePhone.name} - ${duplicatePhone.contactType}).`,
+            ],
+          },
+        }
+      }
+    }
+
     await db.contact.update({
       where: { id: existing.id },
       data: {
@@ -268,6 +288,8 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
             brokeredPurchases: true,
             sales: true,
             tasks: true,
+            externalMillProcessings: true,
+            salesReturns: true,
           },
         },
       },
@@ -282,22 +304,30 @@ export async function deleteContactAction(contactId: string): Promise<ContactFor
     const brokeredCount = Number(counts.brokeredPurchases || 0)
     const salesCount = Number(counts.sales || 0)
     const tasksCount = Number(counts.tasks || 0)
+    const millCount = Number(counts.externalMillProcessings || 0)
+    const returnsCount = Number(counts.salesReturns || 0)
 
     if (
       suppliedCount > 0 ||
       brokeredCount > 0 ||
       salesCount > 0 ||
-      tasksCount > 0
+      tasksCount > 0 ||
+      millCount > 0 ||
+      returnsCount > 0
     ) {
       return {
         error:
-          'Cannot delete this contact because they have linked purchase, sale, or task records. Archiving or retaining contact is required for audit history.',
+          'Cannot delete this contact because they have linked purchase, sale, processing, return, or task records. Retaining contact history is required for auditability.',
       }
     }
 
-    await db.contact.delete({
-      where: { id: contact.id },
+    const deleted = await db.contact.deleteMany({
+      where: { id: contact.id, tenantId: context.tenantId },
     })
+
+    if (deleted.count === 0) {
+      return { error: 'Contact record not found.' }
+    }
 
     await recordAuditLog({
       tenantId: context.tenantId,

@@ -251,9 +251,10 @@ export const getPaymentHistoryTool: AIToolDefinition<GetPaymentHistoryInput> = {
         },
       }
     } catch (error) {
+      console.error('[getPaymentHistoryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve payment history: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve payment history.',
       }
     }
   },

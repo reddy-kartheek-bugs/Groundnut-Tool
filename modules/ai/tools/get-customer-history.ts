@@ -32,7 +32,7 @@ export const getCustomerHistoryTool: AIToolDefinition<GetCustomerHistoryInput> =
         const found = await db.contact.findFirst({
           where: {
             tenantId: context.tenantId,
-            contactType: { in: ['CUSTOMER', 'TRADER'] },
+            contactType: { in: ['CUSTOMER', 'BOTH', 'TRADER'] },
             OR: [
               { name: { contains: input.search.trim(), mode: 'insensitive' } },
               { phone: { contains: input.search.trim(), mode: 'insensitive' } },
@@ -213,9 +213,10 @@ export const getCustomerHistoryTool: AIToolDefinition<GetCustomerHistoryInput> =
         },
       }
     } catch (error) {
+      console.error('[getCustomerHistoryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve customer history: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve customer history.',
       }
     }
   },

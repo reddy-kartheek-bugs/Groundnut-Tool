@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { loginSchema } from './rules'
-import { getUserByEmail } from './queries'
+import { getUserAuthByEmail } from './queries'
 import { createSession, destroySession } from '@/lib/auth'
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '@/lib/rate-limit'
 import { recordAuditLog } from '@/modules/audit/service'
@@ -42,25 +42,37 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
   let clientIp = '127.0.0.1'
   try {
     const headerStore = await headers()
+    const forwardedChain = headerStore.get('x-forwarded-for')
+    const lastForwardedHop = forwardedChain
+      ? forwardedChain
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .pop() || ''
+      : ''
     clientIp =
-      headerStore.get('x-forwarded-for')?.split(',')[0].trim() ||
-      headerStore.get('x-real-ip') ||
+      headerStore.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+      headerStore.get('x-real-ip')?.trim() ||
+      lastForwardedHop ||
       '127.0.0.1'
   } catch {
     clientIp = '127.0.0.1'
   }
-  const rateLimitKey = `${clientIp}:${email.toLowerCase()}`
+  const normalizedEmail = email.toLowerCase()
+  const rateLimitKey = `${clientIp}:${normalizedEmail}`
+  const ipRateLimitKey = `ip:${clientIp}`
 
-  // 1. Enforce per-IP + email rate limiting (both in-memory and shared via DB AuditLog)
+  // 1. Enforce per-IP and per-IP+email rate limiting (in-memory + shared via DB AuditLog)
   const windowMs = 15 * 60 * 1000
   const windowStart = new Date(Date.now() - windowMs)
   const rateCheck = checkRateLimit(rateLimitKey)
+  const ipRateCheck = checkRateLimit(ipRateLimitKey, { maxAttempts: 20 })
 
-  // Reset shared failure count at the most recent successful LOGIN within the 15-min window
+  // Reset shared per-account failure count at the most recent successful LOGIN within the 15-min window
   const lastSuccess = await db.auditLog.findFirst({
     where: {
       action: 'LOGIN',
-      actorEmail: { equals: email, mode: 'insensitive' },
+      actorEmail: { equals: normalizedEmail, mode: 'insensitive' },
       createdAt: { gte: windowStart },
     },
     orderBy: { createdAt: 'desc' },
@@ -71,27 +83,31 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
       ? lastSuccess.createdAt
       : windowStart
 
-  const recentEmailFailures = await db.auditLog.findMany({
-    where: {
-      action: 'LOGIN_FAILED',
-      actorEmail: { equals: email, mode: 'insensitive' },
-      createdAt: { gte: cutoff },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-    select: { createdAt: true, metadata: true },
-  })
+  const [sameIpEmailFailures, sameIpTotalFailures] = await Promise.all([
+    db.auditLog.findMany({
+      where: {
+        action: 'LOGIN_FAILED',
+        actorEmail: { equals: normalizedEmail, mode: 'insensitive' },
+        createdAt: { gte: cutoff },
+        metadata: { path: ['clientIp'], equals: clientIp },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { createdAt: true },
+    }),
+    db.auditLog.count({
+      where: {
+        action: 'LOGIN_FAILED',
+        createdAt: { gte: windowStart },
+        metadata: { path: ['clientIp'], equals: clientIp },
+      },
+    }),
+  ])
 
-  // Scope shared count by clientIp so attackers from other IPs cannot lock out a user globally
-  const sameIpFailures = recentEmailFailures.filter((entry) => {
-    const meta = entry.metadata as { clientIp?: unknown } | null
-    return meta?.clientIp === clientIp
-  })
-
-  if (!rateCheck.allowed || sameIpFailures.length >= 5) {
-    let retryAfterSec = rateCheck.retryAfterSec
-    if (!retryAfterSec && sameIpFailures.length >= 5) {
-      const oldestBlocking = sameIpFailures[4]
+  if (!rateCheck.allowed || !ipRateCheck.allowed || sameIpEmailFailures.length >= 5 || sameIpTotalFailures >= 20) {
+    let retryAfterSec = rateCheck.retryAfterSec || ipRateCheck.retryAfterSec
+    if (!retryAfterSec && sameIpEmailFailures.length >= 5) {
+      const oldestBlocking = sameIpEmailFailures[4]
       retryAfterSec = Math.max(
         1,
         Math.ceil((oldestBlocking.createdAt.getTime() + windowMs - Date.now()) / 1000)
@@ -103,19 +119,22 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
   }
 
   let userRole: 'ADMIN' | 'DATA_ENTRY' = 'ADMIN'
+  let redirectTarget = '/'
 
   try {
-    const user = await getUserByEmail(email)
+    const user = await getUserAuthByEmail(normalizedEmail)
 
     if (!user) {
       // Execute dummy bcrypt comparison to neutralize response timing discrepancy (CWE-208)
       await bcrypt.compare(password, DUMMY_BCRYPT_HASH)
       recordFailedAttempt(rateLimitKey)
+      recordFailedAttempt(ipRateLimitKey)
       await recordAuditLog({
-        actor: { name: email, email },
+        tenantId: null,
+        actor: { name: normalizedEmail, email: normalizedEmail },
         action: 'LOGIN_FAILED',
         entityType: 'AUTH',
-        description: `Failed login attempt with non-existent email: ${email}`,
+        description: `Failed login attempt for unrecognized account`,
         metadata: { clientIp, reason: 'USER_NOT_FOUND' },
       })
       return {
@@ -127,12 +146,14 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
     if (!passwordsMatch) {
       recordFailedAttempt(rateLimitKey)
+      recordFailedAttempt(ipRateLimitKey)
       await recordAuditLog({
+        tenantId: null,
         actor: { id: user.id, name: user.name, email: user.email, role: user.role },
         action: 'LOGIN_FAILED',
         entityType: 'AUTH',
         entityId: user.id,
-        description: `Failed login attempt (incorrect password) for ${email}`,
+        description: `Failed login attempt (incorrect password) for ${user.email}`,
         metadata: { clientIp, reason: 'INVALID_PASSWORD' },
       })
       return {
@@ -142,6 +163,7 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
 
     if (!user.isActive) {
       await recordAuditLog({
+        tenantId: null,
         actor: { id: user.id, name: user.name, email: user.email, role: user.role },
         action: 'LOGIN_FAILED',
         entityType: 'AUTH',
@@ -154,20 +176,62 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
       }
     }
 
-    // Reset rate limit on successful credentials
+    const activeMembership = user.memberships[0]
+    if (!activeMembership && !user.isPlatformAdmin) {
+      await recordAuditLog({
+        tenantId: null,
+        actor: { id: user.id, name: user.name, email: user.email, role: user.role },
+        action: 'LOGIN_FAILED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        description: `Login rejected: no active business workspace membership for ${user.email}`,
+        metadata: { clientIp, reason: 'NO_ACTIVE_WORKSPACE' },
+      })
+      return {
+        error: 'Your business workspace is inactive or not assigned. Please contact support.',
+      }
+    }
+
+    // Reset per-account rate limit on successful credentials
     resetRateLimit(rateLimitKey)
 
-    userRole = user.role as 'ADMIN' | 'DATA_ENTRY'
-    await createSession(user.id, user.email, user.name, userRole, user.tokenVersion)
+    if (activeMembership) {
+      userRole = activeMembership.role as 'ADMIN' | 'DATA_ENTRY'
+      await createSession(user.id, user.email, user.name, userRole, user.tokenVersion, {
+        tenantId: activeMembership.tenantId,
+        tenantName: activeMembership.tenant.name,
+        tenantRole: userRole,
+        isPlatformAdmin: user.isPlatformAdmin,
+      })
+      redirectTarget = userRole === 'DATA_ENTRY' ? '/purchases' : '/'
 
-    await recordAuditLog({
-      actor: { id: user.id, name: user.name, email: user.email, role: userRole },
-      action: 'LOGIN',
-      entityType: 'AUTH',
-      entityId: user.id,
-      description: `User ${user.name} logged in successfully`,
-      metadata: { clientIp },
-    })
+      await recordAuditLog({
+        tenantId: activeMembership.tenantId,
+        actor: { id: user.id, name: user.name, email: user.email, role: userRole },
+        action: 'LOGIN',
+        entityType: 'AUTH',
+        entityId: user.id,
+        description: `User ${user.name} logged in successfully`,
+        metadata: { clientIp },
+      })
+    } else {
+      // Pure platform admin without workspace membership -> /platform-admin only
+      userRole = 'ADMIN'
+      await createSession(user.id, user.email, user.name, 'ADMIN', user.tokenVersion, {
+        isPlatformAdmin: true,
+      })
+      redirectTarget = '/platform-admin'
+
+      await recordAuditLog({
+        tenantId: null,
+        actor: { id: user.id, name: user.name, email: user.email, role: 'ADMIN' },
+        action: 'LOGIN',
+        entityType: 'AUTH',
+        entityId: user.id,
+        description: `Platform Admin ${user.name} logged in successfully`,
+        metadata: { clientIp, isPlatformAdmin: true },
+      })
+    }
   } catch (error) {
     const err = error as { code?: string; message?: string }
     const isConnectionError =
@@ -190,12 +254,7 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
     }
   }
 
-  // Redirect role appropriately: ADMIN to Dashboard, DATA_ENTRY to Purchases
-  if (userRole === 'DATA_ENTRY') {
-    redirect('/purchases')
-  } else {
-    redirect('/')
-  }
+  redirect(redirectTarget)
 }
 
 export async function logoutAction() {
@@ -213,7 +272,13 @@ export async function logoutAction() {
       }
 
       await recordAuditLog({
-        actor: { id: session.userId, name: session.name, email: session.email, role: session.role },
+        tenantId: session.tenantId ?? null,
+        actor: {
+          id: session.userId,
+          name: session.name,
+          email: session.email,
+          role: session.tenantRole ?? session.role,
+        },
         action: 'LOGOUT',
         entityType: 'AUTH',
         entityId: session.userId,

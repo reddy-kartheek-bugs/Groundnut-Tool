@@ -119,7 +119,12 @@ export async function createVarietyAction(
     }
   } catch (err) {
     console.error('Error creating variety:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to create variety.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? err.message
+          : 'Failed to create variety.',
+    }
   }
 }
 
@@ -222,7 +227,12 @@ export async function updateVarietyAction(
     }
   } catch (err) {
     console.error('Error updating variety:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to update variety.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? err.message
+          : 'Failed to update variety.',
+    }
   }
 }
 
@@ -254,7 +264,12 @@ export async function setDefaultVarietyAction(varietyId: string): Promise<{ succ
     return { success: true }
   } catch (err) {
     console.error('Error setting default variety:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to set default variety.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? err.message
+          : 'Failed to set default variety.',
+    }
   }
 }
 
@@ -279,7 +294,12 @@ export async function toggleVarietyStatusAction(
     return { success: true }
   } catch (err) {
     console.error('Error toggling variety status:', err)
-    return { error: err instanceof Error ? err.message : 'Failed to toggle variety status.' }
+    return {
+      error:
+        err instanceof Error && err.message.startsWith('Unauthorized:')
+          ? err.message
+          : 'Failed to toggle variety status.',
+    }
   }
 }
 

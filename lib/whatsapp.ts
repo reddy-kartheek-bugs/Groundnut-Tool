@@ -146,7 +146,7 @@ export function buildStatementWhatsAppMessage(
   const isFarmer = data.contactType === 'FARMER'
 
   const lines: string[] = [
-    `*${data.businessName || (isTe ? 'శ్రీ లక్ష్మి గ్రౌండ్‌నట్స్' : 'Groundnut Trading')}*`,
+    `*${data.businessName || (isTe ? 'వేరుశెనగ వ్యాపారం' : 'Groundnut Trading')}*`,
     `📊 *${isFarmer ? (isTe ? 'రైతు ఖాతా పట్టీ (Passbook)' : 'Farmer Account Passbook') : (isTe ? 'ఖాతాదారుని పట్టీ (Statement)' : 'Customer Account Statement')}*`,
     `👤 *${isTe ? 'పేరు' : 'Name'}*: ${data.contactName}`,
     `📅 *${isTe ? 'తేదీ నాటికి' : 'As of'}*: ${data.asOfDate}`,
@@ -189,7 +189,7 @@ export function buildPaymentReminderWhatsAppMessage(
   const isTe = locale === 'te'
 
   const lines: string[] = [
-    `*${data.businessName || (isTe ? 'శ్రీ లక్ష్మి గ్రౌండ్‌నట్స్' : 'Groundnut Trading')}*`,
+    `*${data.businessName || (isTe ? 'వేరుశెనగ వ్యాపారం' : 'Groundnut Trading')}*`,
     `🔔 *${isTe ? 'బాకీ చెల్లింపు రిమైండర్ (Payment Reminder)' : 'Payment Reminder'}*`,
     `నమస్కారం ${data.customerName} గారు,`,
     `మీ వేరుశనగ కొనుగోలుకు సంబంధించిన బాకీ మొత్తం క్రింది విధంగా ఉంది:`,

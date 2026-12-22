@@ -201,7 +201,7 @@ export function DigitalPatti({
     setTimeout(() => setCopied(false), 2500)
 
     const url = getWhatsAppShareUrl(sale.customer.phone, lines)
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (

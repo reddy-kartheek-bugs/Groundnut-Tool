@@ -255,7 +255,7 @@ export function UpiQrCard({
         const waUrl = cleanPhone
           ? `https://wa.me/${cleanPhone}?text=${messageText}`
           : `https://wa.me/?text=${messageText}`
-        window.open(waUrl, '_blank')
+        window.open(waUrl, '_blank', 'noopener,noreferrer')
       }
     } catch (err: unknown) {
       if ((err as Error)?.name !== 'AbortError') {

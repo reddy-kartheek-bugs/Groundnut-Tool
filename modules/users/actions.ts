@@ -86,8 +86,8 @@ export async function createUserAction(
       }
     }
 
-    // Hash password with bcrypt
-    const passwordHash = await bcrypt.hash(password, 10)
+    // Hash password with bcrypt (cost 12)
+    const passwordHash = await bcrypt.hash(password, 12)
 
     const newUser = await db.$transaction(async (tx) => {
       const u = await tx.user.create({
@@ -186,14 +186,38 @@ export async function updateUserAction(
 
     const targetUser = (await db.user.findUnique({
       where: { id },
-    })) as DbUserRecord | null
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isActive: true,
+        isPlatformAdmin: true,
+        tokenVersion: true,
+        memberships: {
+          select: { tenantId: true, status: true },
+        },
+      },
+    })) as (Omit<DbUserRecord, 'passwordHash' | 'createdAt' | 'updatedAt'> & {
+      isPlatformAdmin: boolean
+      memberships: Array<{ tenantId: string; status: string }>
+    }) | null
 
     if (!targetUser) {
       return { error: 'User not found.' }
     }
 
+    if (targetUser.isPlatformAdmin && targetUser.id !== context.userId) {
+      return { error: 'Cannot modify a Platform Admin account from workspace user management.' }
+    }
+
+    const hasOtherMemberships = targetUser.memberships.some(
+      (m) => m.tenantId !== context.tenantId
+    )
+    const currentMemberActive = membership.status === 'ACTIVE' && targetUser.isActive
+
     // Self-Protection Guard: Prevent disabling or demoting the last active Administrator
-    if (membership.role === 'ADMIN' && targetUser.isActive) {
+    if (membership.role === 'ADMIN' && currentMemberActive) {
       const willLoseAdmin = role !== 'ADMIN' || !isActive
       if (willLoseAdmin) {
         const activeAdminCount = await getActiveAdminCount()
@@ -206,32 +230,40 @@ export async function updateUserAction(
       }
     }
 
-    // If role changed or status changed to disabled, increment tokenVersion to revoke/refresh active sessions
+    // Scope role and active status to TenantMember; avoid mutating global User across multi-tenant accounts
     const roleChanged = membership.role !== role
+    const memberStatusChanged = (membership.status === 'ACTIVE') !== isActive
+    const nextMemberStatus = isActive ? 'ACTIVE' : 'SUSPENDED'
     const shouldRevokeSessions =
-      roleChanged || (targetUser.isActive && !isActive)
+      roleChanged || (membership.status === 'ACTIVE' && !isActive)
 
     const updatedUser = await db.$transaction(async (tx) => {
-      const u = (await tx.user.update({
+      await tx.tenantMember.updateMany({
+        where: { userId: id, tenantId: context.tenantId },
+        data: {
+          role,
+          status: nextMemberStatus,
+        },
+      })
+
+      const shouldUpdateUserGlobals = !hasOtherMemberships && !targetUser.isPlatformAdmin
+
+      return tx.user.update({
         where: { id },
         data: {
-          name,
-          role,
-          isActive,
+          ...(shouldUpdateUserGlobals ? { name, role } : {}),
           tokenVersion: shouldRevokeSessions
             ? { increment: 1 }
             : undefined,
         },
-      })) as DbUserRecord
-
-      if (roleChanged) {
-        await tx.tenantMember.updateMany({
-          where: { userId: id, tenantId: context.tenantId },
-          data: { role },
-        })
-      }
-
-      return u
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      })
     })
 
     // Structured auditable log
@@ -243,17 +275,17 @@ export async function updateUserAction(
       entityId: updatedUser.id,
       entityCode: updatedUser.email,
       description: roleChanged
-        ? `Role changed for user ${updatedUser.name} (${updatedUser.email}) from ${targetUser.role} to ${updatedUser.role}`
-        : `User ${updatedUser.name} (${updatedUser.email}) updated`,
+        ? `Role changed for user ${updatedUser.name} (${updatedUser.email}) from ${membership.role} to ${role}`
+        : `User ${updatedUser.name} (${updatedUser.email}) membership updated`,
       beforeData: {
         name: targetUser.name,
-        role: targetUser.role,
-        isActive: targetUser.isActive,
+        role: membership.role,
+        isActive: currentMemberActive,
       },
       afterData: {
         name: updatedUser.name,
-        role: updatedUser.role,
-        isActive: updatedUser.isActive,
+        role,
+        isActive,
       },
     })
 
@@ -264,8 +296,8 @@ export async function updateUserAction(
         id: updatedUser.id,
         name: updatedUser.name,
         email: updatedUser.email,
-        role: updatedUser.role,
-        isActive: updatedUser.isActive,
+        role,
+        isActive: memberStatusChanged || !hasOtherMemberships ? isActive && updatedUser.isActive : isActive && targetUser.isActive,
       },
     }
   } catch (error) {
@@ -298,18 +330,29 @@ export async function toggleUserStatusAction(userId: string): Promise<{
       return { success: false, error: 'User not found in your organization.' }
     }
 
-    const targetUser = (await db.user.findUnique({
+    const targetUser = await db.user.findUnique({
       where: { id: userId },
-    })) as DbUserRecord | null
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+        isPlatformAdmin: true,
+      },
+    })
 
     if (!targetUser) {
       return { success: false, error: 'User not found.' }
     }
 
-    const nextStatus = !targetUser.isActive
+    if (targetUser.isPlatformAdmin && targetUser.id !== context.userId) {
+      return { success: false, error: 'Cannot toggle a Platform Admin account from workspace management.' }
+    }
+
+    const nextMemberActive = membership.status !== 'ACTIVE'
 
     // Self-Protection Guard: Cannot disable the last active Administrator
-    if (membership.role === 'ADMIN' && targetUser.isActive && !nextStatus) {
+    if (membership.role === 'ADMIN' && membership.status === 'ACTIVE' && !nextMemberActive) {
       const activeAdminCount = await getActiveAdminCount()
       if (activeAdminCount <= 1) {
         return {
@@ -320,34 +363,40 @@ export async function toggleUserStatusAction(userId: string): Promise<{
       }
     }
 
-    // Increment tokenVersion when disabling so existing sessions are revoked immediately
-    const updatedUser = await db.user.update({
-      where: { id: userId },
-      data: {
-        isActive: nextStatus,
-        tokenVersion: !nextStatus ? { increment: 1 } : undefined,
-      },
+    // Scope active/suspended status to TenantMember and bump tokenVersion when disabling
+    await db.$transaction(async (tx) => {
+      await tx.tenantMember.updateMany({
+        where: { userId, tenantId: context.tenantId },
+        data: { status: nextMemberActive ? 'ACTIVE' : 'SUSPENDED' },
+      })
+
+      if (!nextMemberActive) {
+        await tx.user.update({
+          where: { id: userId },
+          data: { tokenVersion: { increment: 1 } },
+        })
+      }
     })
 
     // Structured auditable log
     await recordAuditLog({
       tenantId: context.tenantId,
       actor: { id: context.userId, name: context.userName, email: context.userEmail, role: context.userRole },
-      action: nextStatus ? 'USER_ENABLED' : 'USER_DISABLED',
+      action: nextMemberActive ? 'USER_ENABLED' : 'USER_DISABLED',
       entityType: 'USER',
-      entityId: updatedUser.id,
-      entityCode: updatedUser.email,
-      description: `User ${updatedUser.name} (${updatedUser.email}) ${nextStatus ? 'enabled' : 'disabled'}`,
+      entityId: targetUser.id,
+      entityCode: targetUser.email,
+      description: `Workspace access for ${targetUser.name} (${targetUser.email}) ${nextMemberActive ? 'enabled' : 'disabled'}`,
       beforeData: {
-        isActive: targetUser.isActive,
+        isActive: membership.status === 'ACTIVE',
       },
       afterData: {
-        isActive: updatedUser.isActive,
+        isActive: nextMemberActive,
       },
     })
 
     safeRevalidate('/settings/users')
-    return { success: true, isActive: updatedUser.isActive }
+    return { success: true, isActive: nextMemberActive && targetUser.isActive }
   } catch (error) {
     console.error('Failed to toggle user status:', error)
     return { success: false, error: 'Failed to update user status.' }
@@ -391,14 +440,34 @@ export async function resetPasswordAction(
 
     const targetUser = await db.user.findUnique({
       where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isPlatformAdmin: true,
+        memberships: {
+          select: { tenantId: true },
+        },
+      },
     })
 
     if (!targetUser) {
       return { error: 'User not found.' }
     }
 
-    // Hash the new password with bcrypt
-    const passwordHash = await bcrypt.hash(newPassword, 10)
+    if (targetUser.isPlatformAdmin) {
+      return { error: 'Cannot reset password for a Platform Admin account from a workspace.' }
+    }
+
+    if (targetUser.memberships.some((m) => m.tenantId !== context.tenantId)) {
+      return {
+        error:
+          'Password reset is restricted because this account belongs to multiple business workspaces.',
+      }
+    }
+
+    // Hash the new password with bcrypt (cost 12)
+    const passwordHash = await bcrypt.hash(newPassword, 12)
 
     // Update password and increment tokenVersion to revoke active sessions
     await db.user.update({
@@ -484,7 +553,10 @@ export async function deleteUserAction(userId: string): Promise<{ success: boole
       })
 
       if (remainingCount === 0 && !targetUser.isPlatformAdmin) {
-        await tx.user.delete({ where: { id: userId } }).catch(() => {})
+        await tx.passwordResetToken.deleteMany({ where: { userId } })
+        await tx.pushSubscription.deleteMany({ where: { userId } })
+        await tx.notificationPreference.deleteMany({ where: { userId } })
+        await tx.user.delete({ where: { id: userId } })
       }
 
       await recordAuditLog({

@@ -1,9 +1,9 @@
 import { db } from '@/lib/db'
 import { StorageLocation, Stock } from '@prisma/client'
-import { getTenantContext } from '@/lib/tenant'
+import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 
 export async function syncExistingPurchasesToStock(overrideTenantId?: string) {
-  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+  const tenantId = overrideTenantId || (await requireTenantAdmin()).tenantId
 
   let defaultLoc = await db.storageLocation.findFirst({
     where: { tenantId },
@@ -33,24 +33,29 @@ export async function syncExistingPurchasesToStock(overrideTenantId?: string) {
   for (const p of unlinkedPurchases) {
     const locId = p.storageLocationId || defaultLoc.id
 
-    if (!p.storageLocationId) {
-      await db.purchase.update({
-        where: { id: p.id },
-        data: { storageLocationId: locId },
-      })
-    }
+    await db.$transaction(async (tx) => {
+      if (!p.storageLocationId) {
+        await tx.purchase.updateMany({
+          where: { id: p.id, tenantId },
+          data: { storageLocationId: locId },
+        })
+      }
 
-    await db.stock.create({
-      data: {
-        tenantId,
-        storageLocationId: locId,
-        variety: p.variety,
-        quantityKg: p.totalWeightKg,
-        equivalentBags: p.equivalentBags,
-        status: p.stockState,
-        sourcePurchaseId: p.id,
-        notes: `Purchased via ${p.purchaseNumber} from ${p.supplier?.name || 'Supplier'}`,
-      },
+      await tx.stock.create({
+        data: {
+          tenantId,
+          storageLocationId: locId,
+          variety: p.variety,
+          quality: p.quality,
+          sizeGrade: p.sizeGrade,
+          quantityKg: p.totalWeightKg,
+          equivalentBags: p.equivalentBags,
+          referenceBagWeightKg: p.referenceBagWeightKg,
+          status: p.stockState,
+          sourcePurchaseId: p.id,
+          notes: `Purchased via ${p.purchaseNumber} from ${p.supplier?.name || 'Supplier'}`,
+        },
+      })
     })
   }
 

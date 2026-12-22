@@ -8,8 +8,10 @@ import {
   getExpenseFollowUps,
   getPaymentFollowUpSummary,
 } from '../modules/finance/follow-up-queries'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runTests() {
+  assertSafeTestDatabase('test-payment-followups')
   console.log('=================================================================')
   console.log('--- STARTING PAYMENT FOLLOW-UPS & DUE DATES VERIFICATION TESTS ---')
   console.log('=================================================================\n')
@@ -56,11 +58,15 @@ async function runTests() {
   let testLocationId = ''
 
   try {
+    const tenant = await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } })
+    if (!tenant) throw new Error('No tenant found in test database')
+    const tenantId = tenant.id
+
     // 1. Get or create a StorageLocation
-    let loc = await db.storageLocation.findFirst()
+    let loc = await db.storageLocation.findFirst({ where: { tenantId } })
     if (!loc) {
       loc = await db.storageLocation.create({
-        data: { name: `Test Warehouse ${testSuffix}` },
+        data: { tenantId, name: `Test Warehouse ${testSuffix}` },
       })
       testLocationId = loc.id
     }
@@ -69,6 +75,7 @@ async function runTests() {
     // Create customer with an outstanding sale
     const customer = await db.contact.create({
       data: {
+        tenantId,
         name: `Test Customer Trader ${testSuffix}`,
         phone: '9988776655',
         location: 'Hyderabad Mandi',
@@ -79,6 +86,7 @@ async function runTests() {
 
     const sale1 = await db.sale.create({
       data: {
+        tenantId,
         saleNumber: `S-TEST-${Date.now()}`,
         customerId: testCustomerId,
         saleDate: new Date(),
@@ -88,6 +96,7 @@ async function runTests() {
         paymentStatus: 'UNPAID',
         items: {
           create: {
+            tenantId,
             storageLocationId: loc.id,
             variety: 'TMV-2',
             quality: 'Bold',
@@ -123,6 +132,7 @@ async function runTests() {
     // Create a follow-up task
     const task1 = await db.task.create({
       data: {
+        tenantId,
         title: `Call ${customer.name} regarding ₹100,000 payment`,
         dueDate: tomorrow,
         taskType: 'COLLECT_PAYMENT',
@@ -142,6 +152,7 @@ async function runTests() {
     // Record Payment 1: ₹40,000
     await db.salePayment.create({
       data: {
+        tenantId,
         saleId: testSaleId1,
         amount: 40000,
         paymentDate: new Date(),
@@ -167,6 +178,7 @@ async function runTests() {
     // Record Payment 2: ₹60,000 (clearing full balance)
     await db.salePayment.create({
       data: {
+        tenantId,
         saleId: testSaleId1,
         amount: 60000,
         paymentDate: new Date(),
@@ -190,6 +202,7 @@ async function runTests() {
     // Create supplier with purchase
     const supplier = await db.contact.create({
       data: {
+        tenantId,
         name: `Test Supplier Farmer ${testSuffix}`,
         phone: '9848099887',
         location: 'Kadiri Market',
@@ -200,6 +213,7 @@ async function runTests() {
 
     const purchase1 = await db.purchase.create({
       data: {
+        tenantId,
         purchaseNumber: `P-TEST-${Date.now()}`,
         supplierId: testSupplierId,
         purchaseDate: new Date(),
@@ -242,6 +256,7 @@ async function runTests() {
     // TEST 4: Partial Payment of ₹40,000
     await db.purchasePayment.create({
       data: {
+        tenantId,
         purchaseId: testPurchaseId1,
         amount: 40000,
         paymentDate: new Date(),
@@ -268,6 +283,7 @@ async function runTests() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const expense1 = await (db as any).expense.create({
       data: {
+        tenantId,
         description: `Transport Freight ${testSuffix}`,
         category: 'TRANSPORT',
         amount: 50000,
@@ -290,6 +306,7 @@ async function runTests() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db as any).expensePayment.create({
       data: {
+        tenantId,
         expenseId: testExpenseId1,
         amount: 20000,
         paymentDate: new Date(),
@@ -316,6 +333,7 @@ async function runTests() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db as any).expensePayment.create({
       data: {
+        tenantId,
         expenseId: testExpenseId1,
         amount: 30000,
         paymentDate: new Date(),

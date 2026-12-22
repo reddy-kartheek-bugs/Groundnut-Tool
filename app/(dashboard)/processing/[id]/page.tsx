@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { getProcessingRunById } from '@/modules/processing/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
 import { OutputGradingView } from './output-grading-view'
@@ -12,6 +13,7 @@ export default async function ProcessingDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  const context = await getTenantContext()
   const run = await getProcessingRunById(id)
 
   if (!run) {
@@ -24,6 +26,7 @@ export default async function ProcessingDetailPage({
     const expenseDelegate = (db as any).expense
     const expenses = await expenseDelegate.findMany({
       where: {
+        tenantId: context.tenantId,
         category: 'PROCESSING',
         OR: [
           { notes: { contains: run.id } },

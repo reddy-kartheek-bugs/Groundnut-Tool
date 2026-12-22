@@ -1,11 +1,12 @@
 import { db } from '@/lib/db'
-import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
+import { requireTenantAdmin } from '@/lib/tenant'
 import { AuditLogFilters, AuditLogsResult, AuditLogItem } from './types'
 import { Prisma } from '@prisma/client'
 
 export async function getAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogsResult> {
-  const context = await getTenantContext()
-  const tenantId = filters.tenantId || context.tenantId
+  const context = await requireTenantAdmin()
+  // Strictly lock audit queries to the authenticated administrator's active tenant
+  const tenantId = context.tenantId
 
   const {
     startDate,

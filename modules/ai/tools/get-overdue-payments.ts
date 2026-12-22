@@ -112,7 +112,7 @@ export const getOverduePaymentsTool: AIToolDefinition<GetOverduePaymentsInput> =
       console.error('[getOverduePaymentsTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve overdue payments.',
+        error: 'Failed to retrieve overdue payments.',
       }
     }
   },

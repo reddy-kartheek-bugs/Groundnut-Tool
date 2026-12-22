@@ -8,8 +8,10 @@ import { setLLMProviderOverride } from '../modules/ai/provider/factory'
 import { MockProvider } from '../modules/ai/provider/mock'
 import { assistant as enAssistant } from '../messages/en/assistant'
 import { assistant as teAssistant } from '../messages/te/assistant'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runFloatingAIAndSecurityTests() {
+  assertSafeTestDatabase('test-floating-ai-and-security')
   console.log('======================================================================')
   console.log('RUNNING GLOBAL FLOATING AI ASSISTANT & SECURITY GUARDRAILS TEST SUITE')
   console.log('======================================================================\n')
@@ -36,6 +38,7 @@ async function runFloatingAIAndSecurityTests() {
     userName: 'Security Admin',
     userEmail: 'admin@farmsaas.local',
     userRole: 'ADMIN',
+    tenantId: 'tenant-primary-001',
   }
 
   const dataEntryContext: AIToolContext = {
@@ -43,6 +46,7 @@ async function runFloatingAIAndSecurityTests() {
     userName: 'Security Staff',
     userEmail: 'staff@farmsaas.local',
     userRole: 'DATA_ENTRY',
+    tenantId: 'tenant-primary-001',
   }
 
   // --------------------------------------------------------------------------

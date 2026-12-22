@@ -202,9 +202,10 @@ export const getProcurementSummaryTool: AIToolDefinition<GetProcurementSummaryIn
         },
       }
     } catch (error) {
+      console.error('[getProcurementSummaryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve procurement summary: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve procurement summary.',
       }
     }
   },

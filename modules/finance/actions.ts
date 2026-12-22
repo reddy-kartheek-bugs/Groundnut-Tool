@@ -6,6 +6,18 @@ import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { createExpenseSchema, recordExpensePaymentSchema } from './rules'
 
+class FinanceValidationError extends Error {}
+
+function getSafeFinanceError(err: unknown, fallback: string): string {
+  if (err instanceof FinanceValidationError) {
+    return err.message
+  }
+  if (err instanceof Error && err.message.startsWith('Unauthorized:')) {
+    return err.message
+  }
+  return fallback
+}
+
 function safeRevalidatePath(path: string) {
   try {
     revalidatePath(path)
@@ -49,8 +61,12 @@ export async function createExpenseAction(
   }
 
   const data = validated.data
-  const initialPayment = data.initialPayment || 0
-  const amountDue = Math.max(0, Math.round((data.amount - initialPayment) * 100) / 100)
+  const roundedAmount = Math.round(data.amount * 100) / 100
+  const initialPayment = Math.round((data.initialPayment || 0) * 100) / 100
+  if (initialPayment > roundedAmount) {
+    return { error: 'Initial payment cannot exceed the total expense amount.' }
+  }
+  const amountDue = Math.max(0, Math.round((roundedAmount - initialPayment) * 100) / 100)
   const paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' =
     amountDue === 0 ? 'PAID' : initialPayment > 0 ? 'PARTIAL' : 'UNPAID'
 
@@ -73,7 +89,7 @@ export async function createExpenseAction(
           expenseDate: new Date(data.expenseDate),
           category: data.category,
           description: data.description,
-          amount: data.amount,
+          amount: roundedAmount,
           amountPaid: initialPayment,
           amountDue,
           paymentStatus,
@@ -144,7 +160,7 @@ export async function createExpenseAction(
   } catch (err) {
     console.error('Failed to create expense:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record expense. Please try again.',
+      error: getSafeFinanceError(err, 'Failed to record expense. Please try again.'),
     }
   }
 }
@@ -173,26 +189,36 @@ export async function recordExpensePaymentAction(
   }
 
   const data = validated.data
-  const paymentAmount = data.amount
+  const paymentAmount = Math.round(data.amount * 100) / 100
   const paymentDate = new Date(data.paymentDate)
 
   try {
     await db.$transaction(async (tx) => {
+      // Lock the expense row for update to prevent concurrent overpayment races
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "expenses"
+        WHERE id = ${data.expenseId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (locked.length === 0) {
+        throw new FinanceValidationError('Expense record not found.')
+      }
+
       const expense = await tx.expense.findFirst({
         where: { id: data.expenseId, tenantId: context.tenantId },
       })
 
       if (!expense) {
-        throw new Error('Expense record not found.')
+        throw new FinanceValidationError('Expense record not found.')
       }
 
-      const currentDue = Number(expense.amountDue)
+      const currentDue = Math.round(Number(expense.amountDue) * 100) / 100
       if (currentDue <= 0 || expense.paymentStatus === 'PAID') {
-        throw new Error('This expense is already fully paid.')
+        throw new FinanceValidationError('This expense is already fully paid.')
       }
 
       if (paymentAmount > currentDue) {
-        throw new Error(
+        throw new FinanceValidationError(
           `Payment amount (₹${paymentAmount.toLocaleString('en-IN')}) exceeds current balance due (₹${currentDue.toLocaleString('en-IN')}).`
         )
       }
@@ -254,7 +280,7 @@ export async function recordExpensePaymentAction(
   } catch (err) {
     console.error('Failed to record expense payment:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record payment. Please try again.',
+      error: getSafeFinanceError(err, 'Failed to record payment. Please try again.'),
     }
   }
 }
@@ -267,54 +293,79 @@ export async function recordMillPaymentAction(
 
   const millName = ((formData.get('millName') as string) || '').trim()
   const amountStr = formData.get('amount')
-  const amount = Number(amountStr)
-  const paymentMethod = (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH'
-  const paymentDateStr = (formData.get('paymentDate') as string) || ''
-  const notes = ((formData.get('notes') as string) || '').trim()
+  const rawAmount = Number(amountStr)
+  const amount = Math.round(rawAmount * 100) / 100
+  const paymentMethodRaw = ((formData.get('paymentMethod') as string) || 'CASH').trim()
+  if (paymentMethodRaw !== 'CASH' && paymentMethodRaw !== 'UPI' && paymentMethodRaw !== 'BANK_TRANSFER') {
+    return { error: 'Payment method must be CASH, UPI, or BANK_TRANSFER.' }
+  }
+  const paymentMethod = paymentMethodRaw
+  const paymentDateStr = ((formData.get('paymentDate') as string) || '').trim()
+  const notes = ((formData.get('notes') as string) || '').trim().slice(0, 1000)
   const processingId = ((formData.get('processingId') as string) || '').trim()
 
-  if (!millName) {
-    return { error: 'External mill name is required.' }
+  if (!millName || millName.length > 150) {
+    return { error: 'Valid external mill name is required.' }
   }
 
-  if (isNaN(amount) || amount <= 0) {
-    return { error: 'Payment amount must be greater than zero.' }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
+    return { error: 'Payment amount must be a valid positive number.' }
   }
 
-  const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+  if (!paymentDateStr) {
+    return { error: 'Payment date is required.' }
+  }
+  const paymentDate = new Date(paymentDateStr)
+  if (Number.isNaN(paymentDate.getTime())) {
+    return { error: 'Please provide a valid payment date.' }
+  }
+
   const contactIdRaw = ((formData.get('contactId') as string) || '').trim()
-  let resolvedContactId: string | null = contactIdRaw || null
 
   try {
-    let runNumber = ''
-    if (processingId) {
-      const run = await db.processing.findFirst({
-        where: { id: processingId, tenantId: context.tenantId },
-        select: { processingNumber: true, externalMillContactId: true },
-      })
-      if (run) {
+    await db.$transaction(async (tx) => {
+      let runNumber = ''
+      let resolvedContactId: string | null = contactIdRaw || null
+
+      if (processingId) {
+        const run = await tx.processing.findFirst({
+          where: { id: processingId, tenantId: context.tenantId },
+          select: { processingNumber: true, externalMillContactId: true },
+        })
+        if (!run) {
+          throw new FinanceValidationError('Referenced processing run was not found in your workspace.')
+        }
         runNumber = run.processingNumber
         if (!resolvedContactId && run.externalMillContactId) {
           resolvedContactId = run.externalMillContactId
         }
       }
-    }
 
-    const description = runNumber
-      ? `Milling fee payment - ${millName} (${runNumber})`
-      : `Milling fee payment - ${millName}`
+      if (resolvedContactId) {
+        await assertTenantOwnership(context.tenantId, { contactId: resolvedContactId }, tx)
+      }
 
-    const notePayload = [
-      `[MILL:${millName}]`,
-      resolvedContactId ? `[MILL_CONTACT_ID:${resolvedContactId}]` : null,
-      runNumber ? `[RUN:${runNumber}]` : null,
-      processingId ? `[PROCESSING_ID:${processingId}]` : null,
-      notes || null,
-    ]
-      .filter(Boolean)
-      .join(' ')
+      const description = runNumber
+        ? `Milling fee payment - ${millName} (${runNumber})`
+        : `Milling fee payment - ${millName}`
 
-    await db.$transaction(async (tx) => {
+      const notePayload = [
+        `[MILL:${millName}]`,
+        resolvedContactId ? `[MILL_CONTACT_ID:${resolvedContactId}]` : null,
+        runNumber ? `[RUN:${runNumber}]` : null,
+        processingId ? `[PROCESSING_ID:${processingId}]` : null,
+        notes || null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+
+      // Serialize concurrent mill payments within the tenant against matching external runs
+      await tx.$queryRaw`
+        SELECT id FROM "processings"
+        WHERE tenant_id = ${context.tenantId} AND mill_type = 'EXTERNAL_MILL'
+        FOR UPDATE
+      `
+
       // 1. Create the Expense row with category PROCESSING and status PAID
       const millExpense = await tx.expense.create({
         data: {
@@ -433,7 +484,7 @@ export async function recordMillPaymentAction(
   } catch (err) {
     console.error('Failed to record mill payment:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record mill payment. Please try again.',
+      error: getSafeFinanceError(err, 'Failed to record mill payment. Please try again.'),
     }
   }
 }

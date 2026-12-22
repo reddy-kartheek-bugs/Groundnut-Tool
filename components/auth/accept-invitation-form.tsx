@@ -34,8 +34,12 @@ export default function AcceptInvitationForm({
       return
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (
+      password.length < 8 ||
+      password.length > 100 ||
+      !/^(?=.*[A-Za-z])(?=.*\d)/.test(password)
+    ) {
+      setError('Password must be 8-100 characters with at least one letter and one number.')
       return
     }
 
@@ -126,7 +130,9 @@ export default function AcceptInvitationForm({
           <input
             type="password"
             required
-            placeholder="Minimum 6 characters"
+            minLength={8}
+            maxLength={100}
+            placeholder="Min 8 chars (letters + numbers)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full text-xs pl-9 pr-3 py-2 bg-white border border-[#DDD8C9] rounded-xl focus:outline-hidden focus:border-[#3F6B3A] text-[#283128]"

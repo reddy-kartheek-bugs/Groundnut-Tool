@@ -61,6 +61,9 @@ export default function DashboardShell({
   userRole = 'ADMIN',
   unreadAlertCount = 0,
   isPlatformAdmin = false,
+  hasTenant = true,
+  userId = '',
+  tenantId = '',
   tenantName = 'FarmSaaS',
 }: {
   children: React.ReactNode
@@ -68,6 +71,9 @@ export default function DashboardShell({
   userRole?: 'ADMIN' | 'DATA_ENTRY'
   unreadAlertCount?: number
   isPlatformAdmin?: boolean
+  hasTenant?: boolean
+  userId?: string
+  tenantId?: string
   tenantName?: string
 }) {
   const pathname = usePathname()
@@ -103,18 +109,40 @@ export default function DashboardShell({
     })
   }
 
-  const adminOnlyPaths = ['/', '/reports', '/settings', '/audit']
-  const baseNavItems = isPlatformAdmin
+  const isPurePlatformAdmin = isPlatformAdmin && !hasTenant
+  const adminOnlyPaths = ['/', '/money', '/reports', '/settings', '/audit']
+  const baseNavItems = isPurePlatformAdmin
+    ? [{ key: 'platformAdmin', name: 'Platform Admin', href: '/platform-admin', icon: Shield }]
+    : isPlatformAdmin
     ? [
         ...navItems,
         { key: 'platformAdmin', name: 'Platform Admin', href: '/platform-admin', icon: Shield },
       ]
     : navItems
 
-  const visibleNavItems =
-    userRole === 'DATA_ENTRY'
-      ? baseNavItems.filter((item) => !adminOnlyPaths.includes(item.href))
-      : baseNavItems
+  const visibleNavItems = isPurePlatformAdmin
+    ? baseNavItems
+    : userRole === 'DATA_ENTRY'
+    ? baseNavItems.filter((item) => !adminOnlyPaths.includes(item.href))
+    : baseNavItems
+
+  const clearAssistantHistoryStorage = () => {
+    try {
+      if (typeof window === 'undefined') return
+      const keysToRemove: string[] = []
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i)
+        if (k && k.startsWith('farmsaas_ai_assistant_history')) {
+          keysToRemove.push(k)
+        }
+      }
+      for (const k of keysToRemove) {
+        sessionStorage.removeItem(k)
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
+  }
 
   const activeItem = visibleNavItems.find(
     (item) => pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))
@@ -140,7 +168,7 @@ export default function DashboardShell({
 
           {/* FarmSaaS Brand Logo & Title (Horizontal in Header) */}
           <Link
-            href={userRole === 'DATA_ENTRY' ? '/purchases' : '/'}
+            href={isPurePlatformAdmin ? '/platform-admin' : userRole === 'DATA_ENTRY' ? '/purchases' : '/'}
             className="flex items-center gap-2.5 group mr-2"
           >
             <div className="w-9 h-9 rounded-xl bg-[#3F6B3A] text-white flex items-center justify-center shadow-xs group-hover:bg-[#2F562C] transition-colors shrink-0">
@@ -206,7 +234,7 @@ export default function DashboardShell({
               {userRole === 'ADMIN' ? t('navigation.ownerAdmin') : t('navigation.dataEntry')}
             </p>
           </div>
-          <form action={logoutAction}>
+          <form action={logoutAction} onSubmit={clearAssistantHistoryStorage}>
             <button
               type="submit"
               className="p-2 text-[#65705F] hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
@@ -367,7 +395,7 @@ export default function DashboardShell({
                   {userRole === 'ADMIN' ? t('navigation.ownerAdmin') : t('navigation.dataEntry')}
                 </p>
               </div>
-              <form action={logoutAction}>
+              <form action={logoutAction} onSubmit={clearAssistantHistoryStorage}>
                 <button
                   type="submit"
                   className="px-2.5 py-1 text-[#65705F] hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer border border-[#DDD8C9]"
@@ -404,11 +432,15 @@ export default function DashboardShell({
         </main>
       </div>
 
-      {/* Global Floating AI Assistant Widget mounted at top-level body root */}
-      <FloatingAIAssistant
-        userRole={userRole}
-        userName={userName}
-      />
+      {/* Global Floating AI Assistant Widget mounted at top-level body root (workspace members only) */}
+      {!isPurePlatformAdmin && (
+        <FloatingAIAssistant
+          userRole={userRole}
+          userName={userName}
+          userId={userId}
+          tenantId={tenantId}
+        />
+      )}
     </div>
   )
 }

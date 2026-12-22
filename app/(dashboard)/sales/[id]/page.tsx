@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getSaleById } from '@/modules/sales/queries'
 import { getStorageLocations } from '@/modules/inventory/queries'
 import { getTenantUpiSettings } from '@/modules/settings/queries'
@@ -14,10 +14,13 @@ interface SaleDetailPageProps {
 }
 
 export default async function SaleDetailPage({ params }: SaleDetailPageProps) {
+  const session = await requireAuth()
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
   const { id } = await params
-  const [sale, session, locations, upiSettings] = await Promise.all([
+  const [sale, locations, upiSettings] = await Promise.all([
     getSaleById(id),
-    requireAuth(),
     getStorageLocations(),
     getTenantUpiSettings(),
   ])
@@ -29,7 +32,7 @@ export default async function SaleDetailPage({ params }: SaleDetailPageProps) {
   return (
     <DigitalPatti
       sale={sale}
-      isAdmin={session.role === 'ADMIN'}
+      isAdmin={session.tenantRole === 'ADMIN'}
       storageLocations={locations}
       upiSettings={upiSettings}
     />

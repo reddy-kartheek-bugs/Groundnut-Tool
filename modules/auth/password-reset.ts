@@ -18,20 +18,24 @@ export interface PasswordResetValidationResult {
   }
 }
 
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken.trim()).digest('hex')
+}
+
 /**
- * Authoritatively generates a secure 24-hour password reset link for a target user.
- * Authorized callers: Platform Admin (any user) or Tenant Admin (members of their active tenant).
+ * Authoritatively generates a secure 24-hour password reset link for a single-tenant workspace member.
+ * Strictly isolated per UBR-001 & UBR-004: Platform Admins cannot reset workspace users across tenants,
+ * and Tenant Admins cannot reset Platform Admins or multi-tenant users.
  */
 export async function generatePasswordResetLinkAction(targetUserId: string): Promise<{
   success: boolean
   resetUrl?: string
-  token?: string
   error?: string
 }> {
   try {
     const session = await getSession()
-    if (!session) {
-      return { success: false, error: 'Unauthorized: You must be signed in.' }
+    if (!session || !session.tenantId || session.tenantRole !== 'ADMIN') {
+      return { success: false, error: 'Unauthorized: Only workspace administrators can generate password reset links.' }
     }
 
     const targetUser = await db.user.findUnique({
@@ -42,8 +46,9 @@ export async function generatePasswordResetLinkAction(targetUserId: string): Pro
         email: true,
         phone: true,
         isActive: true,
+        isPlatformAdmin: true,
         memberships: {
-          select: { tenantId: true },
+          select: { tenantId: true, status: true },
         },
       },
     })
@@ -52,14 +57,27 @@ export async function generatePasswordResetLinkAction(targetUserId: string): Pro
       return { success: false, error: 'Target user not found.' }
     }
 
-    // Authorization check
-    if (!session.isPlatformAdmin) {
-      if (session.role !== 'ADMIN') {
-        return { success: false, error: 'Unauthorized: Only administrators can generate password reset links.' }
+    if (targetUser.isPlatformAdmin) {
+      return {
+        success: false,
+        error: 'Unauthorized: Platform Admin accounts cannot be reset from a workspace.',
       }
-      const isMemberOfTenant = targetUser.memberships.some((m) => m.tenantId === session.tenantId)
-      if (!isMemberOfTenant) {
-        return { success: false, error: 'Unauthorized: User is not a member of your workspace.' }
+    }
+
+    const memberOfCurrentTenant = targetUser.memberships.some(
+      (m) => m.tenantId === session.tenantId && m.status === 'ACTIVE'
+    )
+    if (!memberOfCurrentTenant) {
+      return { success: false, error: 'Unauthorized: User is not an active member of your workspace.' }
+    }
+
+    const belongsToOtherTenant = targetUser.memberships.some(
+      (m) => m.tenantId !== session.tenantId
+    )
+    if (belongsToOtherTenant) {
+      return {
+        success: false,
+        error: 'Password reset is restricted because this account belongs to multiple business workspaces.',
       }
     }
 
@@ -71,13 +89,14 @@ export async function generatePasswordResetLinkAction(targetUserId: string): Pro
       },
     })
 
-    const token = crypto.randomBytes(32).toString('hex')
+    const rawToken = crypto.randomBytes(32).toString('hex')
+    const tokenHash = hashResetToken(rawToken)
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
 
     await db.passwordResetToken.create({
       data: {
         userId: targetUserId,
-        token,
+        token: tokenHash,
         expiresAt,
       },
     })
@@ -98,14 +117,13 @@ export async function generatePasswordResetLinkAction(targetUserId: string): Pro
 
     return {
       success: true,
-      resetUrl: `/reset-password?token=${token}`,
-      token,
+      resetUrl: `/reset-password?token=${rawToken}`,
     }
   } catch (err) {
     console.error('[PasswordReset] Failed to generate reset link:', err)
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Failed to generate reset link.',
+      error: 'Failed to generate reset link.',
     }
   }
 }
@@ -121,8 +139,9 @@ export async function validatePasswordResetToken(
   }
 
   try {
+    const tokenHash = hashResetToken(token)
     const record = await db.passwordResetToken.findUnique({
-      where: { token: token.trim() },
+      where: { token: tokenHash },
       include: {
         user: {
           select: {
@@ -172,59 +191,117 @@ export async function validatePasswordResetToken(
 }
 
 /**
- * Completes the password reset process with cryptographic verification.
+ * Completes the password reset process with atomic single-use token claiming.
  */
 export async function completePasswordResetAction(
   token: string,
   newPassword: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const validation = await validatePasswordResetToken(token)
-    if (!validation.isValid || !validation.user) {
-      return { success: false, error: validation.error || 'Invalid reset token.' }
+    if (!token || token.trim() === '') {
+      return { success: false, error: 'No password reset token provided.' }
     }
 
-    if (!newPassword || newPassword.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d)/.test(newPassword)) {
-      return { success: false, error: 'Password must be at least 8 characters long and contain both letters and numbers.' }
+    if (
+      !newPassword ||
+      newPassword.length < 8 ||
+      newPassword.length > 100 ||
+      !/^(?=.*[A-Za-z])(?=.*\d)/.test(newPassword)
+    ) {
+      return {
+        success: false,
+        error:
+          'Password must be 8-100 characters long and contain both letters and numbers.',
+      }
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10)
+    const tokenHash = hashResetToken(token)
+    const passwordHash = await bcrypt.hash(newPassword, 12)
 
-    await db.$transaction(async (tx) => {
-      // 1. Update user password and increment tokenVersion to revoke old sessions
+    const completedUser = await db.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: {
+          token: tokenHash,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { usedAt: new Date() },
+      })
+
+      if (claimed.count !== 1) {
+        throw new Error('TOKEN_INVALID_OR_USED')
+      }
+
+      const tokenRecord = await tx.passwordResetToken.findUnique({
+        where: { token: tokenHash },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              isActive: true,
+              memberships: {
+                where: { status: 'ACTIVE' },
+                select: { tenantId: true },
+              },
+            },
+          },
+        },
+      })
+
+      if (!tokenRecord || !tokenRecord.user.isActive) {
+        throw new Error('ACCOUNT_DISABLED_OR_INVALID')
+      }
+
       await tx.user.update({
-        where: { id: validation.user!.id },
+        where: { id: tokenRecord.user.id },
         data: {
           passwordHash,
           tokenVersion: { increment: 1 },
         },
       })
 
-      // 2. Mark this token as used
-      await tx.passwordResetToken.update({
-        where: { token: token.trim() },
-        data: { usedAt: new Date() },
-      })
+      return tokenRecord.user
     })
+
+    const singleTenantId =
+      completedUser.memberships.length === 1
+        ? completedUser.memberships[0].tenantId
+        : null
 
     await recordAuditLog({
       action: AuditAction.PASSWORD_RESET,
       entityType: 'User',
-      entityId: validation.user.id,
-      entityCode: validation.user.email,
-      description: `Password reset successfully completed for ${validation.user.name} (${validation.user.email})`,
+      entityId: completedUser.id,
+      entityCode: completedUser.email,
+      tenantId: singleTenantId,
+      description: `Password reset successfully completed for ${completedUser.name} (${completedUser.email})`,
       metadata: {
-        userId: validation.user.id,
-        email: validation.user.email,
+        userId: completedUser.id,
+        email: completedUser.email,
       },
     })
 
     return { success: true }
   } catch (err) {
     console.error('[PasswordReset] Failed to complete password reset:', err)
+    const code = err instanceof Error ? err.message : ''
+    if (code === 'TOKEN_INVALID_OR_USED') {
+      return {
+        success: false,
+        error: 'This password reset link is invalid, expired, or has already been used.',
+      }
+    }
+    if (code === 'ACCOUNT_DISABLED_OR_INVALID') {
+      return {
+        success: false,
+        error: 'This account is currently disabled. Please contact your administrator.',
+      }
+    }
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Failed to update password.',
+      error: 'Failed to update password.',
     }
   }
 }

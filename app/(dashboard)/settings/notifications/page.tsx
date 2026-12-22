@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { requireAuth } from '@/lib/auth'
 import {
   getUserNotificationPreferences,
@@ -9,6 +10,9 @@ export const dynamic = 'force-dynamic'
 
 export default async function NotificationSettingsPage() {
   const session = await requireAuth()
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
 
   const [preferences, subscriptions] = await Promise.all([
     getUserNotificationPreferences(session.userId),
@@ -20,7 +24,7 @@ export default async function NotificationSettingsPage() {
       <NotificationSettingsView
         initialPreferences={preferences}
         activeDeviceCount={subscriptions.length}
-        userRole={session.role}
+        userRole={session.tenantRole ?? session.role}
       />
     </div>
   )

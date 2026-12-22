@@ -24,11 +24,16 @@ Full access.
 
 ### DATA_ENTRY
 
-Operational create/edit/view access without management dashboards or management functions.
+Operational create/edit/view access (including operational stock, customer/supplier balances, and payment recording on operational routes `/purchases`, `/sales`, `/contacts`, `/stock`, `/tasks`, `/workers`) without management dashboards (`/`), `/money`, `/reports`, `/audit`, `/settings`, ADMIN adjustments/allocation overrides, financial AI tools, financial alerts, or public passbook share-link creation/rotation.
 
-Authorization must be enforced on the server.
+Authorization must be enforced on the server using active `TenantMember.role` and `Tenant.status === 'ACTIVE'`, never `User.role` alone or frontend navigation hiding.
 
-Never assume that hiding a navigation item provides security.
+### Multi-Tenant & Platform Admin Boundaries
+
+- Platform Admins (`isPlatformAdmin`) are strictly isolated to `/platform-admin` unless explicitly invited as a `TenantMember` of a workspace; never auto-attach Platform Admins to customer tenants or let `isPlatformAdmin` bypass `TenantMember.role`.
+- Tenant Admins may never reset passwords or modify global credentials of `isPlatformAdmin` users or users belonging to other active tenants.
+- Tenant invitation acceptance must never silently overwrite an existing user's password or name.
+- Public passbook links (`/p/statement/[token]`) require an `ACTIVE` tenant, must enforce token expiry strictly, must exclude internal payment notes, and may only be created or rotated by `ADMIN`.
 
 ## ADMIN-Only Operations
 

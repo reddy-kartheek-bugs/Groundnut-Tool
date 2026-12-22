@@ -8,8 +8,10 @@ import {
   getMarketPriceHistory,
 } from '../modules/inventory/valuation'
 import { marketPriceSchema, updateMarketPriceSchema } from '../modules/inventory/rules'
+import { assertSafeTestDatabase } from './_test-db-guard'
 
 async function runVerification() {
+  assertSafeTestDatabase('verify-market-prices')
   console.log('=== MARKET PRICE MANAGEMENT VERIFICATION SUITE ===\n')
 
   const testRecordsToDelete: string[] = []
@@ -68,7 +70,10 @@ async function runVerification() {
     // ----------------------------------------------------
     console.log('\nTEST 2: Creating Test Market Prices (Historical Preservation)')
 
-    // Base user for attribution
+    // Base tenant and user for attribution
+    const firstTenant = await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } })
+    if (!firstTenant) throw new Error('No tenant found in test DB')
+    const tenantId = firstTenant.id
     const firstUser = await db.user.findFirst()
     const userId = firstUser?.id
     const userName = firstUser?.name || 'Admin Tester'
@@ -77,6 +82,7 @@ async function runVerification() {
     const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
     const p1 = await db.marketPrice.create({
       data: {
+        tenantId,
         variety: 'TEST_VARIETY_XYZ',
         quality: 'Grade A',
         sizeGrade: 'Count 50/60',
@@ -96,6 +102,7 @@ async function runVerification() {
     const today = new Date()
     const p2 = await db.marketPrice.create({
       data: {
+        tenantId,
         variety: 'TEST_VARIETY_XYZ',
         quality: 'Grade A',
         sizeGrade: 'Count 50/60',
@@ -113,7 +120,7 @@ async function runVerification() {
 
     // Verify both records exist simultaneously (no overwrite)
     const history = await db.marketPrice.findMany({
-      where: { variety: 'TEST_VARIETY_XYZ' },
+      where: { tenantId, variety: 'TEST_VARIETY_XYZ' },
       orderBy: { effectiveDate: 'desc' },
     })
     if (history.length !== 2) {
@@ -162,6 +169,7 @@ async function runVerification() {
     // Fallback: Add general quality price (no sizeGrade)
     const p3 = await db.marketPrice.create({
       data: {
+        tenantId,
         variety: 'TEST_VARIETY_XYZ',
         quality: 'Grade B',
         sizeGrade: null,
@@ -191,6 +199,7 @@ async function runVerification() {
     // RAW Pods Variety Match
     const pRaw = await db.marketPrice.create({
       data: {
+        tenantId,
         variety: 'TEST_RAW_PODS',
         quality: null,
         sizeGrade: null,

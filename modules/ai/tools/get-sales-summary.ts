@@ -70,7 +70,7 @@ export const getSalesSummaryTool: AIToolDefinition<GetSalesSummaryInput> = {
       console.error('[getSalesSummaryTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve sales summary.',
+        error: 'Failed to retrieve sales summary.',
       }
     }
   },

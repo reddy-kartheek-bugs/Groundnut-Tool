@@ -74,7 +74,7 @@ export const getSupplierPayablesTool: AIToolDefinition<GetSupplierPayablesInput>
       console.error('[getSupplierPayablesTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve supplier payables.',
+        error: 'Failed to retrieve supplier payables.',
       }
     }
   },

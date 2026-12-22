@@ -1,5 +1,6 @@
 'use server'
 
+import { z } from 'zod'
 import { requireAuth } from '@/lib/auth'
 import { getTenantContext } from '@/lib/tenant'
 import { askAssistant } from './service'
@@ -13,9 +14,20 @@ export interface SendAssistantMessageResponse {
   error?: string
 }
 
+const chatHistorySchema = z
+  .array(
+    z.object({
+      id: z.string().optional(),
+      role: z.enum(['user', 'assistant']),
+      content: z.string().max(8000),
+      createdAt: z.string().optional(),
+    })
+  )
+  .max(30)
+
 /**
  * Server action to interact with the AI Business Assistant.
- * Strictly verifies the caller's authenticated session and role server-side.
+ * Strictly verifies the caller's authenticated session, active workspace, and tenant role server-side.
  */
 function sanitizeErrorMessage(msg: string): string {
   if (/password|secret|database|postgres|prisma|jwt|api_key|bearer/i.test(msg)) {
@@ -29,17 +41,27 @@ export async function sendAssistantMessageAction(
   userMessage: string
 ): Promise<SendAssistantMessageResponse> {
   try {
-    const session = await requireAuth()
+    await requireAuth()
     const tenantCtx = await getTenantContext()
 
+    const parsedHistory = chatHistorySchema.safeParse(history || [])
+    const safeHistory: ChatMessage[] = parsedHistory.success
+      ? parsedHistory.data.map((m, idx) => ({
+          id: m.id || `hist_${idx}`,
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt || new Date().toISOString(),
+        }))
+      : []
+
     const result = await askAssistant({
-      messages: history,
+      messages: safeHistory,
       userMessage,
       context: {
-        userId: session.userId,
-        userName: session.name,
-        userEmail: session.email,
-        userRole: session.role,
+        userId: tenantCtx.userId,
+        userName: tenantCtx.userName,
+        userEmail: tenantCtx.userEmail,
+        userRole: tenantCtx.role,
         tenantId: tenantCtx.tenantId,
         tenantName: tenantCtx.tenantName,
       },

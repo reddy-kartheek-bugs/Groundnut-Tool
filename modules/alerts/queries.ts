@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getSession } from '@/lib/auth'
 import { Prisma, AlertCategory, AlertPriority } from '@prisma/client'
 import {
   BusinessAlertItem,
@@ -9,14 +10,21 @@ import {
 
 export async function getUserAlerts(
   userId: string,
-  options?: AlertFilterOptions
+  options?: AlertFilterOptions & { tenantId?: string }
 ): Promise<{
   alerts: BusinessAlertItem[]
   totalCount: number
   unreadCount: number
 }> {
+  let tenantId = options?.tenantId
+  if (!tenantId) {
+    const session = await getSession()
+    tenantId = session?.tenantId
+  }
+
   const where: Prisma.BusinessAlertWhereInput = {
     userId,
+    ...(tenantId ? { tenantId } : {}),
   }
 
   if (options?.category && options.category !== 'ALL') {
@@ -44,7 +52,13 @@ export async function getUserAlerts(
       skip: options?.offset ?? 0,
     }),
     db.businessAlert.count({ where }),
-    db.businessAlert.count({ where: { userId, isRead: false } }),
+    db.businessAlert.count({
+      where: {
+        userId,
+        ...(tenantId ? { tenantId } : {}),
+        isRead: false,
+      },
+    }),
   ])
 
   return {
@@ -54,12 +68,26 @@ export async function getUserAlerts(
   }
 }
 
-export async function getAlertSummary(userId: string): Promise<AlertSummary> {
+export async function getAlertSummary(
+  userId: string,
+  tenantId?: string
+): Promise<AlertSummary> {
+  let resolvedTenantId = tenantId
+  if (!resolvedTenantId) {
+    const session = await getSession()
+    resolvedTenantId = session?.tenantId
+  }
+
+  const baseWhere: Prisma.BusinessAlertWhereInput = {
+    userId,
+    ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}),
+  }
+
   const [unreadCount, totalCount, urgentCount, importantCount] = await Promise.all([
-    db.businessAlert.count({ where: { userId, isRead: false } }),
-    db.businessAlert.count({ where: { userId } }),
-    db.businessAlert.count({ where: { userId, isRead: false, priority: 'URGENT' } }),
-    db.businessAlert.count({ where: { userId, isRead: false, priority: 'IMPORTANT' } }),
+    db.businessAlert.count({ where: { ...baseWhere, isRead: false } }),
+    db.businessAlert.count({ where: baseWhere }),
+    db.businessAlert.count({ where: { ...baseWhere, isRead: false, priority: 'URGENT' } }),
+    db.businessAlert.count({ where: { ...baseWhere, isRead: false, priority: 'IMPORTANT' } }),
   ])
 
   return {

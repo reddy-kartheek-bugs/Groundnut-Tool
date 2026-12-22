@@ -80,9 +80,18 @@ export class OpenAIProvider implements LLMProvider {
       clearTimeout(timeoutId)
 
       if (!response.ok) {
-        const errorText = await response.text()
-        console.error('[OpenAIProvider] API Error Response:', response.status, errorText)
-        throw new Error(`OpenAI API error (${response.status}): ${errorText}`)
+        await response.text().catch(() => '')
+        console.error('[OpenAIProvider] API Error Response:', response.status)
+        if (response.status === 401 || response.status === 403) {
+          throw new Error('OpenAI API key is invalid or unauthorized. Please verify your OPENAI_API_KEY configuration.')
+        }
+        if (response.status === 429) {
+          throw new Error('OpenAI API rate limit reached. Please wait a moment and try again.')
+        }
+        if (response.status === 404) {
+          throw new Error(`Configured OpenAI model (${config.model}) was not found or is unavailable.`)
+        }
+        throw new Error('An error occurred while contacting the OpenAI service. Please try again.')
       }
 
       const data = await response.json()

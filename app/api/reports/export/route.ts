@@ -44,7 +44,10 @@ function rowToCsv(cells: unknown[]): string {
 
 export async function GET(request: Request) {
   const session = await getSession()
-  if (!session || session.role !== 'ADMIN') {
+  if (!session) {
+    return new Response('Unauthorized: Authentication required to export reports', { status: 401 })
+  }
+  if (!session.tenantId || session.tenantRole !== 'ADMIN') {
     return new Response('Forbidden: Admin access required to export reports', { status: 403 })
   }
 

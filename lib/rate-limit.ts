@@ -10,8 +10,23 @@ interface RateLimitEntry {
 
 const windowMs = 15 * 60 * 1000 // 15 minutes
 const maxAttempts = 5
+const MAX_RATE_LIMIT_ENTRIES = 10_000
 
 const rateLimitMap = new Map<string, RateLimitEntry>()
+
+function pruneRateLimitMap(now: number) {
+  if (rateLimitMap.size < MAX_RATE_LIMIT_ENTRIES) return
+  for (const [k, v] of rateLimitMap.entries()) {
+    if (now > v.resetAt) {
+      rateLimitMap.delete(k)
+    }
+  }
+  while (rateLimitMap.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = rateLimitMap.keys().next().value
+    if (oldestKey === undefined) break
+    rateLimitMap.delete(oldestKey)
+  }
+}
 
 export interface RateLimitOptions {
   maxAttempts?: number
@@ -29,7 +44,11 @@ export function checkRateLimit(
   const entry = rateLimitMap.get(identifier)
 
   if (!entry || now > entry.resetAt) {
+    if (entry) {
+      rateLimitMap.delete(identifier)
+    }
     if (options?.incrementOnCheck) {
+      pruneRateLimitMap(now)
       rateLimitMap.set(identifier, {
         attempts: 1,
         resetAt: now + windowTime,
@@ -69,6 +88,7 @@ export function recordFailedAttempt(identifier: string) {
   const entry = rateLimitMap.get(identifier)
 
   if (!entry || now > entry.resetAt) {
+    pruneRateLimitMap(now)
     rateLimitMap.set(identifier, {
       attempts: 1,
       resetAt: now + windowMs,

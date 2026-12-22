@@ -17,6 +17,7 @@ interface ShareStatementButtonProps {
   businessName?: string
   upiId?: string | null
   initialToken?: string | null
+  canCreateShareToken?: boolean
 }
 
 export function ShareStatementButton({
@@ -30,6 +31,7 @@ export function ShareStatementButton({
   businessName,
   upiId,
   initialToken,
+  canCreateShareToken = true,
 }: ShareStatementButtonProps) {
   const { locale } = useTranslation()
   const [token, setToken] = useState<string | null>(initialToken || null)
@@ -38,6 +40,9 @@ export function ShareStatementButton({
 
   async function resolveToken(): Promise<string> {
     if (token) return token
+    if (!canCreateShareToken) {
+      throw new Error('Only administrators can create public statement share links.')
+    }
     setLoading(true)
     try {
       const newToken = await getOrCreateContactShareToken(contactId)
@@ -77,7 +82,7 @@ export function ShareStatementButton({
       )
 
       const url = getWhatsAppShareUrl(contactPhone, message)
-      window.open(url, '_blank')
+      window.open(url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       console.error('Failed to open WhatsApp:', err)
     }
@@ -101,7 +106,7 @@ export function ShareStatementButton({
       const activeToken = await resolveToken()
       const origin = typeof window !== 'undefined' ? window.location.origin : ''
       const url = `${origin}/p/statement/${activeToken}`
-      window.open(url, '_blank')
+      window.open(url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       console.error('Failed to open statement link:', err)
     }

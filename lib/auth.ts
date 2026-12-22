@@ -3,13 +3,24 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+import { createHmac as _authDevHmac } from 'crypto'
+
+const isStrictSecretEnv =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.VERCEL_ENV) ||
+  Boolean(process.env.CI)
+
+if (isStrictSecretEnv && !process.env.JWT_SECRET) {
   throw new Error(
     'FATAL SECURITY ERROR: JWT_SECRET environment variable must be set in production.'
   )
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'groundnut-super-secret-jwt-key-for-session-cookies-2026'
+const JWT_SECRET =
+  process.env.JWT_SECRET?.trim() ||
+  _authDevHmac('sha256', 'groundnut-local-dev-jwt-key')
+    .update(process.env.DATABASE_URL || process.cwd())
+    .digest('hex')
 const key = new TextEncoder().encode(JWT_SECRET)
 
 const SESSION_COOKIE_NAME = 'groundnut_session'
@@ -52,10 +63,30 @@ export async function createSession(
   email: string,
   name: string,
   role: 'ADMIN' | 'DATA_ENTRY' = 'ADMIN',
-  tokenVersion: number = 1
+  tokenVersion: number = 1,
+  tenantContext?: {
+    tenantId?: string
+    tenantName?: string
+    tenantRole?: 'ADMIN' | 'DATA_ENTRY'
+    isPlatformAdmin?: boolean
+  }
 ) {
   const expiresAt = Date.now() + SESSION_DURATION_MS
-  const sessionToken = await encrypt({ userId, email, name, role, tokenVersion, expiresAt })
+  const effectiveRole = tenantContext?.tenantRole ?? role
+  const sessionToken = await encrypt({
+    userId,
+    email,
+    name,
+    role: effectiveRole,
+    tokenVersion,
+    expiresAt,
+    ...(tenantContext?.tenantId ? { tenantId: tenantContext.tenantId } : {}),
+    ...(tenantContext?.tenantName ? { tenantName: tenantContext.tenantName } : {}),
+    ...(tenantContext?.tenantRole ? { tenantRole: tenantContext.tenantRole } : {}),
+    ...(tenantContext?.isPlatformAdmin !== undefined
+      ? { isPlatformAdmin: tenantContext.isPlatformAdmin }
+      : {}),
+  })
   try {
     const cookieStore = await cookies()
     cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
@@ -101,11 +132,14 @@ export async function getSession(): Promise<SessionPayload | null> {
         isActive: true,
         isPlatformAdmin: true,
         memberships: {
-          where: { status: 'ACTIVE' },
+          where: {
+            status: 'ACTIVE',
+            tenant: { status: 'ACTIVE' },
+          },
           include: {
             tenant: true,
           },
-          take: 1,
+          orderBy: { createdAt: 'asc' },
         },
       } as unknown as Record<string, boolean>,
     })) as {
@@ -127,15 +161,32 @@ export async function getSession(): Promise<SessionPayload | null> {
       return null
     }
 
+    const activeMemberships = user.memberships ?? []
+    const matchedMembership = session.tenantId
+      ? activeMemberships.find((m) => m.tenantId === session.tenantId)
+      : activeMemberships[0]
+
+    // Fail closed if a non-platform-admin lacks an active membership in an active workspace
+    if (!matchedMembership && !user.isPlatformAdmin) {
+      await destroySession()
+      return null
+    }
+
     // Keep session attributes current with database source of truth
-    session.role = user.role as 'ADMIN' | 'DATA_ENTRY'
     session.name = user.name
     session.email = user.email
     session.isPlatformAdmin = user.isPlatformAdmin
-    if (user.memberships && user.memberships.length > 0) {
-      session.tenantId = user.memberships[0].tenantId
-      session.tenantName = user.memberships[0].tenant.name
-      session.tenantRole = user.memberships[0].role as 'ADMIN' | 'DATA_ENTRY'
+    if (matchedMembership) {
+      session.tenantId = matchedMembership.tenantId
+      session.tenantName = matchedMembership.tenant.name
+      session.tenantRole = matchedMembership.role as 'ADMIN' | 'DATA_ENTRY'
+      session.role = matchedMembership.role as 'ADMIN' | 'DATA_ENTRY'
+    } else {
+      // Pure platform admin without workspace membership
+      delete session.tenantId
+      delete session.tenantName
+      delete session.tenantRole
+      session.role = 'ADMIN'
     }
   } catch (error: unknown) {
     console.error('[AUTH] Session validation database error (failing closed for security):', error)
@@ -172,7 +223,11 @@ export async function requireAuth(): Promise<SessionPayload> {
 
 export async function requireAdmin(): Promise<SessionPayload> {
   const session = await requireAuth()
-  if (session.role !== 'ADMIN') {
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
+  const effectiveRole = session.tenantRole
+  if (!session.tenantId || effectiveRole !== 'ADMIN') {
     redirect('/purchases')
   }
   return session
@@ -180,7 +235,8 @@ export async function requireAdmin(): Promise<SessionPayload> {
 
 export async function assertAdmin(): Promise<SessionPayload> {
   const session = await getSession()
-  if (!session || session.role !== 'ADMIN') {
+  const effectiveRole = session?.tenantRole
+  if (!session || !session.tenantId || effectiveRole !== 'ADMIN') {
     throw new Error('Unauthorized: Admin access required.')
   }
   return session
@@ -188,7 +244,11 @@ export async function assertAdmin(): Promise<SessionPayload> {
 
 export async function requireRole(expectedRole: 'ADMIN' | 'DATA_ENTRY'): Promise<SessionPayload> {
   const session = await requireAuth()
-  if (session.role !== expectedRole && session.role !== 'ADMIN') {
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
+  const effectiveRole = session.tenantRole
+  if (!session.tenantId || !effectiveRole || (effectiveRole !== expectedRole && effectiveRole !== 'ADMIN')) {
     redirect('/purchases')
   }
   return session

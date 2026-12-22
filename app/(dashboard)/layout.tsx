@@ -10,23 +10,29 @@ export default async function DashboardLayout({
   const session = await requireAuth()
 
   let unreadAlertCount = 0
-  try {
-    unreadAlertCount = await db.businessAlert.count({
-      where: {
-        userId: session.userId,
-        isRead: false,
-      },
-    })
-  } catch {
-    // Graceful fallback if query fails
+  if (session.tenantId) {
+    try {
+      unreadAlertCount = await db.businessAlert.count({
+        where: {
+          userId: session.userId,
+          tenantId: session.tenantId,
+          isRead: false,
+        },
+      })
+    } catch {
+      // Graceful fallback if query fails
+    }
   }
 
   return (
     <DashboardShell
       userName={session.name || 'Owner'}
-      userRole={session.role}
+      userRole={session.tenantRole ?? session.role}
       isPlatformAdmin={session.isPlatformAdmin || false}
-      tenantName={session.tenantName || 'FarmSaaS'}
+      hasTenant={Boolean(session.tenantId)}
+      userId={session.userId}
+      tenantId={session.tenantId || ''}
+      tenantName={session.tenantName || (session.isPlatformAdmin ? 'Platform Admin' : 'FarmSaaS')}
       unreadAlertCount={unreadAlertCount}
     >
       {children}

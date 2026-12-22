@@ -64,7 +64,7 @@ export const getCustomerReceivablesTool: AIToolDefinition<GetCustomerReceivables
       console.error('[getCustomerReceivablesTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve customer receivables.',
+        error: 'Failed to retrieve customer receivables.',
       }
     }
   },

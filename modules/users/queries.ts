@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { requireTenantAdmin } from '@/lib/tenant'
 
 export type SafeUser = {
   id: string
@@ -12,7 +12,7 @@ export type SafeUser = {
 }
 
 export async function getAllUsers(): Promise<SafeUser[]> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const members = await db.tenantMember.findMany({
     where: { tenantId: context.tenantId },
     include: {
@@ -34,11 +34,12 @@ export async function getAllUsers(): Promise<SafeUser[]> {
   return members.map((m) => ({
     ...m.user,
     role: m.role as 'ADMIN' | 'DATA_ENTRY',
+    isActive: m.status === 'ACTIVE' && m.user.isActive,
   }))
 }
 
 export async function getUserById(id: string): Promise<SafeUser | null> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   const member = await db.tenantMember.findFirst({
     where: { userId: id, tenantId: context.tenantId },
     include: {
@@ -61,15 +62,17 @@ export async function getUserById(id: string): Promise<SafeUser | null> {
   return {
     ...member.user,
     role: member.role as 'ADMIN' | 'DATA_ENTRY',
+    isActive: member.status === 'ACTIVE' && member.user.isActive,
   }
 }
 
 export async function getActiveAdminCount(): Promise<number> {
-  const context = await getTenantContext()
+  const context = await requireTenantAdmin()
   return db.tenantMember.count({
     where: {
       tenantId: context.tenantId,
       role: 'ADMIN',
+      status: 'ACTIVE',
       user: { isActive: true },
     },
   })

@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { ArrowLeft, HardHat } from 'lucide-react'
+import { getTenantContext } from '@/lib/tenant'
 import { getTranslations } from '@/lib/i18n/server'
 import { NewWorkerForm } from './new-worker-form'
 
 export const dynamic = 'force-dynamic'
 
 export default async function NewWorkerPage() {
+  await getTenantContext()
   const { t } = await getTranslations()
 
   return (

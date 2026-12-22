@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Warehouse, Wheat, PackageCheck, Layers, MapPin, Tag, TrendingUp } from 'lucide-react'
 import {
   getStockSummary,
@@ -23,7 +24,10 @@ export default async function StockPage({
   searchParams: Promise<{ status?: string; tab?: string }>
 }) {
   const session = await requireAuth()
-  const isAdmin = session.role === 'ADMIN'
+  if (!session.tenantId && session.isPlatformAdmin) {
+    redirect('/platform-admin')
+  }
+  const isAdmin = session.tenantRole === 'ADMIN'
   const { t } = await getTranslations()
 
   const { status: statusFilter, tab: activeTab } = await searchParams

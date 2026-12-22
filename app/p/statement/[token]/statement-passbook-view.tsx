@@ -206,19 +206,25 @@ export function StatementPassbookView({ data }: Props) {
             <span
               className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
                 data.summary.netBalanceDue > 0
-                  ? 'bg-rose-100 text-rose-800'
+                  ? data.netBalanceDirection === 'PAYABLE'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-rose-100 text-rose-800'
                   : 'bg-emerald-100 text-emerald-800'
               }`}
             >
               {data.summary.netBalanceDue > 0
-                ? isTe ? 'బాకీ ఉంది' : 'Payment Pending'
+                ? data.isCombinedView
+                  ? data.netBalanceDirection === 'PAYABLE'
+                    ? isTe ? 'వ్యాపారి చెల్లించాల్సిన బాకీ' : 'Payable by Business'
+                    : isTe ? 'రావాల్సిన బాకీ' : 'Receivable Due'
+                  : isTe ? 'బాకీ ఉంది' : 'Payment Pending'
                 : isTe ? 'పూర్తిగా చెల్లించబడింది' : 'Fully Settled'}
             </span>
           </div>
         </div>
 
-        {/* UPI Instant Scan-to-Pay Banner (Customer view with pending balance) */}
-        {isCustomer && upiId && amountDue > 0 && (
+        {/* UPI Instant Scan-to-Pay Banner (Customer receivable with pending balance) */}
+        {isCustomer && upiId && amountDue > 0 && data.netBalanceDirection !== 'PAYABLE' && (
           <InteractiveUpiWidget
             upiId={upiId}
             payeeName={upiPayee}

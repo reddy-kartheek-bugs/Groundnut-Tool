@@ -25,6 +25,8 @@ interface AssistantClientViewProps {
   userName: string
   userRole: 'ADMIN' | 'DATA_ENTRY'
   userEmail: string
+  userId?: string
+  tenantId?: string
   isLiveProviderConfigured?: boolean
   activeProviderType?: string
   activeProviderName?: string
@@ -37,14 +39,19 @@ function generateClientMessageId(prefix: string): string {
 export default function AssistantClientView({
   userName,
   userRole,
+  userId = '',
+  tenantId = '',
   isLiveProviderConfigured = false,
   activeProviderName = 'Development Mock',
 }: AssistantClientViewProps) {
   const { t } = useTranslation()
+  const storageKey = `farmsaas_ai_assistant_history_${tenantId}_${userId}`
+
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = sessionStorage.getItem('farmsaas_ai_assistant_history')
+        sessionStorage.removeItem('farmsaas_ai_assistant_history')
+        const saved = sessionStorage.getItem(storageKey)
         if (saved) {
           const parsed = JSON.parse(saved)
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -65,34 +72,39 @@ export default function AssistantClientView({
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Auto-save session chat history
+  // Auto-save session chat history scoped to tenant and user
   useEffect(() => {
     try {
       if (messages.length > 0) {
-        sessionStorage.setItem('farmsaas_ai_assistant_history', JSON.stringify(messages))
+        sessionStorage.setItem(storageKey, JSON.stringify(messages))
       } else {
-        sessionStorage.removeItem('farmsaas_ai_assistant_history')
+        sessionStorage.removeItem(storageKey)
       }
     } catch {
       // Ignore
     }
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isPending])
+  }, [messages, isPending, storageKey])
 
-  const starterPrompts = [
-    { label: t('assistant.starterStock'), query: t('assistant.starterStock') },
-    { label: t('assistant.starterPurchaseProfit'), query: t('assistant.starterPurchaseProfit') },
-    { label: t('assistant.starterTraceability'), query: t('assistant.starterTraceability') },
-    { label: t('assistant.starterProcurement'), query: t('assistant.starterProcurement') },
-    { label: t('assistant.starterExpenses'), query: t('assistant.starterExpenses') },
-    { label: t('assistant.starterMarketPrice'), query: t('assistant.starterMarketPrice') },
-    { label: t('assistant.starterComparison'), query: t('assistant.starterComparison') },
-    { label: t('assistant.starterReceivables'), query: t('assistant.starterReceivables') },
-    { label: t('assistant.starterPayables'), query: t('assistant.starterPayables') },
-    { label: t('assistant.starterProfit'), query: t('assistant.starterProfit') },
-    { label: t('assistant.starterProcessing'), query: t('assistant.starterProcessing') },
-    { label: t('assistant.starterTasks'), query: t('assistant.starterTasks') },
+  const allStarterPrompts = [
+    { label: t('assistant.starterStock'), query: t('assistant.starterStock'), adminOnly: false },
+    { label: t('assistant.starterPurchaseProfit'), query: t('assistant.starterPurchaseProfit'), adminOnly: true },
+    { label: t('assistant.starterTraceability'), query: t('assistant.starterTraceability'), adminOnly: false },
+    { label: t('assistant.starterProcurement'), query: t('assistant.starterProcurement'), adminOnly: true },
+    { label: t('assistant.starterExpenses'), query: t('assistant.starterExpenses'), adminOnly: true },
+    { label: t('assistant.starterMarketPrice'), query: t('assistant.starterMarketPrice'), adminOnly: true },
+    { label: t('assistant.starterComparison'), query: t('assistant.starterComparison'), adminOnly: true },
+    { label: t('assistant.starterReceivables'), query: t('assistant.starterReceivables'), adminOnly: true },
+    { label: t('assistant.starterPayables'), query: t('assistant.starterPayables'), adminOnly: true },
+    { label: t('assistant.starterProfit'), query: t('assistant.starterProfit'), adminOnly: true },
+    { label: t('assistant.starterProcessing'), query: t('assistant.starterProcessing'), adminOnly: false },
+    { label: t('assistant.starterTasks'), query: t('assistant.starterTasks'), adminOnly: false },
   ]
+
+  const starterPrompts =
+    userRole === 'ADMIN'
+      ? allStarterPrompts
+      : allStarterPrompts.filter((p) => !p.adminOnly)
 
   const handleSendMessage = useCallback(async (textToSend?: string) => {
     const query = (textToSend || input).trim()
@@ -135,7 +147,7 @@ export default function AssistantClientView({
     setMessages([])
     setErrorMessage(null)
     try {
-      sessionStorage.removeItem('farmsaas_ai_assistant_history')
+      sessionStorage.removeItem(storageKey)
     } catch {
       // Ignore
     }

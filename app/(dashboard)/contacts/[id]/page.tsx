@@ -50,7 +50,8 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
-  const { tenantId } = await getTenantContext()
+  const { tenantId, role } = await getTenantContext()
+  const isAdmin = role === 'ADMIN'
 
   const [purchases, sales, processings, farmerProfile, purchasePayments, contactTasks, tenant] = await Promise.all([
     getPurchases({ supplierId: id }),
@@ -147,18 +148,21 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          <ShareStatementButton
-            contactId={contact.id}
-            contactName={contact.name}
-            contactPhone={contact.phone}
-            contactType={contact.contactType}
-            totalAmount={statementTotal}
-            totalPaid={statementPaid}
-            netDue={statementDue}
-            businessName={tenant?.name}
-            upiId={tenant?.upiId}
-            initialToken={contact.shareToken}
-          />
+          {(isAdmin || Boolean(contact.shareToken)) && (
+            <ShareStatementButton
+              contactId={contact.id}
+              contactName={contact.name}
+              contactPhone={contact.phone}
+              contactType={contact.contactType}
+              totalAmount={statementTotal}
+              totalPaid={statementPaid}
+              netDue={statementDue}
+              businessName={tenant?.name}
+              upiId={tenant?.upiId}
+              initialToken={contact.shareToken}
+              canCreateShareToken={isAdmin}
+            />
+          )}
           <EditContactModal contact={contact} />
           <DeleteContactButton contactId={contact.id} contactName={contact.name} />
         </div>

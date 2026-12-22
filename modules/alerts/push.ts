@@ -10,7 +10,7 @@ let cachedPublicKey: string | null = null
  * If not present, retrieves from or generates in SystemSetting.
  */
 export async function ensureVapidConfig(): Promise<{ publicKey: string; privateKey: string }> {
-  // Check env vars first
+  // Prefer environment variables (never store private keys in database in production)
   const envPublic = process.env.VAPID_PUBLIC_KEY
   const envPrivate = process.env.VAPID_PRIVATE_KEY
   const envSubject = process.env.VAPID_SUBJECT || 'mailto:support@groundnut-tool.com'
@@ -24,53 +24,27 @@ export async function ensureVapidConfig(): Promise<{ publicKey: string; privateK
     return { publicKey: envPublic, privateKey: envPrivate }
   }
 
-  // Check database settings
-  try {
-    const [pubSetting, privSetting] = await Promise.all([
-      db.systemSetting.findUnique({ where: { key: 'VAPID_PUBLIC_KEY' } }),
-      db.systemSetting.findUnique({ where: { key: 'VAPID_PRIVATE_KEY' } }),
-    ])
+  const isStrictEnv =
+    process.env.NODE_ENV === 'production' ||
+    Boolean(process.env.VERCEL_ENV) ||
+    Boolean(process.env.CI)
 
-    if (pubSetting?.value && privSetting?.value) {
-      if (!vapidConfigured) {
-        webpush.setVapidDetails(envSubject, pubSetting.value, privSetting.value)
-        vapidConfigured = true
-      }
-      cachedPublicKey = pubSetting.value
-      return { publicKey: pubSetting.value, privateKey: privSetting.value }
-    }
-
-    // Generate new VAPID keys if none exist
-    const newKeys = webpush.generateVAPIDKeys()
-    await Promise.all([
-      db.systemSetting.upsert({
-        where: { key: 'VAPID_PUBLIC_KEY' },
-        create: { key: 'VAPID_PUBLIC_KEY', value: newKeys.publicKey },
-        update: { value: newKeys.publicKey },
-      }),
-      db.systemSetting.upsert({
-        where: { key: 'VAPID_PRIVATE_KEY' },
-        create: { key: 'VAPID_PRIVATE_KEY', value: newKeys.privateKey },
-        update: { value: newKeys.privateKey },
-      }),
-    ])
-
-    webpush.setVapidDetails(envSubject, newKeys.publicKey, newKeys.privateKey)
-    vapidConfigured = true
-    cachedPublicKey = newKeys.publicKey
-    return newKeys
-  } catch (error) {
-    console.error('[Push Service] Error ensuring VAPID configuration:', error)
-    // Fallback in-memory keys for testing / offline situations
-    if (!cachedPublicKey) {
-      const fallbackKeys = webpush.generateVAPIDKeys()
-      webpush.setVapidDetails(envSubject, fallbackKeys.publicKey, fallbackKeys.privateKey)
-      vapidConfigured = true
-      cachedPublicKey = fallbackKeys.publicKey
-      return fallbackKeys
-    }
-    return { publicKey: cachedPublicKey, privateKey: '' }
+  if (isStrictEnv) {
+    throw new Error(
+      'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be configured in environment variables in production.'
+    )
   }
+
+  // Ephemeral in-memory VAPID keys for non-production development only (never written to DB)
+  if (!cachedPublicKey) {
+    const devKeys = webpush.generateVAPIDKeys()
+    webpush.setVapidDetails(envSubject, devKeys.publicKey, devKeys.privateKey)
+    vapidConfigured = true
+    cachedPublicKey = devKeys.publicKey
+    return devKeys
+  }
+
+  return { publicKey: cachedPublicKey, privateKey: '' }
 }
 
 /**

@@ -14,7 +14,7 @@ export function SharePurchasePattiButton({ data }: SharePurchasePattiButtonProps
   function handleShare() {
     const message = buildPurchasePattiWhatsAppMessage(data, locale as 'en' | 'te')
     const url = getWhatsAppShareUrl(data.supplierPhone, message)
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   return (

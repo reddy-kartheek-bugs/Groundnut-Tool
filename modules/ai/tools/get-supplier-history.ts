@@ -31,7 +31,7 @@ export const getSupplierHistoryTool: AIToolDefinition<GetSupplierHistoryInput> =
         const found = await db.contact.findFirst({
           where: {
             tenantId: context.tenantId,
-            contactType: { in: ['FARMER', 'BROKER', 'TRADER'] },
+            contactType: { in: ['FARMER', 'BROKER', 'TRADER', 'BOTH'] },
             OR: [
               { name: { contains: input.search.trim(), mode: 'insensitive' } },
               { phone: { contains: input.search.trim(), mode: 'insensitive' } },
@@ -82,7 +82,7 @@ export const getSupplierHistoryTool: AIToolDefinition<GetSupplierHistoryInput> =
       }
 
       // Fetch authoritative farmer procurement profile
-      const profile = await getFarmerProcurementProfile(targetSupplierId)
+      const profile = await getFarmerProcurementProfile(targetSupplierId, context.tenantId)
       if (!profile) {
         return {
           success: true,
@@ -167,9 +167,10 @@ export const getSupplierHistoryTool: AIToolDefinition<GetSupplierHistoryInput> =
         },
       }
     } catch (error) {
+      console.error('[getSupplierHistoryTool] Error:', error)
       return {
         success: false,
-        error: `Failed to retrieve supplier history: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to retrieve supplier history.',
       }
     }
   },

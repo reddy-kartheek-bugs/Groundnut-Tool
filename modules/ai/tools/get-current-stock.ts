@@ -152,7 +152,7 @@ export const getCurrentStockTool: AIToolDefinition<GetCurrentStockInput> = {
       console.error('[getCurrentStockTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve current stock.',
+        error: 'Failed to retrieve current stock.',
       }
     }
   },

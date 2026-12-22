@@ -10,24 +10,22 @@ function verifyBearerToken(provided: string | undefined, expected: string): bool
 }
 
 export async function GET(request: NextRequest) {
-  // Enforce fail-closed CRON_SECRET authorization
+  // Enforce fail-closed CRON_SECRET authorization across all environments
   const cronSecret = process.env.CRON_SECRET
 
-  if (process.env.NODE_ENV === 'production' && !cronSecret) {
-    console.error('[Cron Alerts API] FATAL: CRON_SECRET is not configured in production environment.')
+  if (!cronSecret) {
+    console.error('[Cron Alerts API] FATAL: CRON_SECRET is not configured.')
     return NextResponse.json(
-      { error: 'Server misconfiguration: CRON_SECRET must be set in production.' },
+      { error: 'Server misconfiguration: CRON_SECRET must be set.' },
       { status: 500 }
     )
   }
 
-  if (cronSecret) {
-    const authHeader = request.headers.get('authorization')
-    const provided = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
+  const authHeader = request.headers.get('authorization')
+  const provided = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
 
-    if (!verifyBearerToken(provided, cronSecret)) {
-      return NextResponse.json({ error: 'Unauthorized: Invalid or missing cron secret.' }, { status: 401 })
-    }
+  if (!verifyBearerToken(provided, cronSecret)) {
+    return NextResponse.json({ error: 'Unauthorized: Invalid or missing cron secret.' }, { status: 401 })
   }
 
   try {
@@ -42,7 +40,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: 'Alert synchronization failed.',
       },
       { status: 500 }
     )

@@ -98,13 +98,22 @@ export function calculateFollowUpStatus(
   return 'UPCOMING'
 }
 
+const optionalValidDateString = z
+  .string()
+  .nullable()
+  .optional()
+  .refine(
+    (val) => !val || val.trim() === '' || !Number.isNaN(new Date(val).getTime()),
+    'Please provide a valid date.'
+  )
+
 export const updatePromisedDateSchema = z.object({
   targetType: z.enum(['CONTACT', 'SALE', 'PURCHASE', 'EXPENSE'], {
     message: 'Invalid target type.',
   }),
-  targetId: z.string().min(1, 'Target ID is required.'),
-  promisedPaymentDate: z.string().nullable().optional(),
-  notes: z.string().trim().nullable().optional(),
+  targetId: z.string().trim().min(1, 'Target ID is required.'),
+  promisedPaymentDate: optionalValidDateString,
+  notes: z.string().trim().max(1000).nullable().optional(),
 })
 
 export type UpdatePromisedDateInput = z.infer<typeof updatePromisedDateSchema>
@@ -113,24 +122,28 @@ export const updateFollowUpDateSchema = z.object({
   targetType: z.enum(['CONTACT', 'SALE', 'PURCHASE', 'EXPENSE'], {
     message: 'Invalid target type.',
   }),
-  targetId: z.string().min(1, 'Target ID is required.'),
-  nextFollowUpDate: z.string().nullable().optional(),
-  notes: z.string().trim().nullable().optional(),
+  targetId: z.string().trim().min(1, 'Target ID is required.'),
+  nextFollowUpDate: optionalValidDateString,
+  notes: z.string().trim().max(1000).nullable().optional(),
 })
 
 export type UpdateFollowUpDateInput = z.infer<typeof updateFollowUpDateSchema>
 
 export const createFollowUpTaskSchema = z.object({
-  title: z.string().trim().min(1, 'Task title is required.'),
-  dueDate: z.string().min(1, 'Follow-up date is required.'),
+  title: z.string().trim().min(1, 'Task title is required.').max(250),
+  dueDate: z
+    .string()
+    .trim()
+    .min(1, 'Follow-up date is required.')
+    .refine((val) => !Number.isNaN(new Date(val).getTime()), 'Please provide a valid follow-up date.'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
   taskType: z.enum(['COLLECT_PAYMENT', 'PAY_SUPPLIER', 'OTHER']).default('COLLECT_PAYMENT'),
-  relatedContactId: z.string().nullable().optional(),
-  relatedSaleId: z.string().nullable().optional(),
-  relatedPurchaseId: z.string().nullable().optional(),
-  relatedExpenseId: z.string().nullable().optional(),
-  description: z.string().trim().nullable().optional(),
-  notes: z.string().trim().nullable().optional(),
+  relatedContactId: z.string().trim().nullable().optional(),
+  relatedSaleId: z.string().trim().nullable().optional(),
+  relatedPurchaseId: z.string().trim().nullable().optional(),
+  relatedExpenseId: z.string().trim().nullable().optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
 })
 
 export type CreateFollowUpTaskInput = z.infer<typeof createFollowUpTaskSchema>

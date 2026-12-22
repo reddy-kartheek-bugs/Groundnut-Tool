@@ -155,11 +155,29 @@ export async function createTenantAction(
   }
 }
 
+const updateTenantProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Business name must be at least 2 characters').max(120),
+  rawBagWeightKg: z.coerce.number().finite().positive('Raw bag weight must be positive').max(200),
+  processedBagWeightKg: z.coerce.number().finite().positive('Processed bag weight must be positive').max(200),
+  lowStockThresholdBags: z.coerce.number().int().positive().max(100000).nullable().optional(),
+})
+
+const createTenantInvitationSchema = z.object({
+  email: z.string().email('Please provide a valid email address').trim().toLowerCase(),
+  role: z.nativeEnum(Role),
+})
+
 export async function updateTenantStatusAction(
   tenantId: string,
   status: TenantStatus
 ): Promise<{ success: boolean; error?: string }> {
   const admin = await requirePlatformAdmin()
+
+  const parsedStatus = z.nativeEnum(TenantStatus).safeParse(status)
+  if (!parsedStatus.success) {
+    return { success: false, error: 'Invalid workspace status.' }
+  }
+  const nextStatus = parsedStatus.data
 
   try {
     const existing = await db.tenant.findUnique({
@@ -178,11 +196,11 @@ export async function updateTenantStatusAction(
     await db.$transaction(async (tx) => {
       await tx.tenant.update({
         where: { id: tenantId },
-        data: { status },
+        data: { status: nextStatus },
       })
 
       // If suspended or disabled, revoke all active sessions of members immediately by bumping tokenVersion
-      if (status === TenantStatus.SUSPENDED || status === TenantStatus.DISABLED) {
+      if (nextStatus === TenantStatus.SUSPENDED || nextStatus === TenantStatus.DISABLED) {
         const userIds = existing.members.map((m) => m.userId)
         if (userIds.length > 0) {
           await tx.user.updateMany({
@@ -199,9 +217,9 @@ export async function updateTenantStatusAction(
         entityType: 'TENANT',
         entityId: tenantId,
         entityCode: existing.slug,
-        description: `Tenant workspace "${existing.name}" status changed from ${existing.status} to ${status}`,
+        description: `Tenant workspace "${existing.name}" status changed from ${existing.status} to ${nextStatus}`,
         beforeData: { status: existing.status },
-        afterData: { status },
+        afterData: { status: nextStatus },
       }, tx)
     })
 
@@ -224,6 +242,13 @@ export async function updateTenantProfileAction(
 ): Promise<{ success: boolean; error?: string }> {
   const admin = await requirePlatformAdmin()
 
+  const parsed = updateTenantProfileSchema.safeParse(data)
+  if (!parsed.success) {
+    const firstErr = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0]
+    return { success: false, error: firstErr || 'Invalid workspace settings.' }
+  }
+  const clean = parsed.data
+
   try {
     const existing = await db.tenant.findUnique({
       where: { id: tenantId },
@@ -236,10 +261,10 @@ export async function updateTenantProfileAction(
     await db.tenant.update({
       where: { id: tenantId },
       data: {
-        name: data.name.trim(),
-        rawBagWeightKg: data.rawBagWeightKg,
-        processedBagWeightKg: data.processedBagWeightKg,
-        lowStockThresholdBags: data.lowStockThresholdBags ?? null,
+        name: clean.name,
+        rawBagWeightKg: clean.rawBagWeightKg,
+        processedBagWeightKg: clean.processedBagWeightKg,
+        lowStockThresholdBags: clean.lowStockThresholdBags ?? null,
       },
     })
 
@@ -250,8 +275,8 @@ export async function updateTenantProfileAction(
       entityType: 'TENANT',
       entityId: tenantId,
       entityCode: existing.slug,
-      description: `Tenant workspace "${data.name}" profile settings updated by Platform Admin`,
-      afterData: data,
+      description: `Tenant workspace "${clean.name}" profile settings updated by Platform Admin`,
+      afterData: clean,
     })
 
     revalidatePath('/platform-admin')
@@ -269,7 +294,12 @@ export async function createTenantInvitationAction(
 ): Promise<{ success: boolean; error?: string; token?: string; invitationUrl?: string }> {
   const admin = await requirePlatformAdmin()
 
-  const normalizedEmail = email.toLowerCase().trim()
+  const parsed = createTenantInvitationSchema.safeParse({ email, role })
+  if (!parsed.success) {
+    return { success: false, error: 'Please provide a valid email address and role.' }
+  }
+
+  const { email: normalizedEmail, role: inviteRole } = parsed.data
   const token = crypto.randomBytes(32).toString('hex')
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 
@@ -282,14 +312,25 @@ export async function createTenantInvitationAction(
       return { success: false, error: 'Tenant not found.' }
     }
 
-    await db.tenantInvitation.create({
-      data: {
-        tenantId,
-        email: normalizedEmail,
-        role,
-        token,
-        expiresAt,
-      },
+    await db.$transaction(async (tx) => {
+      // Invalidate any prior unaccepted invitations for this email in the same tenant
+      await tx.tenantInvitation.deleteMany({
+        where: {
+          tenantId,
+          email: normalizedEmail,
+          acceptedAt: null,
+        },
+      })
+
+      await tx.tenantInvitation.create({
+        data: {
+          tenantId,
+          email: normalizedEmail,
+          role: inviteRole,
+          token,
+          expiresAt,
+        },
+      })
     })
 
     await recordAuditLog({
@@ -298,7 +339,7 @@ export async function createTenantInvitationAction(
       action: 'CREATE',
       entityType: 'INVITATION',
       entityCode: normalizedEmail,
-      description: `Invitation token created for ${normalizedEmail} (${role}) in tenant "${tenant.name}"`,
+      description: `Invitation token created for ${normalizedEmail} (${inviteRole}) in tenant "${tenant.name}"`,
     })
 
     revalidatePath('/platform-admin')
@@ -352,13 +393,24 @@ export async function resendInvitationAction(tenantId: string): Promise<{
       email: latestInvite.email,
       name: latestInvite.name,
       phone: latestInvitePhone,
-      role: Role.ADMIN,
+      role: latestInvite.role,
       token,
       expiresAt,
     }
 
-    await db.tenantInvitation.create({
-      data: resendInviteData as unknown as Parameters<typeof db.tenantInvitation.create>[0]['data'],
+    await db.$transaction(async (tx) => {
+      // Remove any previous unaccepted invitations for this owner so old links are invalidated
+      await tx.tenantInvitation.deleteMany({
+        where: {
+          tenantId: tenant.id,
+          email: latestInvite.email,
+          acceptedAt: null,
+        },
+      })
+
+      await tx.tenantInvitation.create({
+        data: resendInviteData as unknown as Parameters<typeof tx.tenantInvitation.create>[0]['data'],
+      })
     })
 
     revalidatePath('/platform-admin')
@@ -375,8 +427,12 @@ export async function resendInvitationAction(tenantId: string): Promise<{
 
 const acceptInvitationSchema = z.object({
   token: z.string().min(10, 'Invalid invitation token'),
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(100, 'Password is too long')
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password must contain at least one letter and one number'),
 })
 
 export type AcceptInvitationState = {
@@ -407,7 +463,7 @@ export async function acceptTenantInvitationAction(
 
   try {
     const invitation = await db.tenantInvitation.findUnique({
-      where: { token },
+      where: { token: token.trim() },
       include: { tenant: true },
     })
 
@@ -427,11 +483,33 @@ export async function acceptTenantInvitationAction(
       return { error: 'This business workspace is currently not active.' }
     }
 
-    const passwordHash = await bcrypt.hash(password, 10)
+    const passwordHash = await bcrypt.hash(password, 12)
     const normalizedEmail = invitation.email.toLowerCase().trim()
 
     await db.$transaction(async (tx) => {
-      // Find or create User
+      // 1. Verify tenant still active inside transaction
+      const activeTenant = await tx.tenant.findUnique({
+        where: { id: invitation.tenantId },
+        select: { status: true },
+      })
+      if (!activeTenant || activeTenant.status !== TenantStatus.ACTIVE) {
+        throw new Error('TENANT_NOT_ACTIVE')
+      }
+
+      // 2. Atomically claim this single-use invitation first
+      const claimed = await tx.tenantInvitation.updateMany({
+        where: {
+          id: invitation.id,
+          acceptedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { acceptedAt: new Date() },
+      })
+      if (claimed.count !== 1) {
+        throw new Error('INVITATION_ALREADY_USED')
+      }
+
+      // 3. Find existing user or create a new one without overwriting existing user credentials (UBR-004)
       let user = await tx.user.findUnique({
         where: { email: normalizedEmail },
       })
@@ -451,46 +529,28 @@ export async function acceptTenantInvitationAction(
         user = await tx.user.create({
           data: userData as unknown as Parameters<typeof tx.user.create>[0]['data'],
         })
-      } else {
-        // Update password and ensure active
-        const userUpdateData: Record<string, unknown> = {
-          name: name.trim(),
-          passwordHash,
-          ...(invitePhone ? { phone: invitePhone } : {}),
-          isActive: true,
-          tokenVersion: { increment: 1 },
-        }
-        user = await tx.user.update({
-          where: { id: user.id },
-          data: userUpdateData as unknown as Parameters<typeof tx.user.update>[0]['data'],
-        })
+      } else if (!user.isActive) {
+        throw new Error('EXISTING_USER_DISABLED')
       }
 
-      // Check existing membership
-      const existingMember = await tx.tenantMember.findUnique({
+      // 4. Attach or activate workspace membership scoped to this tenant
+      await tx.tenantMember.upsert({
         where: {
           tenantId_userId: {
             tenantId: invitation.tenantId,
             userId: user.id,
           },
         },
-      })
-
-      if (!existingMember) {
-        await tx.tenantMember.create({
-          data: {
-            tenantId: invitation.tenantId,
-            userId: user.id,
-            role: invitation.role,
-            status: 'ACTIVE',
-          },
-        })
-      }
-
-      // Mark invitation as accepted
-      await tx.tenantInvitation.update({
-        where: { id: invitation.id },
-        data: { acceptedAt: new Date() },
+        create: {
+          tenantId: invitation.tenantId,
+          userId: user.id,
+          role: invitation.role,
+          status: 'ACTIVE',
+        },
+        update: {
+          role: invitation.role,
+          status: 'ACTIVE',
+        },
       })
 
       await recordAuditLog({
@@ -507,6 +567,16 @@ export async function acceptTenantInvitationAction(
     return { success: true }
   } catch (error) {
     console.error('Failed to accept invitation:', error)
+    const msg = error instanceof Error ? error.message : ''
+    if (msg === 'INVITATION_ALREADY_USED') {
+      return { error: 'This invitation has already been accepted or expired.' }
+    }
+    if (msg === 'TENANT_NOT_ACTIVE') {
+      return { error: 'This business workspace is currently not active.' }
+    }
+    if (msg === 'EXISTING_USER_DISABLED') {
+      return { error: 'Your existing account is disabled. Please contact your administrator.' }
+    }
     return { error: 'Failed to activate your account. Please try again.' }
   }
 }
@@ -549,11 +619,13 @@ export async function deleteTenantAction(tenantId: string): Promise<{ success?: 
       await tx.auditLog.deleteMany({ where: { tenantId } })
       await tx.businessAlert.deleteMany({ where: { tenantId } })
 
-      // 2. Market prices & stock ledger
+      // 2. Market prices, stock ledger, tasks & physical bags
       await tx.marketPrice.deleteMany({ where: { tenantId } })
       await tx.salesReturn.deleteMany({ where: { tenantId } })
       await tx.stockAdjustment.deleteMany({ where: { tenantId } })
       await tx.stockMovement.deleteMany({ where: { tenantId } })
+      await tx.physicalBag.deleteMany({ where: { tenantId } })
+      await tx.task.deleteMany({ where: { tenantId } })
 
       // 3. Operating expenses
       await tx.expensePayment.deleteMany({ where: { tenantId } })
@@ -568,26 +640,24 @@ export async function deleteTenantAction(tenantId: string): Promise<{ success?: 
       await tx.saleItem.deleteMany({ where: { tenantId } })
       await tx.sale.deleteMany({ where: { tenantId } })
 
-      // 6. Tasks
-      await tx.task.deleteMany({ where: { tenantId } })
-
-      // 7. Purchases & Processing
+      // 6. Purchases, Stock & Processing (delete Stock before ProcessingOutput/Purchase/StorageLocation)
       await tx.purchasePayment.deleteMany({ where: { tenantId } })
+      await tx.stock.deleteMany({ where: { tenantId } })
       await tx.processingOutput.deleteMany({ where: { tenantId } })
       await tx.processing.deleteMany({ where: { tenantId } })
-      await tx.stock.deleteMany({ where: { tenantId } })
       await tx.purchase.deleteMany({ where: { tenantId } })
       await tx.procurementTrip.deleteMany({ where: { tenantId } })
 
-      // 8. Storage Locations & Contacts
+      // 7. Varieties, Storage Locations & Contacts
+      await tx.variety.deleteMany({ where: { tenantId } })
       await tx.storageLocation.deleteMany({ where: { tenantId } })
       await tx.contact.deleteMany({ where: { tenantId } })
 
-      // 9. Invitations & Members
+      // 8. Invitations & Members
       await tx.tenantInvitation.deleteMany({ where: { tenantId } })
       await tx.tenantMember.deleteMany({ where: { tenantId } })
 
-      // 10. Clean up orphaned users that don't belong to any other tenant and are not platform admin
+      // 9. Clean up orphaned users that don't belong to any other tenant and are not platform admin
       for (const uid of tenantMemberUserIds) {
         const remainingMemberships = await tx.tenantMember.count({
           where: { userId: uid },
@@ -595,17 +665,20 @@ export async function deleteTenantAction(tenantId: string): Promise<{ success?: 
         if (remainingMemberships === 0) {
           const userRec = await tx.user.findUnique({ where: { id: uid }, select: { isPlatformAdmin: true } })
           if (userRec && !userRec.isPlatformAdmin) {
-            await tx.user.delete({ where: { id: uid } }).catch(() => {})
+            await tx.passwordResetToken.deleteMany({ where: { userId: uid } })
+            await tx.pushSubscription.deleteMany({ where: { userId: uid } })
+            await tx.notificationPreference.deleteMany({ where: { userId: uid } })
+            await tx.user.delete({ where: { id: uid } })
           }
         }
       }
 
-      // 11. Delete Tenant
+      // 10. Delete Tenant
       await tx.tenant.delete({ where: { id: tenantId } })
 
-      // 12. Record platform-level audit log under primary tenant
+      // 11. Record platform-level audit log without pinning to another tenant
       await recordAuditLog({
-        tenantId: 'tenant-primary-001',
+        tenantId: null,
         actor: { id: admin.userId, name: admin.name, email: admin.email, role: 'ADMIN' },
         action: 'DELETE',
         entityType: 'TENANT',

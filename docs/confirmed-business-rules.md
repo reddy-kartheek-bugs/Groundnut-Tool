@@ -22,10 +22,19 @@ Do not force the business into a generic ERP or retail POS workflow.
 The user and the business owner/father are full-access admins. Admins can access operational areas, dashboard, reports, settings/management and admin corrections.
 
 ### DATA_ENTRY
-A trusted third user can create/edit operational records: purchases, purchase payments, sales, sale payments, processing, processing outputs, expenses, worker payments and tasks. They can view operational stock, customer/supplier balances and purchase/sales history needed for their work. They cannot access dashboard or management areas. Authorization is server-side.
+A trusted operator user can create/edit operational records and record operational payments on operational routes (`/purchases`, `/sales`, `/contacts`, `/stock`, `/tasks`, `/workers`), including viewing operational stock, customer/supplier balances, and purchase/sales history needed for operational work. They cannot access management dashboards (`/`), Money management (`/money`), `/reports`, `/audit`, `/settings`, ADMIN adjustments/manual payment allocation overrides, financial AI tools, financial alerts, or public passbook share-link creation/rotation. Authorization is server-side per active workspace membership (`TenantMember.role`).
+
+### Platform Admin & Multi-Tenant Users
+- **Platform Admin Isolation:** Platform Admins (`isPlatformAdmin`) manage tenant workspaces and lifecycle strictly on `/platform-admin`. They must NOT automatically access or mutate a customer tenant's business data unless explicitly invited/added as a `TenantMember` of that workspace, and customer tenant Admins must never view or reset credentials of a Platform Admin.
+- **Multi-Tenant Email Membership:** One email address (`User`) may belong to multiple business workspaces via `TenantMember`. Accepting an invitation attaches/activates workspace membership without overwriting an existing active user's password or display name, and a Tenant Admin in one workspace may never reset the password or modify global credentials of a user who belongs to other active workspaces or is a Platform Admin.
 
 ## Contacts
 Use one unified Contacts model for FARMER, BROKER, TRADER, CUSTOMER and BOTH. External mills are also Contacts. Do not create separate entity tables when the unified model is sufficient.
+
+### Public Passbook Share Links
+- Expiring tokenized public passbook links (`/p/statement/[token]`) support combined purchases + sales ledgers when a contact is `BOTH` or `TRADER`.
+- Internal payment notes (`notes`) are omitted from public unauthenticated passbook views.
+- Generating or rotating a contact's public share link is restricted to `ADMIN` and requires the tenant workspace to be `ACTIVE`.
 
 ## Procurement & Sourcing Intelligence
 Sources: DIRECT_FARMER, BROKER, OTHER_TRADER. Broker is captured separately. One procurement trip can contain multiple separate purchase records. Sourcing village is captured per purchase with fallback to supplier location; purchases lacking village data are explicitly tracked under "Unknown / Not recorded".
@@ -80,7 +89,7 @@ Physical 100g raw pod cracking sample is captured at purchase weighment to measu
 - Used for factual historical quality analysis by farmer, village, and procurement trip. No subjective rankings or AI recommendations are applied.
 
 ## Already-processed purchases
-Already-processed groundnuts enter PROCESSED stock directly, use the 50 KG reference unit, may record quality, size and moisture, and do not require a raw processing run.
+Already-processed groundnuts enter PROCESSED stock directly, default to the tenant's processed reference unit (`50 KG`), allow overriding the reference bag weight per purchase when packed differently, may record quality, size and moisture, and do not require a raw processing run.
 
 ## Quality, size and varieties
 Quality and size are independent. Quality names are flexible. Large/big and wrinkled/small are common examples, not fixed exhaustive values. Prices may vary by quality and size.
@@ -118,7 +127,7 @@ Broker commission is separate from the purchase rate and linked to the purchase.
 ## Sales
 Both RAW and PROCESSED stock can be sold.
 - Raw sales default to the source stock lot's reference bag weight (e.g. 40kg, 42kg, 43kg, 45kg) and allow editing per line item.
-- Processed sales use 50 KG reference.
+- Processed sales default to the tenant's processed reference weight (`50 KG`) and allow overriding the reference bag weight per line item when packed differently.
 - Admin enters the applicable current rate; it remains stored until updated.
 One sale can contain multiple quality/size combinations and must deduct the correct stock. Deducting stock preserves the source lot's reference bag weight when recalculating remaining equivalent bags.
 
@@ -147,7 +156,7 @@ Expenses include legitimate business costs such as transport, mill rent, process
 - Accrual P&L tracks total operating expenses incurred, while Cashflow / Realized Profit tracks actual cash paid for operating expenses.
 
 ## Returns
-Returned stock does not automatically return to its original stock row. An Admin chooses the destination, including quality/size/storage as applicable. Preserve the return history. When sales returns occur, the returned stock value (equivalent bags × rate per bag) is itemized and deducted from the Digital Patti, net billable sale amount, and customer balance due across all linked modules (receivables, reports, dashboard). Any excess collected forms customer advance/credit balance.
+Returned stock does not automatically return to its original stock row. An Admin chooses the destination, including quality/size/storage as applicable. Preserve the return history. When sales returns occur, the returned stock value (equivalent bags × rate per bag) is itemized and deducted from the Digital Patti, net billable sale amount, and customer balance due across all linked modules (receivables, reports, dashboard). Keep the invoice `amountDue` floored at `₹0` (never negative) and display any excess collected explicitly as Customer Advance / Refund Credit on the bill and ledger for future settlement or adjustment.
 
 ## Market price and valuation
 Admin enters current market price/ranges and the stored value remains until updated. Unsold inventory is valued using current market price. Estimated inventory value must not be presented as realized cash profit.

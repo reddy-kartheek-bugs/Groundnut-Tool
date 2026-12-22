@@ -117,7 +117,7 @@ export const getProcessingSummaryTool: AIToolDefinition<GetProcessingSummaryInpu
       console.error('[getProcessingSummaryTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve processing summary.',
+        error: 'Failed to retrieve processing summary.',
       }
     }
   },

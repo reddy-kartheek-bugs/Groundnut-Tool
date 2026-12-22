@@ -143,6 +143,12 @@ export default function AuditClientView({
     })
   }
 
+  const sanitizeCsvCell = (value: unknown) => {
+    const str = String(value ?? '')
+    const escaped = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+    return `"${escaped.replace(/"/g, '""')}"`
+  }
+
   const handleExportCsv = () => {
     if (logsResult.items.length === 0) return
 
@@ -159,13 +165,13 @@ export default function AuditClientView({
 
     const rows = logsResult.items.map((log) => [
       new Date(log.createdAt).toISOString(),
-      `"${(log.actorName || '').replace(/"/g, '""')}"`,
-      `"${(log.actorEmail || '').replace(/"/g, '""')}"`,
-      `"${(log.actorRole || '').replace(/"/g, '""')}"`,
-      log.action,
-      log.entityType,
-      `"${(log.entityCode || '').replace(/"/g, '""')}"`,
-      `"${(log.description || '').replace(/"/g, '""')}"`,
+      sanitizeCsvCell(log.actorName || ''),
+      sanitizeCsvCell(log.actorEmail || ''),
+      sanitizeCsvCell(log.actorRole || ''),
+      sanitizeCsvCell(log.action),
+      sanitizeCsvCell(log.entityType),
+      sanitizeCsvCell(log.entityCode || ''),
+      sanitizeCsvCell(log.description || ''),
     ])
 
     const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n')

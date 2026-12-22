@@ -299,16 +299,16 @@ export async function getDistinctVarieties(): Promise<string[]> {
   }
 }
 
-export async function getFarmerProcurementProfile(contactId: string) {
-  const context = await getTenantContext()
+export async function getFarmerProcurementProfile(contactId: string, overrideTenantId?: string) {
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
   const contact = await db.contact.findFirst({
-    where: { id: contactId, tenantId: context.tenantId },
+    where: { id: contactId, tenantId },
   })
 
   if (!contact) return null
 
   const purchases = await db.purchase.findMany({
-    where: { supplierId: contactId, tenantId: context.tenantId },
+    where: { supplierId: contactId, tenantId },
     include: {
       procurementTrip: true,
       payments: { orderBy: { paymentDate: 'desc' } },

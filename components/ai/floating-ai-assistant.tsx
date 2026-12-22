@@ -26,6 +26,8 @@ import { cn } from '@/lib/utils'
 interface FloatingAIAssistantProps {
   userRole?: 'ADMIN' | 'DATA_ENTRY'
   userName?: string
+  userId?: string
+  tenantId?: string
 }
 
 function generateClientMessageId(prefix: string): string {
@@ -35,15 +37,19 @@ function generateClientMessageId(prefix: string): string {
 export default function FloatingAIAssistant({
   userRole = 'ADMIN',
   userName,
+  userId = '',
+  tenantId = '',
 }: FloatingAIAssistantProps) {
   const pathname = usePathname()
   const { t } = useTranslation()
+  const storageKey = `farmsaas_ai_assistant_history_${tenantId}_${userId}`
 
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = sessionStorage.getItem('farmsaas_ai_assistant_history')
+        sessionStorage.removeItem('farmsaas_ai_assistant_history')
+        const saved = sessionStorage.getItem(storageKey)
         if (saved) {
           const parsed = JSON.parse(saved)
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -68,13 +74,13 @@ export default function FloatingAIAssistant({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
-  // Sync to sessionStorage
+  // Sync to sessionStorage scoped by tenant and user
   useEffect(() => {
     try {
       if (messages.length > 0) {
-        sessionStorage.setItem('farmsaas_ai_assistant_history', JSON.stringify(messages))
+        sessionStorage.setItem(storageKey, JSON.stringify(messages))
       } else {
-        sessionStorage.removeItem('farmsaas_ai_assistant_history')
+        sessionStorage.removeItem(storageKey)
       }
     } catch {
       // Ignore
@@ -82,7 +88,7 @@ export default function FloatingAIAssistant({
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages, isPending, isOpen])
+  }, [messages, isPending, isOpen, storageKey])
 
   // Focus textarea when panel opens
   useEffect(() => {
@@ -105,15 +111,21 @@ export default function FloatingAIAssistant({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
 
-  // Requirement 4: Suggested Questions on empty chat
-  const starterPrompts = [
-    { label: t('assistant.starterStock'), query: t('assistant.starterStock'), statusKey: 'statusCheckingStock' },
-    { label: t('assistant.starterReceivables'), query: t('assistant.starterReceivables'), statusKey: 'statusCheckingReceivables' },
-    { label: t('assistant.starterProfit'), query: t('assistant.starterProfit'), statusKey: 'statusAnalyzingProfit' },
-    { label: t('assistant.starterOverdue'), query: t('assistant.starterOverdue'), statusKey: 'statusCheckingReceivables' },
-    { label: t('assistant.starterPurchases'), query: t('assistant.starterPurchases'), statusKey: 'statusAnalyzingPurchases' },
-    { label: t('assistant.starterComparison'), query: t('assistant.starterComparison'), statusKey: 'statusComparingPeriods' },
+  // Suggested Questions filtered by userRole
+  const allStarterPrompts = [
+    { label: t('assistant.starterStock'), query: t('assistant.starterStock'), statusKey: 'statusCheckingStock', adminOnly: false },
+    { label: t('assistant.starterProcessing'), query: t('assistant.starterProcessing'), statusKey: 'statusCheckingProcessing', adminOnly: false },
+    { label: t('assistant.starterTasks'), query: t('assistant.starterTasks'), statusKey: 'statusCheckingTasks', adminOnly: false },
+    { label: t('assistant.starterReceivables'), query: t('assistant.starterReceivables'), statusKey: 'statusCheckingReceivables', adminOnly: true },
+    { label: t('assistant.starterProfit'), query: t('assistant.starterProfit'), statusKey: 'statusAnalyzingProfit', adminOnly: true },
+    { label: t('assistant.starterOverdue'), query: t('assistant.starterOverdue'), statusKey: 'statusCheckingReceivables', adminOnly: true },
+    { label: t('assistant.starterPurchases'), query: t('assistant.starterPurchases'), statusKey: 'statusAnalyzingPurchases', adminOnly: false },
+    { label: t('assistant.starterComparison'), query: t('assistant.starterComparison'), statusKey: 'statusComparingPeriods', adminOnly: true },
   ]
+  const starterPrompts =
+    userRole === 'ADMIN'
+      ? allStarterPrompts.slice(0, 6)
+      : allStarterPrompts.filter((p) => !p.adminOnly)
 
   // Dynamic execution status helper based on user question context
   const deriveToolStatus = (queryText: string): string => {
@@ -214,7 +226,7 @@ export default function FloatingAIAssistant({
     setErrorMessage(null)
     setLastUserQuery(null)
     try {
-      sessionStorage.removeItem('farmsaas_ai_assistant_history')
+      sessionStorage.removeItem(storageKey)
     } catch {
       // Ignore
     }

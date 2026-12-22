@@ -24,7 +24,7 @@ export const getRealizedProfitTool: AIToolDefinition<GetRealizedProfitInput> = {
 
     try {
       if (input.purchaseId) {
-        const single = await getPurchaseProfitability(input.purchaseId)
+        const single = await getPurchaseProfitability(input.purchaseId, context.tenantId)
         if (!single) {
           return {
             success: true,
@@ -59,10 +59,11 @@ export const getRealizedProfitTool: AIToolDefinition<GetRealizedProfitInput> = {
         }
       }
 
-      const allSummary = await getPurchaseProfitabilityReport({
+      const report = await getPurchaseProfitabilityReport({
         startDate: input.startDate,
         endDate: input.endDate,
       })
+      const allSummary = report
 
       const completedLots = allSummary.results.filter(
         (r) => r.profitability.status === 'FULLY_SOLD'
@@ -113,7 +114,7 @@ export const getRealizedProfitTool: AIToolDefinition<GetRealizedProfitInput> = {
       console.error('[getRealizedProfitTool] Error:', error)
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve realized profit.',
+        error: 'Failed to retrieve realized profit.',
       }
     }
   },

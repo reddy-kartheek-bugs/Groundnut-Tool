@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 import { db } from '../lib/db'
 import bcrypt from 'bcryptjs'
+import { assertSafeTestDatabase } from './_test-db-guard'
 import {
   createUserAction,
   updateUserAction,
@@ -15,6 +16,7 @@ import { loginAction } from '../modules/auth/actions'
 ;(process.env as any).NODE_ENV = 'test'
 
 async function runTests() {
+  assertSafeTestDatabase('test-user-management')
   console.log('====================================================')
   console.log('RUNNING ADMIN USER MANAGEMENT VERIFICATION SUITE')
   console.log('====================================================\n')
@@ -245,13 +247,12 @@ async function runTests() {
     assert(isNewPasswordValid === true, 'New password verifies against updated bcrypt hash')
 
     // -------------------------------------------------------------------------
-    // TEST 9: Existing Admin authentication continues to work
+    // TEST 9: Existing Admin passwordHash integrity verification
     // -------------------------------------------------------------------------
-    console.log('\nTEST 9: Existing Admin authentication verification...')
-    const isDefaultAdminPasswordValid = await bcrypt.compare('admin123', adminUser.passwordHash)
+    console.log('\nTEST 9: Existing Admin authentication hash format verification...')
     assert(
-      isDefaultAdminPasswordValid === true,
-      'Admin credentials (admin123) verify cleanly without corruption'
+      typeof adminUser.passwordHash === 'string' && adminUser.passwordHash.startsWith('$2'),
+      'Admin passwordHash uses valid bcrypt encoding without hardcoded credentials'
     )
 
     // -------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
+import { getReferenceBagWeights } from '@/modules/settings/queries'
 import {
   calculateEquivalentBags,
   calculateTotalAmount,
@@ -14,6 +15,18 @@ import {
   updateProcurementTripSchema,
   settleTripHamaliSchema,
 } from './rules'
+
+class PurchaseValidationError extends Error {}
+
+function getSafePurchaseError(err: unknown, fallback: string): string {
+  if (err instanceof PurchaseValidationError) {
+    return err.message
+  }
+  if (err instanceof Error && err.message.startsWith('Unauthorized:')) {
+    return err.message
+  }
+  return fallback
+}
 
 export type ActionState = {
   error?: string
@@ -49,20 +62,25 @@ export async function createPurchaseAction(
 
   const physicalBagsRaw = formData.get('physicalBags') as string | null
   let parsedBags: Array<{ bagNumber: number; weightKg: number; notes?: string | null }> | null = null
-  if (physicalBagsRaw) {
+  if (physicalBagsRaw && physicalBagsRaw.trim() !== '') {
     try {
       const parsed = JSON.parse(physicalBagsRaw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        parsedBags = parsed
-          .map((b, idx) => ({
-            bagNumber: Number(b.bagNumber) || idx + 1,
-            weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
-            notes: b.notes ? String(b.notes).trim() : null,
-          }))
-          .filter((b) => b.weightKg > 0)
+      if (!Array.isArray(parsed)) {
+        return { error: 'Invalid physical bags format submitted.' }
+      }
+      if (parsed.length > 0) {
+        const mapped = parsed.map((b, idx) => ({
+          bagNumber: Number(b.bagNumber) || idx + 1,
+          weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
+          notes: b.notes ? String(b.notes).trim().slice(0, 500) : null,
+        }))
+        if (mapped.some((b) => !Number.isFinite(b.weightKg) || b.weightKg <= 0 || b.weightKg > 500)) {
+          return { error: 'Every physical bag weight must be between 0.001 and 500 kg.' }
+        }
+        parsedBags = mapped
       }
     } catch {
-      // ignore invalid json fallback
+      return { error: 'Invalid physical bags JSON payload submitted.' }
     }
   }
 
@@ -73,6 +91,14 @@ export async function createPurchaseAction(
     totalWeightKg = String(Math.round(bagSum * 1000) / 1000)
   }
 
+  const stockStateInput = (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'RAW'
+  const refWeights = await getReferenceBagWeights()
+  const defaultRefBagKg =
+    stockStateInput === 'PROCESSED'
+      ? refWeights.processedBagWeightKg
+      : refWeights.rawBagWeightKg
+  const rawRefBagInput = formData.get('referenceBagWeightKg')
+
   const rawData = {
     supplierId: (formData.get('supplierId') as string) || '',
     sourceType: (formData.get('sourceType') as 'DIRECT_FARMER' | 'BROKER' | 'OTHER_TRADER') || 'DIRECT_FARMER',
@@ -80,12 +106,15 @@ export async function createPurchaseAction(
     village: (formData.get('village') as string) || null,
     purchaseDate: (formData.get('purchaseDate') as string) || '',
     variety: (formData.get('variety') as string) || 'TMV-2',
-    stockState: (formData.get('stockState') as 'RAW' | 'PROCESSED') || 'RAW',
+    stockState: stockStateInput,
     quality: (formData.get('quality') as string) || null,
     sizeGrade: (formData.get('sizeGrade') as string) || null,
     storageLocationId: (formData.get('storageLocationId') as string) || null,
     totalWeightKg,
-    referenceBagWeightKg: formData.get('referenceBagWeightKg') || '43',
+    referenceBagWeightKg:
+      rawRefBagInput !== null && String(rawRefBagInput).trim() !== ''
+        ? rawRefBagInput
+        : String(defaultRefBagKg),
     ratePerBag: formData.get('ratePerBag'),
     initialPayment: formData.get('initialPayment') || '0',
     initialPaymentMethod: (formData.get('initialPaymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER' | null) || null,
@@ -324,7 +353,10 @@ export async function createPurchaseAction(
   } catch (err) {
     console.error('Failed to create purchase:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to record purchase. Please verify details and try again.',
+      error: getSafePurchaseError(
+        err,
+        'Failed to record purchase. Please verify details and try again.'
+      ),
     }
   }
 
@@ -359,28 +391,39 @@ export async function recordPurchasePaymentAction(
     }
   }
 
-  const { purchaseId, paymentDate, amount, paymentMethod, notes } = validated.data
+  const { purchaseId, paymentDate, amount: rawAmount, paymentMethod, notes } = validated.data
+  const amount = Math.round(rawAmount * 100) / 100
 
   try {
     await db.$transaction(async (tx) => {
+      // Lock the purchase row for update to prevent concurrent overpayment races
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "purchases"
+        WHERE id = ${purchaseId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (locked.length === 0) {
+        throw new PurchaseValidationError('Purchase record not found.')
+      }
+
       const purchase = await tx.purchase.findFirst({
         where: { id: purchaseId, tenantId: context.tenantId },
         include: { supplier: true },
       })
 
       if (!purchase) {
-        throw new Error('Purchase record not found.')
+        throw new PurchaseValidationError('Purchase record not found.')
       }
 
-      const currentAmountDue = Number(purchase.amountDue)
-      const totalAmount = Number(purchase.totalAmount)
+      const currentAmountDue = Math.round(Number(purchase.amountDue) * 100) / 100
+      const totalAmount = Math.round(Number(purchase.totalAmount) * 100) / 100
 
       if (currentAmountDue <= 0) {
-        throw new Error('This purchase is already fully paid.')
+        throw new PurchaseValidationError('This purchase is already fully paid.')
       }
 
       if (amount > currentAmountDue) {
-        throw new Error(
+        throw new PurchaseValidationError(
           `Payment amount (₹${amount}) cannot exceed remaining balance due of ₹${currentAmountDue}.`
         )
       }
@@ -473,7 +516,7 @@ export async function recordPurchasePaymentAction(
   } catch (err) {
     console.error('Error recording payment:', err)
     return {
-      error: err instanceof Error ? err.message : 'Could not record payment. Please try again.',
+      error: getSafePurchaseError(err, 'Could not record payment. Please try again.'),
     }
   }
 
@@ -490,17 +533,30 @@ export async function allocateSupplierPaymentAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
-  const supplierId = (formData.get('supplierId') as string) || ''
-  const paymentDateStr = (formData.get('paymentDate') as string) || ''
-  const amount = parseFloat((formData.get('amount') as string) || '0')
-  const paymentMethod = (formData.get('paymentMethod') as 'CASH' | 'UPI' | 'BANK_TRANSFER') || 'CASH'
-  const notes = (formData.get('notes') as string) || ''
-  const manualAllocationsJson = (formData.get('manualAllocationsJson') as string) || ''
+  const supplierId = ((formData.get('supplierId') as string) || '').trim()
+  const paymentDateStr = ((formData.get('paymentDate') as string) || '').trim()
+  const rawAmount = parseFloat((formData.get('amount') as string) || '0')
+  const amount = Math.round(rawAmount * 100) / 100
+  const paymentMethodRaw = ((formData.get('paymentMethod') as string) || 'CASH').trim()
+  if (paymentMethodRaw !== 'CASH' && paymentMethodRaw !== 'UPI' && paymentMethodRaw !== 'BANK_TRANSFER') {
+    return { error: 'Payment method must be CASH, UPI, or BANK_TRANSFER.' }
+  }
+  const paymentMethod = paymentMethodRaw
+  const notes = ((formData.get('notes') as string) || '').trim().slice(0, 1000)
+  const manualAllocationsJson = ((formData.get('manualAllocationsJson') as string) || '').trim()
 
   if (!supplierId) return { error: 'Supplier is required.' }
-  if (isNaN(amount) || amount <= 0) return { error: 'Payment amount must be greater than zero.' }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
+    return { error: 'Payment amount must be a valid positive number.' }
+  }
 
-  const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date()
+  if (!paymentDateStr) {
+    return { error: 'Payment date is required.' }
+  }
+  const paymentDate = new Date(paymentDateStr)
+  if (Number.isNaN(paymentDate.getTime())) {
+    return { error: 'Please provide a valid payment date.' }
+  }
 
   // If manual override is requested, verify caller is ADMIN
   let manualAllocations: Array<{ purchaseId: string; amount: number }> | null = null
@@ -509,7 +565,27 @@ export async function allocateSupplierPaymentAction(
       return { error: 'Only administrators can manually override payment allocations.' }
     }
     try {
-      manualAllocations = JSON.parse(manualAllocationsJson)
+      const parsedManual = JSON.parse(manualAllocationsJson)
+      if (!Array.isArray(parsedManual)) {
+        return { error: 'Manual allocations must be a JSON array.' }
+      }
+      const seenPurchaseIds = new Set<string>()
+      const normalizedManual: Array<{ purchaseId: string; amount: number }> = []
+      for (const entry of parsedManual) {
+        const pId = typeof entry?.purchaseId === 'string' ? entry.purchaseId.trim() : ''
+        const allocAmt = Math.round(Number(entry?.amount) * 100) / 100
+        if (!pId || !Number.isFinite(allocAmt) || allocAmt < 0) {
+          return { error: 'Every manual allocation must have a valid purchase ID and non-negative amount.' }
+        }
+        if (seenPurchaseIds.has(pId)) {
+          return { error: 'Duplicate purchase IDs are not allowed in manual allocation.' }
+        }
+        seenPurchaseIds.add(pId)
+        if (allocAmt > 0) {
+          normalizedManual.push({ purchaseId: pId, amount: allocAmt })
+        }
+      }
+      manualAllocations = normalizedManual
     } catch {
       return { error: 'Invalid manual allocation format.' }
     }
@@ -517,25 +593,48 @@ export async function allocateSupplierPaymentAction(
 
   try {
     await db.$transaction(async (tx) => {
+      await assertTenantOwnership(context.tenantId, { contactId: supplierId }, tx)
+
+      const supplier = await tx.contact.findFirst({
+        where: { id: supplierId, tenantId: context.tenantId },
+        select: { name: true },
+      })
+
       if (manualAllocations && manualAllocations.length > 0) {
         // ADMIN manual override allocation
-        const totalManual = manualAllocations.reduce((sum, a) => sum + Number(a.amount || 0), 0)
+        const totalManual = Math.round(
+          manualAllocations.reduce((sum, a) => sum + a.amount, 0) * 100
+        ) / 100
         if (Math.abs(totalManual - amount) > 0.01) {
-          throw new Error(
+          throw new PurchaseValidationError(
             `Sum of manual allocations (₹${totalManual}) must equal total payment amount (₹${amount}).`
           )
         }
 
-        for (const alloc of manualAllocations) {
-          if (alloc.amount <= 0) continue
-          const purchase = await tx.purchase.findFirst({
-            where: { id: alloc.purchaseId, tenantId: context.tenantId },
-          })
-          if (!purchase) throw new Error(`Purchase not found for ID ${alloc.purchaseId}`)
+        // Lock all target purchase rows belonging to this supplier & tenant
+        await tx.$queryRaw`
+          SELECT id FROM "purchases"
+          WHERE supplier_id = ${supplierId} AND tenant_id = ${context.tenantId} AND amount_due > 0
+          FOR UPDATE
+        `
 
-          const due = Number(purchase.amountDue)
+        for (const alloc of manualAllocations) {
+          const purchase = await tx.purchase.findFirst({
+            where: {
+              id: alloc.purchaseId,
+              supplierId,
+              tenantId: context.tenantId,
+            },
+          })
+          if (!purchase) {
+            throw new PurchaseValidationError(
+              `Purchase not found for this supplier: ${alloc.purchaseId}`
+            )
+          }
+
+          const due = Math.round(Number(purchase.amountDue) * 100) / 100
           if (alloc.amount > due) {
-            throw new Error(
+            throw new PurchaseValidationError(
               `Allocated amount (₹${alloc.amount}) exceeds outstanding balance (₹${due}) for purchase ${purchase.purchaseNumber}.`
             )
           }
@@ -556,8 +655,8 @@ export async function allocateSupplierPaymentAction(
             where: { purchaseId: purchase.id },
             _sum: { amount: true },
           })
-          const newPaid = Number(sumAgg._sum.amount || 0)
-          const newDue = Math.max(0, Number(purchase.totalAmount) - newPaid)
+          const newPaid = Math.round(Number(sumAgg._sum.amount || 0) * 100) / 100
+          const newDue = Math.max(0, Math.round((Number(purchase.totalAmount) - newPaid) * 100) / 100)
           const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
 
           await tx.purchase.update({
@@ -568,8 +667,32 @@ export async function allocateSupplierPaymentAction(
               paymentStatus: newStatus,
             },
           })
+
+          await tx.task.updateMany({
+            where: {
+              tenantId: context.tenantId,
+              relatedPurchaseId: purchase.id,
+              taskType: 'PAY_SUPPLIER',
+              status: 'PENDING',
+            },
+            data:
+              newStatus === 'PAID'
+                ? { status: 'DONE' }
+                : { title: `Pay balance ₹${newDue.toLocaleString('en-IN')} to ${supplier?.name || 'Supplier'}` },
+          })
         }
       } else {
+        if (manualAllocationsJson) {
+          throw new PurchaseValidationError('Please specify positive manual allocation amounts.')
+        }
+
+        // Lock outstanding purchases for this supplier to prevent concurrent allocation races
+        await tx.$queryRaw`
+          SELECT id FROM "purchases"
+          WHERE supplier_id = ${supplierId} AND tenant_id = ${context.tenantId} AND amount_due > 0
+          FOR UPDATE
+        `
+
         // Default Rule: Oldest outstanding purchase first
         const outstandingPurchases = await tx.purchase.findMany({
           where: {
@@ -581,15 +704,16 @@ export async function allocateSupplierPaymentAction(
         })
 
         if (outstandingPurchases.length === 0) {
-          throw new Error('This supplier has no outstanding balances to allocate payment against.')
+          throw new PurchaseValidationError(
+            'This supplier has no outstanding balances to allocate payment against.'
+          )
         }
 
-        const totalOutstandingDue = outstandingPurchases.reduce(
-          (sum, p) => sum + Number(p.amountDue),
-          0
-        )
+        const totalOutstandingDue = Math.round(
+          outstandingPurchases.reduce((sum, p) => sum + Number(p.amountDue), 0) * 100
+        ) / 100
         if (amount > totalOutstandingDue) {
-          throw new Error(
+          throw new PurchaseValidationError(
             `Payment amount (₹${amount.toLocaleString('en-IN')}) exceeds total outstanding balance (₹${totalOutstandingDue.toLocaleString('en-IN')}). Overpayments must not be partially discarded.`
           )
         }
@@ -598,8 +722,8 @@ export async function allocateSupplierPaymentAction(
         for (const purchase of outstandingPurchases) {
           if (remainingToAllocate <= 0) break
 
-          const purchaseDue = Number(purchase.amountDue)
-          const allocAmount = Math.min(remainingToAllocate, purchaseDue)
+          const purchaseDue = Math.round(Number(purchase.amountDue) * 100) / 100
+          const allocAmount = Math.round(Math.min(remainingToAllocate, purchaseDue) * 100) / 100
 
           await tx.purchasePayment.create({
             data: {
@@ -616,8 +740,8 @@ export async function allocateSupplierPaymentAction(
             where: { purchaseId: purchase.id },
             _sum: { amount: true },
           })
-          const newPaid = Number(sumAgg._sum.amount || 0)
-          const newDue = Math.max(0, Number(purchase.totalAmount) - newPaid)
+          const newPaid = Math.round(Number(sumAgg._sum.amount || 0) * 100) / 100
+          const newDue = Math.max(0, Math.round((Number(purchase.totalAmount) - newPaid) * 100) / 100)
           const newStatus = newDue <= 0 ? 'PAID' : 'PARTIAL'
 
           await tx.purchase.update({
@@ -629,11 +753,24 @@ export async function allocateSupplierPaymentAction(
             },
           })
 
+          await tx.task.updateMany({
+            where: {
+              tenantId: context.tenantId,
+              relatedPurchaseId: purchase.id,
+              taskType: 'PAY_SUPPLIER',
+              status: 'PENDING',
+            },
+            data:
+              newStatus === 'PAID'
+                ? { status: 'DONE' }
+                : { title: `Pay balance ₹${newDue.toLocaleString('en-IN')} to ${supplier?.name || 'Supplier'}` },
+          })
+
           remainingToAllocate = Math.round((remainingToAllocate - allocAmount) * 100) / 100
         }
 
         if (remainingToAllocate > 0.01) {
-          throw new Error(
+          throw new PurchaseValidationError(
             `Payment could not be fully allocated. Remaining unallocated: ₹${remainingToAllocate.toLocaleString('en-IN')}.`
           )
         }
@@ -645,8 +782,9 @@ export async function allocateSupplierPaymentAction(
     revalidatePath('/')
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to allocate supplier payment.'
-    return { error: message }
+    return {
+      error: getSafePurchaseError(err, 'Failed to allocate supplier payment.'),
+    }
   }
 }
 
@@ -818,6 +956,10 @@ export async function updateProcurementTripStatusAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
+  if (status !== 'PLANNED' && status !== 'IN_PROGRESS' && status !== 'COMPLETED') {
+    return { error: 'Invalid trip status.' }
+  }
+
   try {
     const existingTrip = await db.procurementTrip.findFirst({
       where: { id: tripId, tenantId: context.tenantId },
@@ -987,8 +1129,18 @@ export async function settleTripHamaliAction(
       })
 
       if (!trip) {
-        throw new Error('Procurement trip not found.')
+        throw new PurchaseValidationError('Procurement trip not found.')
       }
+
+      // Lock unpaid hamali expenses to prevent double-settlement under concurrent clicks
+      await tx.$queryRaw`
+        SELECT id FROM "expenses"
+        WHERE tenant_id = ${context.tenantId}
+          AND procurement_trip_id = ${data.tripId}
+          AND category = 'LABOUR'
+          AND amount_due > 0
+        FOR UPDATE
+      `
 
       // Query unpaid hamali labour expenses for this trip
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1013,11 +1165,11 @@ export async function settleTripHamaliAction(
       })
 
       if (!pendingExpenses || pendingExpenses.length === 0) {
-        throw new Error('No pending hamali wages found to settle for this trip.')
+        throw new PurchaseValidationError('No pending hamali wages found to settle for this trip.')
       }
 
       for (const exp of pendingExpenses) {
-        const currentDue = Number(exp.amountDue)
+        const currentDue = Math.round(Number(exp.amountDue) * 100) / 100
         if (currentDue <= 0 || exp.paymentStatus === 'PAID') {
           continue
         }
@@ -1025,12 +1177,13 @@ export async function settleTripHamaliAction(
         let payAmt = currentDue
         // If single expense specified and custom amount provided
         if (data.expenseId && data.amount && data.amount > 0) {
-          if (data.amount > currentDue) {
-            throw new Error(
-              `Payment amount (₹${data.amount.toLocaleString('en-IN')}) exceeds current balance due (₹${currentDue.toLocaleString('en-IN')}).`
+          const roundedInput = Math.round(data.amount * 100) / 100
+          if (roundedInput > currentDue) {
+            throw new PurchaseValidationError(
+              `Payment amount (₹${roundedInput.toLocaleString('en-IN')}) exceeds current balance due (₹${currentDue.toLocaleString('en-IN')}).`
             )
           }
-          payAmt = data.amount
+          payAmt = roundedInput
         }
 
         if (payAmt <= 0) continue
@@ -1139,7 +1292,10 @@ export async function settleTripHamaliAction(
   } catch (err: unknown) {
     console.error('Failed to settle hamali wages:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to settle hamali wages. Please try again.',
+      error: getSafePurchaseError(
+        err,
+        'Failed to settle hamali wages. Please try again.'
+      ),
     }
   }
 }
@@ -1150,7 +1306,7 @@ export async function updatePurchaseBagsAction(
 ): Promise<ActionState> {
   const context = await getTenantContext()
 
-  const purchaseId = (formData.get('purchaseId') as string) || ''
+  const purchaseId = ((formData.get('purchaseId') as string) || '').trim()
   const physicalBagsRaw = formData.get('physicalBags') as string | null
 
   if (!purchaseId) {
@@ -1161,14 +1317,19 @@ export async function updatePurchaseBagsAction(
   if (physicalBagsRaw) {
     try {
       const parsed = JSON.parse(physicalBagsRaw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        parsedBags = parsed
-          .map((b, idx) => ({
-            bagNumber: Number(b.bagNumber) || idx + 1,
-            weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
-            notes: b.notes ? String(b.notes).trim() : null,
-          }))
-          .filter((b) => b.weightKg > 0)
+      if (!Array.isArray(parsed)) {
+        return { error: 'Invalid physical bag data format.' }
+      }
+      if (parsed.length > 0) {
+        const mapped = parsed.map((b, idx) => ({
+          bagNumber: Number(b.bagNumber) || idx + 1,
+          weightKg: Math.round(Number(b.weightKg) * 1000) / 1000,
+          notes: b.notes ? String(b.notes).trim().slice(0, 500) : null,
+        }))
+        if (mapped.some((b) => !Number.isFinite(b.weightKg) || b.weightKg <= 0 || b.weightKg > 500)) {
+          return { error: 'Every physical bag weight must be between 0.001 and 500 kg.' }
+        }
+        parsedBags = mapped
       }
     } catch {
       return { error: 'Invalid physical bag data provided.' }
@@ -1183,24 +1344,72 @@ export async function updatePurchaseBagsAction(
     let tripIdToRevalidate: string | null = null
 
     await db.$transaction(async (tx) => {
+      // Lock the purchase and associated stock lot rows to serialize updates
+      const lockedPurchase = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "purchases"
+        WHERE id = ${purchaseId} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+      if (lockedPurchase.length === 0) {
+        throw new PurchaseValidationError('Purchase record not found.')
+      }
+
       const purchase = await tx.purchase.findFirst({
         where: { id: purchaseId, tenantId: context.tenantId },
         include: { supplier: { select: { name: true } } },
       })
 
       if (!purchase) {
-        throw new Error('Purchase record not found.')
+        throw new PurchaseValidationError('Purchase record not found.')
       }
+
+      await tx.$queryRaw`
+        SELECT id FROM "stocks"
+        WHERE source_purchase_id = ${purchase.id} AND tenant_id = ${context.tenantId}
+        FOR UPDATE
+      `
+
+      const stockLots = await tx.stock.findMany({
+        where: { sourcePurchaseId: purchase.id, tenantId: context.tenantId },
+      })
 
       tripIdToRevalidate = purchase.procurementTripId
 
       // Calculate new bag totals
+      const oldTotalWeightKg = Number(purchase.totalWeightKg)
       const totalWeightKg = Math.round(parsedBags.reduce((acc, b) => acc + b.weightKg, 0) * 1000) / 1000
+      const deltaKg = Math.round((totalWeightKg - oldTotalWeightKg) * 1000) / 1000
       const refWeight = Number(purchase.referenceBagWeightKg) || 43
       const equivalentBags = calculateEquivalentBags(totalWeightKg, refWeight)
       const ratePerBag = Number(purchase.ratePerBag)
       const totalAmount = calculateTotalAmount(equivalentBags, ratePerBag)
-      const amountPaid = Number(purchase.amountPaid)
+      const amountPaid = Math.round(Number(purchase.amountPaid) * 100) / 100
+
+      if (totalAmount < amountPaid) {
+        throw new PurchaseValidationError(
+          `Updated total amount (₹${totalAmount.toLocaleString('en-IN')}) cannot be less than already paid supplier amount (₹${amountPaid.toLocaleString('en-IN')}).`
+        )
+      }
+
+      if (stockLots.length > 1) {
+        throw new PurchaseValidationError(
+          'Cannot re-weigh physical bags after stock from this purchase has been split across multiple storage rooms.'
+        )
+      }
+
+      let newStockKg = totalWeightKg
+      let stockRefWeight = refWeight
+      if (stockLots.length === 1) {
+        const lot = stockLots[0]
+        stockRefWeight = Number(lot.referenceBagWeightKg) || refWeight
+        newStockKg = Math.round((Number(lot.quantityKg) + deltaKg) * 1000) / 1000
+        if (newStockKg < 0) {
+          throw new PurchaseValidationError(
+            'Cannot reduce bag weights below stock already sold, processed, or adjusted.'
+          )
+        }
+      }
+
       const amountDue = Math.max(0, Math.round((totalAmount - amountPaid) * 100) / 100)
       const paymentStatus = amountDue <= 0 ? 'PAID' : amountPaid > 0 ? 'PARTIAL' : 'UNPAID'
 
@@ -1236,14 +1445,16 @@ export async function updatePurchaseBagsAction(
         },
       })
 
-      // 4. Update associated Stock quantity and equivalent bags
-      await tx.stock.updateMany({
-        where: { sourcePurchaseId: purchase.id, tenantId: context.tenantId },
-        data: {
-          quantityKg: totalWeightKg,
-          equivalentBags,
-        },
-      })
+      // 4. Apply exact delta to the linked stock lot without overwriting sold/processed deductions
+      if (stockLots.length === 1) {
+        await tx.stock.update({
+          where: { id: stockLots[0].id },
+          data: {
+            quantityKg: newStockKg,
+            equivalentBags: calculateEquivalentBags(newStockKg, stockRefWeight),
+          },
+        })
+      }
 
       // 5. Audit Log
       await recordAuditLog(
@@ -1285,7 +1496,10 @@ export async function updatePurchaseBagsAction(
   } catch (err: unknown) {
     console.error('Failed to update purchase bags:', err)
     return {
-      error: err instanceof Error ? err.message : 'Failed to update physical bags. Please try again.',
+      error: getSafePurchaseError(
+        err,
+        'Failed to update physical bags. Please try again.'
+      ),
     }
   }
 }

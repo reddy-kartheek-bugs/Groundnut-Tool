@@ -44,8 +44,8 @@ Actual KG is always the source of truth. Equivalent bags must be calculated from
 
 - Varieties Catalog & KG-First: Groundnut varieties (K6, Kadiri-9, TAG-24, G-4, G-5, Dharani, JL-24, TMV-2, Bold, Java) are managed in `/settings/varieties`. Varieties are decoupled from fixed bag weights because the same variety can be packed at 40kg, 42kg, 45kg, etc. Actual KG is the primary metric everywhere, with segregated variety and bag weight breakdowns avoiding misleading single-weight (43kg) conversions.
 - Raw stage (Up to Processing): Each purchase lot preserves its own purchase reference bag weight (e.g. 40kg, 42kg, 43kg, 45kg) as entered when bought. This weight is preserved throughout storage room transfers, stock adjustments, and partial processing deductions (so remaining bags do NOT revert to 43kg).
-- Processed stage (From Processing Onwards): Once processed/milled into kernels, everything is standardized into 50 KG per bag (`PROCESSED_REFERENCE_BAG_WEIGHT_KG`).
-- Sales: Raw groundnut sales default to the source stock lot's reference bag weight or allow editing per line item; processed sales use standard 50kg.
+- Processed stage (From Processing Onwards): Processed kernel outputs standardize into 50 KG per bag (`PROCESSED_REFERENCE_BAG_WEIGHT_KG`); already-processed purchases and processed sales default to 50 KG and allow overriding the reference bag weight per purchase / line item.
+- Sales: Raw groundnut sales default to the source stock lot's reference bag weight or allow editing per line item; processed sales default to 50 KG and allow editing per line item.
 
 Never require manual equivalent-bag entry when it can be derived. Reference weights are configurable by ADMIN.
 
@@ -154,7 +154,7 @@ ADMIN selects the destination for returned stock.
 
 Never automatically choose the destination.
 
-Returned stock value (equivalent bags × sold rate/bag) must be deducted from the Digital Patti, net billable sale total, and customer balance across all linked areas (receivables, reports, dashboard). Excess collected forms customer credit.
+Returned stock value (equivalent bags × sold rate/bag) must be deducted from the Digital Patti, net billable sale total, and customer balance across all linked areas (receivables, reports, dashboard). Invoice `amountDue` stays floored at ₹0 (never negative) and excess collected is displayed explicitly as Customer Credit / Advance for future adjustment.
 
 ## Profit
 

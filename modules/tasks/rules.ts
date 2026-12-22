@@ -19,15 +19,19 @@ export const createTaskSchema = z.object({
     .trim()
     .min(1, 'Task title is required.')
     .max(200, 'Title cannot exceed 200 characters.'),
-  dueDate: z.string().min(1, 'Due date is required.'),
+  dueDate: z
+    .string()
+    .trim()
+    .min(1, 'Due date is required.')
+    .refine((val) => !Number.isNaN(new Date(val).getTime()), 'Please provide a valid due date.'),
   taskType: z.enum(TASK_TYPES, {
     message: 'Please select a valid task type.',
   }).default('OTHER'),
   priority: z.enum(TASK_PRIORITIES, {
     message: 'Priority must be LOW, MEDIUM, or HIGH.',
   }).default('MEDIUM'),
-  description: z.string().trim().optional().nullable(),
-  notes: z.string().trim().optional().nullable(),
+  description: z.string().trim().max(1000).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
   relatedContactId: z.string().trim().optional().nullable(),
   relatedPurchaseId: z.string().trim().optional().nullable(),
   relatedSaleId: z.string().trim().optional().nullable(),

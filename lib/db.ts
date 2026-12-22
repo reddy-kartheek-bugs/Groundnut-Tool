@@ -1,5 +1,16 @@
 import { PrismaClient } from '@prisma/client'
 
+const READ_OPERATIONS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+])
+
 function createPrismaClient() {
   const client = new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['warn'] : ['error'],
@@ -7,7 +18,7 @@ function createPrismaClient() {
 
   return client.$extends({
     query: {
-      $allOperations({ args, query }) {
+      $allOperations({ operation, args, query }) {
         const execute = async (attempt = 1): Promise<unknown> => {
           try {
             return await query(args)
@@ -19,9 +30,10 @@ function createPrismaClient() {
               err?.message?.includes('Closed') ||
               err?.message?.includes("Can't reach database server") ||
               err?.message?.includes('Timed out fetching a new connection')
-            if (isConnectionError && attempt <= 2) {
+            // Only retry idempotent read queries; never blindly replay mutations after partial commits
+            if (READ_OPERATIONS.has(operation) && isConnectionError && attempt <= 2) {
               console.warn(
-                `[Neon DB] Transient connection/pool issue (${err?.code ?? 'timeout'}). Retrying (attempt ${attempt}/2)...`
+                `[Neon DB] Transient connection/pool issue on ${operation} (${err?.code ?? 'timeout'}). Retrying (attempt ${attempt}/2)...`
               )
               await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
               return execute(attempt + 1)
