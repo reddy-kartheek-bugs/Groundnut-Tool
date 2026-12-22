@@ -43,7 +43,7 @@ export default async function DashboardPage() {
   const { t, locale } = await getTranslations()
 
   try {
-    await syncUserAlerts(session.userId)
+    await syncUserAlerts(session.userId, undefined, session.tenantId)
   } catch {
     // Non-blocking sync
   }

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
+import { getTenantContext } from '@/lib/tenant'
 import { getContactById } from '@/modules/contacts/queries'
 import { getPurchases, getFarmerProcurementProfile } from '@/modules/procurement/queries'
 import { getSales } from '@/modules/sales/queries'
@@ -49,11 +50,14 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     notFound()
   }
 
+  const { tenantId } = await getTenantContext()
+
   const [purchases, sales, processings, farmerProfile, purchasePayments, contactTasks, tenant] = await Promise.all([
     getPurchases({ supplierId: id }),
     getSales({ customerId: id }),
     db.processing.findMany({
       where: {
+        tenantId,
         OR: [
           { externalMillContactId: id },
           { externalMillName: { equals: contact.name, mode: 'insensitive' } },
@@ -63,13 +67,17 @@ export default async function ContactDetailPage({ params }: ContactDetailPagePro
     }),
     getFarmerProcurementProfile(id),
     db.purchasePayment.findMany({
-      where: { purchase: { supplierId: id } },
+      where: {
+        tenantId,
+        purchase: { supplierId: id },
+      },
       include: { purchase: { select: { purchaseNumber: true } } },
       orderBy: { paymentDate: 'desc' },
       take: 10,
     }),
     db.task.findMany({
       where: {
+        tenantId,
         relatedContactId: id,
         status: { not: 'DONE' },
       },

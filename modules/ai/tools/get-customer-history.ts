@@ -31,6 +31,7 @@ export const getCustomerHistoryTool: AIToolDefinition<GetCustomerHistoryInput> =
       if (!targetCustomerId && input.search && input.search.trim()) {
         const found = await db.contact.findFirst({
           where: {
+            tenantId: context.tenantId,
             contactType: { in: ['CUSTOMER', 'TRADER'] },
             OR: [
               { name: { contains: input.search.trim(), mode: 'insensitive' } },
@@ -80,8 +81,8 @@ export const getCustomerHistoryTool: AIToolDefinition<GetCustomerHistoryInput> =
       }
 
       // Fetch specific customer contact
-      const contact = await db.contact.findUnique({
-        where: { id: targetCustomerId },
+      const contact = await db.contact.findFirst({
+        where: { id: targetCustomerId, tenantId: context.tenantId },
       })
 
       if (!contact) {
@@ -103,6 +104,7 @@ export const getCustomerHistoryTool: AIToolDefinition<GetCustomerHistoryInput> =
       // Fetch individual sales for detailed transaction ledger
       const sales = await db.sale.findMany({
         where: {
+          tenantId: context.tenantId,
           customerId: targetCustomerId,
           ...(input.dateFrom || input.dateTo
             ? {

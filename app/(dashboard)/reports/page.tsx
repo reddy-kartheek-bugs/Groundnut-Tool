@@ -59,6 +59,7 @@ import {
 } from './components/finance-reports-view'
 import ReportFilters from './report-filters'
 import { requireAdmin } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { getTranslations } from '@/lib/i18n/server'
 
 export const dynamic = 'force-dynamic'
@@ -98,6 +99,7 @@ const statusBadgeStyles: Record<string, string> = {
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   await requireAdmin()
+  const { tenantId } = await getTenantContext()
   const { t, locale } = await getTranslations()
   const dateLocale = locale === 'te' ? 'te-IN' : 'en-IN'
   const params = await searchParams
@@ -109,10 +111,12 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   // Load contacts and storage locations for filter options
   const [contacts, locations] = await Promise.all([
     db.contact.findMany({
+      where: { tenantId },
       select: { id: true, name: true, contactType: true },
       orderBy: { name: 'asc' },
     }),
     db.storageLocation.findMany({
+      where: { tenantId },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     }),

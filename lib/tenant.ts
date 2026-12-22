@@ -150,3 +150,69 @@ export async function requirePlatformAdmin(): Promise<{
     name: user.name,
   }
 }
+
+export interface TenantOwnershipChecks {
+  contactId?: string | null
+  storageLocationId?: string | null
+  procurementTripId?: string | null
+  workerId?: string | null
+  purchaseId?: string | null
+  saleId?: string | null
+  expenseId?: string | null
+}
+
+type TenantCheckClient = Pick<
+  typeof db,
+  'contact' | 'storageLocation' | 'procurementTrip' | 'worker' | 'purchase' | 'sale' | 'expense'
+>
+
+/**
+ * Verifies that any referenced foreign-key IDs belong to the caller's tenant.
+ * Prevents cross-tenant record linking during create, update, or return operations.
+ */
+export async function assertTenantOwnership(
+  tenantId: string,
+  checks: TenantOwnershipChecks,
+  client: TenantCheckClient = db
+): Promise<void> {
+  const tasks: Array<Promise<void>> = []
+
+  const checkOne = async (
+    id: string | null | undefined,
+    label: string,
+    query: (cleanId: string) => Promise<{ id: string } | null>
+  ) => {
+    const trimmed = id?.trim()
+    if (!trimmed) return
+    const found = await query(trimmed)
+    if (!found) {
+      throw new Error(`Selected ${label} was not found in your business workspace.`)
+    }
+  }
+
+  tasks.push(
+    checkOne(checks.contactId, 'contact', (id) =>
+      client.contact.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.storageLocationId, 'storage location', (id) =>
+      client.storageLocation.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.procurementTripId, 'procurement trip', (id) =>
+      client.procurementTrip.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.workerId, 'worker', (id) =>
+      client.worker.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.purchaseId, 'purchase', (id) =>
+      client.purchase.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.saleId, 'sale', (id) =>
+      client.sale.findFirst({ where: { id, tenantId }, select: { id: true } })
+    ),
+    checkOne(checks.expenseId, 'expense', (id) =>
+      client.expense.findFirst({ where: { id, tenantId }, select: { id: true } })
+    )
+  )
+
+  await Promise.all(tasks)
+}

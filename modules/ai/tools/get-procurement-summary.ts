@@ -27,7 +27,7 @@ export const getProcurementSummaryTool: AIToolDefinition<GetProcurementSummaryIn
     try {
       // 1. Single Trip Detail Analysis
       if (input.tripId) {
-        const detail = await getProcurementTripCostAnalysis(input.tripId)
+        const detail = await getProcurementTripCostAnalysis(input.tripId, context.tenantId)
         if (!detail) {
           return {
             success: true,
@@ -116,6 +116,7 @@ export const getProcurementSummaryTool: AIToolDefinition<GetProcurementSummaryIn
       if (input.supplierId) {
         const tripsWithSupplier = await db.procurementTrip.findMany({
           where: {
+            tenantId: context.tenantId,
             purchases: {
               some: { supplierId: input.supplierId },
             },

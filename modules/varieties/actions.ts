@@ -145,12 +145,12 @@ export async function updateVarietyAction(
       return { error: 'Variety name must be at least 2 characters.' }
     }
 
-    const existing = await db.variety.findUnique({
-      where: { id },
+    const existing = await db.variety.findFirst({
+      where: { id, tenantId: context.tenantId },
     })
 
     if (!existing) {
-      return { error: 'Variety not found.' }
+      return { error: 'Variety not found in your business.' }
     }
 
     // Check duplicate name on another record
@@ -174,7 +174,7 @@ export async function updateVarietyAction(
     }
 
     const updated = await db.variety.update({
-      where: { id },
+      where: { id: existing.id, tenantId: context.tenantId },
       data: {
         name,
         code,
@@ -230,13 +230,21 @@ export async function setDefaultVarietyAction(varietyId: string): Promise<{ succ
   try {
     const context = await requireTenantAdmin()
 
+    const existing = await db.variety.findFirst({
+      where: { id: varietyId, tenantId: context.tenantId },
+      select: { id: true },
+    })
+    if (!existing) {
+      return { error: 'Variety not found in your business.' }
+    }
+
     await db.$transaction([
       db.variety.updateMany({
         where: { tenantId: context.tenantId, isDefault: true },
         data: { isDefault: false },
       }),
-      db.variety.update({
-        where: { id: varietyId },
+      db.variety.updateMany({
+        where: { id: varietyId, tenantId: context.tenantId },
         data: { isDefault: true, isActive: true },
       }),
     ])
@@ -255,12 +263,15 @@ export async function toggleVarietyStatusAction(
   isActive: boolean
 ): Promise<{ success?: boolean; error?: string }> {
   try {
-    await requireTenantAdmin()
+    const context = await requireTenantAdmin()
 
-    await db.variety.update({
-      where: { id: varietyId },
+    const result = await db.variety.updateMany({
+      where: { id: varietyId, tenantId: context.tenantId },
       data: { isActive },
     })
+    if (result.count === 0) {
+      return { error: 'Variety not found in your business.' }
+    }
 
     revalidatePath('/settings/varieties')
     revalidatePath('/purchases/new')

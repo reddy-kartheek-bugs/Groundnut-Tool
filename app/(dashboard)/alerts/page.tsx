@@ -10,7 +10,7 @@ export default async function AlertsPage() {
 
   // Ensure current alerts are synchronized before rendering
   try {
-    await syncUserAlerts(session.userId)
+    await syncUserAlerts(session.userId, undefined, session.tenantId)
   } catch (err) {
     console.error('[Alerts Page] Synchronization error:', err)
   }

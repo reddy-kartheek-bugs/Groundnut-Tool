@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { Priority, TaskStatus, TaskType } from '@prisma/client'
 import { createTaskSchema, updateTaskSchema } from './rules'
@@ -136,6 +136,13 @@ export async function createTaskAction(
   } = parsed.data
 
   try {
+    await assertTenantOwnership(context.tenantId, {
+      contactId: relatedContactId,
+      purchaseId: relatedPurchaseId,
+      saleId: relatedSaleId,
+      expenseId: relatedExpenseId,
+    })
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const created = await (db as any).task.create({
       data: {
@@ -171,7 +178,10 @@ export async function createTaskAction(
   } catch (err) {
     console.error('Failed to create task:', err)
     return {
-      error: 'Failed to create task. Please verify that related records exist and try again.',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Failed to create task. Please verify that related records exist and try again.',
     }
   }
 
@@ -234,6 +244,12 @@ export async function updateTaskAction(
       return { error: 'Task not found.' }
     }
 
+    await assertTenantOwnership(context.tenantId, {
+      contactId: relatedContactId,
+      purchaseId: relatedPurchaseId,
+      saleId: relatedSaleId,
+    })
+
     await db.task.updateMany({
       where: { id: taskId, tenantId: context.tenantId },
       data: {
@@ -272,7 +288,7 @@ export async function updateTaskAction(
     })
   } catch (err) {
     console.error('Failed to update task:', err)
-    return { error: 'Failed to update task. Please try again.' }
+    return { error: err instanceof Error ? err.message : 'Failed to update task. Please try again.' }
   }
 
   revalidatePath('/')

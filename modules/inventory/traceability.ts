@@ -1,3 +1,4 @@
+import { getTenantContext } from '@/lib/tenant'
 import { db } from '@/lib/db'
 import {
   MillType,
@@ -302,10 +303,12 @@ export interface AllStockTraceabilitySummary {
  * Processing Runs, Outputs, Processed Lots, and Customer Sales.
  */
 export async function getPurchaseStockTraceability(
-  purchaseId: string
+  purchaseId: string,
+  overrideTenantId?: string
 ): Promise<PurchaseStockTraceability | null> {
-  const purchase = await db.purchase.findUnique({
-    where: { id: purchaseId },
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+  const purchase = await db.purchase.findFirst({
+    where: { id: purchaseId, tenantId },
     include: {
       supplier: true,
       broker: true,
@@ -782,10 +785,12 @@ export async function getPurchaseStockTraceability(
  * Forwards: Stock Lot -> Godown Transfers -> Milling Input or Customer Sales
  */
 export async function getStockLotTraceability(
-  stockId: string
+  stockId: string,
+  overrideTenantId?: string
 ): Promise<StockLotTraceability | null> {
-  const stock = await db.stock.findUnique({
-    where: { id: stockId },
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+  const stock = await db.stock.findFirst({
+    where: { id: stockId, tenantId },
     include: {
       storageLocation: true,
       sourcePurchase: {
@@ -1138,8 +1143,9 @@ export async function getAllStockTraceabilitySummary(options?: {
     ]
   }
 
+  const { tenantId } = await getTenantContext()
   const stocks = await db.stock.findMany({
-    where,
+    where: { ...where, tenantId },
     include: {
       storageLocation: { select: { name: true } },
       sourcePurchase: {

@@ -13,7 +13,13 @@ async function main() {
   })
 
   if (!existingUser) {
-    const passwordHash = await bcrypt.hash('admin123', 10)
+    const seedPassword = process.env.SEED_ADMIN_PASSWORD
+    if (!seedPassword || seedPassword.length < 12) {
+      throw new Error(
+        'SEED_ADMIN_PASSWORD environment variable (min 12 characters) is required to seed an admin user.'
+      )
+    }
+    const passwordHash = await bcrypt.hash(seedPassword, 10)
     const user = await prisma.user.create({
       data: {
         email: adminEmail,

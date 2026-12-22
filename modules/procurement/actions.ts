@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
@@ -140,6 +140,12 @@ export async function createPurchaseAction(
       return { error: 'Selected supplier was not found.' }
     }
 
+    await assertTenantOwnership(context.tenantId, {
+      contactId: data.sourceType === 'BROKER' ? data.brokerId : null,
+      storageLocationId: data.storageLocationId,
+      procurementTripId: data.procurementTripId,
+    })
+
     const resolvedVillage = data.village?.trim() || supplier.location?.trim() || null
     const resolvedQuality = data.quality || (data.stockState === 'PROCESSED' ? 'Standard' : null)
     const resolvedSizeGrade = data.sizeGrade || (data.stockState === 'PROCESSED' ? 'Grade A' : null)
@@ -255,6 +261,7 @@ export async function createPurchaseAction(
         })
 
         await recordAuditLog({
+          tenantId: context.tenantId,
           action: 'PAYMENT_CREATED',
           entityType: 'PAYMENT',
           entityId: payment.id,
@@ -289,6 +296,7 @@ export async function createPurchaseAction(
 
       // 5. Audit Log for Purchase Creation
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'CREATE',
         entityType: 'PURCHASE',
         entityId: purchase.id,
@@ -316,7 +324,7 @@ export async function createPurchaseAction(
   } catch (err) {
     console.error('Failed to create purchase:', err)
     return {
-      error: 'Failed to record purchase. Please verify details and try again.',
+      error: err instanceof Error ? err.message : 'Failed to record purchase. Please verify details and try again.',
     }
   }
 
@@ -416,6 +424,7 @@ export async function recordPurchasePaymentAction(
       if (newStatus === 'PAID') {
         await tx.task.updateMany({
           where: {
+            tenantId: context.tenantId,
             relatedPurchaseId: purchaseId,
             taskType: 'PAY_SUPPLIER',
             status: 'PENDING',
@@ -427,6 +436,7 @@ export async function recordPurchasePaymentAction(
       } else {
         await tx.task.updateMany({
           where: {
+            tenantId: context.tenantId,
             relatedPurchaseId: purchaseId,
             taskType: 'PAY_SUPPLIER',
             status: 'PENDING',
@@ -438,6 +448,7 @@ export async function recordPurchasePaymentAction(
       }
 
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'PAYMENT_CREATED',
         entityType: 'PAYMENT',
         entityId: purchaseId,
@@ -697,6 +708,7 @@ export async function createProcurementTripAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'CREATE',
       entityType: 'PROCUREMENT_TRIP',
       entityId: trip.id,
@@ -756,7 +768,7 @@ export async function updateProcurementTripAction(
     }
 
     const trip = await db.procurementTrip.update({
-      where: { id: validated.data.tripId },
+      where: { id: validated.data.tripId, tenantId: context.tenantId },
       data: {
         tripDate: new Date(validated.data.tripDate),
         village: validated.data.village.trim(),
@@ -770,6 +782,7 @@ export async function updateProcurementTripAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'UPDATE',
       entityType: 'PROCUREMENT_TRIP',
       entityId: trip.id,
@@ -815,11 +828,12 @@ export async function updateProcurementTripStatusAction(
     }
 
     await db.procurementTrip.update({
-      where: { id: tripId },
+      where: { id: tripId, tenantId: context.tenantId },
       data: { status },
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'STATUS_CHANGED',
       entityType: 'PROCUREMENT_TRIP',
       entityId: tripId,
@@ -1194,7 +1208,7 @@ export async function updatePurchaseBagsAction(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const bagDelegate = (tx as any).physicalBag
       await bagDelegate.deleteMany({
-        where: { purchaseId: purchase.id },
+        where: { purchaseId: purchase.id, tenantId: context.tenantId },
       })
 
       // 2. Create new physical bags

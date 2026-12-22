@@ -521,6 +521,7 @@ export async function getVillagesProcurementSummary(options?: {
 
   // Aggregate procurement trips & attributable operating costs by village
   const trips = await db.procurementTrip.findMany({
+    where: { tenantId: context.tenantId },
     include: {
       expenses: {
         select: { amount: true },

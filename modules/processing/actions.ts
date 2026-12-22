@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   calculateEquivalentBags,
@@ -149,6 +149,7 @@ export async function createProcessingRunAction(
     createdId = run.id
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'PROCESSING_CREATED',
       entityType: 'PROCESSING',
       entityId: run.id,
@@ -220,6 +221,10 @@ export async function addProcessingOutputAction(
   const equivalentBags = calculateEquivalentBags(data.quantityKg, PROCESSED_REFERENCE_BAG_WEIGHT_KG)
 
   try {
+    await assertTenantOwnership(context.tenantId, {
+      storageLocationId: data.storageLocationId,
+    })
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const createData: any = {
       tenantId: context.tenantId,
@@ -242,6 +247,7 @@ export async function addProcessingOutputAction(
     })
 
     await recordAuditLog({
+      tenantId: context.tenantId,
       action: 'PROCESSING_UPDATED',
       entityType: 'PROCESSING',
       entityId: data.processingId,
@@ -258,7 +264,7 @@ export async function addProcessingOutputAction(
   } catch (err) {
     console.error('Failed to add processing output:', err)
     return {
-      error: 'Failed to record processing output. Please try again.',
+      error: err instanceof Error ? err.message : 'Failed to record processing output. Please try again.',
     }
   }
 
@@ -455,6 +461,7 @@ export async function completeProcessingRunAction(
       }
 
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'STATUS_CHANGED',
         entityType: 'PROCESSING',
         entityId: processingId,

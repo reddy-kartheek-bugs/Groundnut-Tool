@@ -52,14 +52,15 @@ export async function getTasks(options?: {
   status?: string
   search?: string
   limit?: number
+  tenantId?: string
 }): Promise<TaskItem[]> {
-  const context = await getTenantContext()
+  const tenantId = options?.tenantId || (await getTenantContext()).tenantId
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
   const where: Prisma.TaskWhereInput = {
-    tenantId: context.tenantId,
+    tenantId,
   }
 
   // View-based filtering

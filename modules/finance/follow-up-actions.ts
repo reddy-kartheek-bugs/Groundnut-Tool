@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import {
   createFollowUpTaskSchema,
   updateFollowUpDateSchema,
@@ -167,6 +167,13 @@ export async function createFollowUpTaskAction(
   try {
     const taskDueDate = new Date(dueDate)
 
+    await assertTenantOwnership(context.tenantId, {
+      contactId: relatedContactId,
+      saleId: relatedSaleId,
+      purchaseId: relatedPurchaseId,
+      expenseId: relatedExpenseId,
+    })
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const task = await (db as any).task.create({
       data: {
@@ -222,6 +229,6 @@ export async function createFollowUpTaskAction(
     return { success: true, taskId: task.id }
   } catch (err) {
     console.error('Failed to create follow-up task:', err)
-    return { error: 'Failed to create follow-up task. Please try again.' }
+    return { error: err instanceof Error ? err.message : 'Failed to create follow-up task. Please try again.' }
   }
 }

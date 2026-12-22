@@ -121,6 +121,7 @@ export const getPaymentHistoryTool: AIToolDefinition<GetPaymentHistoryInput> = {
           where: {
             ...(dateFilter ? { paymentDate: dateFilter } : {}),
             ...(methodFilter ? { paymentMethod: methodFilter as PaymentMethod } : {}),
+            expense: { tenantId: context.tenantId },
             ...(input.partyId ? { expenseId: input.partyId } : {}),
           },
           include: {
@@ -165,6 +166,7 @@ export const getPaymentHistoryTool: AIToolDefinition<GetPaymentHistoryInput> = {
           where: {
             ...(dateFilter ? { paymentDate: dateFilter } : {}),
             ...(methodFilter ? { paymentMethod: methodFilter as PaymentMethod } : {}),
+            worker: { tenantId: context.tenantId },
             ...(input.partyId ? { workerId: input.partyId } : {}),
           },
           include: {

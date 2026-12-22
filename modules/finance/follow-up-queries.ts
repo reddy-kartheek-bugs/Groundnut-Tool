@@ -172,14 +172,15 @@ export async function getCustomerFollowUps(options?: {
   search?: string
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
+  tenantId?: string
 }): Promise<CustomerFollowUpItem[]> {
-  const context = await getTenantContext()
+  const tenantId = options?.tenantId || (await getTenantContext()).tenantId
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // Fetch all customers that have sales
   const customers = await db.contact.findMany({
     where: {
-      tenantId: context.tenantId,
+      tenantId,
       sales: {
         some: {},
       },
@@ -362,14 +363,15 @@ export async function getSupplierFollowUps(options?: {
   search?: string
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
+  tenantId?: string
 }): Promise<SupplierFollowUpItem[]> {
-  const context = await getTenantContext()
+  const tenantId = options?.tenantId || (await getTenantContext()).tenantId
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // Fetch all suppliers that have purchases
   const suppliers = await db.contact.findMany({
     where: {
-      tenantId: context.tenantId,
+      tenantId,
       suppliedPurchases: {
         some: {},
       },
@@ -548,15 +550,16 @@ export async function getExpenseFollowUps(options?: {
   search?: string
   dueStatus?: DueDateStatus | 'ALL'
   dueSoonDays?: number
+  tenantId?: string
 }): Promise<ExpenseFollowUpItem[]> {
-  const context = await getTenantContext()
+  const tenantId = options?.tenantId || (await getTenantContext()).tenantId
   const dueSoonDays = options?.dueSoonDays ?? DEFAULT_DUE_SOON_DAYS
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseDelegate = (db as any).expense
   const expenses = await expenseDelegate.findMany({
     where: {
-      tenantId: context.tenantId,
+      tenantId,
       amountDue: { gt: 0 },
       ...(options?.search && options.search.trim() !== ''
         ? {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAuth } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { db } from '@/lib/db'
 import { recordAuditLog } from '@/modules/audit/service'
 import { syncUserAlerts } from './engine'
@@ -54,8 +55,8 @@ export async function markAllAlertsAsReadAction() {
 }
 
 export async function syncAlertsAction() {
-  const session = await requireAuth()
-  const result = await syncUserAlerts(session.userId)
+  const context = await getTenantContext()
+  const result = await syncUserAlerts(context.userId, undefined, context.tenantId)
   revalidatePath('/alerts')
   return { success: true, ...result }
 }

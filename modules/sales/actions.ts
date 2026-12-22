@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getTenantContext, requireTenantAdmin } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext, requireTenantAdmin } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import {
   createSaleSchema,
@@ -232,6 +232,12 @@ export async function createSaleAction(
 
       // 3. Insert SaleItem records
       for (const item of processedItems) {
+        await assertTenantOwnership(
+          context.tenantId,
+          { storageLocationId: item.storageLocationId },
+          tx
+        )
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (tx as any).saleItem.create({
           data: {
@@ -266,6 +272,7 @@ export async function createSaleAction(
         })
 
         await recordAuditLog({
+          tenantId: context.tenantId,
           action: 'PAYMENT_CREATED',
           entityType: 'PAYMENT',
           entityId: payment.id,
@@ -302,6 +309,7 @@ export async function createSaleAction(
 
       // 6. Audit log for Sale creation
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'CREATE',
         entityType: 'SALE',
         entityId: sale.id,
@@ -451,6 +459,7 @@ export async function recordSalePaymentAction(
         }
 
         await recordAuditLog({
+          tenantId: context.tenantId,
           action: 'PAYMENT_CREATED',
           entityType: 'PAYMENT',
           entityId: data.saleId,
@@ -567,6 +576,12 @@ export async function recordSalesReturnAction(
       const deductedAmount = calculateSaleItemAmount(returnedBags, ratePerBag)
 
       // Find or create stock lot in ADMIN-selected storage room
+      await assertTenantOwnership(
+        context.tenantId,
+        { storageLocationId: data.destinationLocationId },
+        tx
+      )
+
       const existingStock = await tx.stock.findFirst({
         where: {
           tenantId: context.tenantId,
@@ -653,6 +668,7 @@ export async function recordSalesReturnAction(
       })
 
       await recordAuditLog({
+        tenantId: context.tenantId,
         action: 'STOCK_MOVEMENT',
         entityType: 'STOCK',
         entityId: sale.id,
@@ -721,6 +737,8 @@ export async function allocateCustomerPaymentAction(
 
   try {
     await db.$transaction(async (tx) => {
+      await assertTenantOwnership(context.tenantId, { contactId: customerId }, tx)
+
       if (manualAllocations && manualAllocations.length > 0) {
         // ADMIN manual override allocation
         const totalManual = manualAllocations.reduce((sum, a) => sum + Number(a.amount || 0), 0)

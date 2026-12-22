@@ -1,3 +1,4 @@
+import { getTenantContext } from '@/lib/tenant'
 import { db } from '@/lib/db'
 import { Prisma, PaymentStatus } from '@prisma/client'
 
@@ -213,10 +214,12 @@ function categorizeExpense(
  * Fetch and calculate complete Procurement Trip Cost Analysis
  */
 export async function getProcurementTripCostAnalysis(
-  tripId: string
+  tripId: string,
+  overrideTenantId?: string
 ): Promise<ProcurementTripCostAnalysisData | null> {
-  const trip = await db.procurementTrip.findUnique({
-    where: { id: tripId },
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+  const trip = await db.procurementTrip.findFirst({
+    where: { id: tripId, tenantId },
     include: {
       purchases: {
         include: {
@@ -349,7 +352,7 @@ export async function getProcurementTripCostAnalysis(
 
   const workers = workerIds.length > 0
     ? await db.worker.findMany({
-        where: { id: { in: workerIds } },
+        where: { id: { in: workerIds }, tenantId },
         select: { id: true, name: true, phone: true },
       })
     : []
@@ -669,8 +672,9 @@ export async function getProcurementTripsList(
   }
 
   // Load trips with purchases and expenses
+  const { tenantId } = await getTenantContext()
   const allMatchingTrips = await db.procurementTrip.findMany({
-    where,
+    where: { ...where, tenantId },
     include: {
       purchases: {
         select: {

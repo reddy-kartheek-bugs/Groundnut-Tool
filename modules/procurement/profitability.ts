@@ -1,3 +1,4 @@
+import { getTenantContext } from '@/lib/tenant'
 import { db } from '@/lib/db'
 import {
   MillType,
@@ -208,10 +209,12 @@ export interface PurchaseProfitabilityData {
  * Single source of truth consumed by Purchase Detail Page, Profitability Tab, and Reports.
  */
 export async function getPurchaseProfitability(
-  purchaseId: string
+  purchaseId: string,
+  overrideTenantId?: string
 ): Promise<PurchaseProfitabilityData | null> {
-  const purchase = await db.purchase.findUnique({
-    where: { id: purchaseId },
+  const tenantId = overrideTenantId || (await getTenantContext()).tenantId
+  const purchase = await db.purchase.findFirst({
+    where: { id: purchaseId, tenantId },
     include: {
       supplier: true,
       broker: true,
@@ -273,7 +276,7 @@ export async function getPurchaseProfitability(
 
   // Fetch current market prices for unsold inventory valuation
   const now = new Date()
-  const marketPrices: MarketPriceItem[] = await getMarketPrices(200)
+  const marketPrices: MarketPriceItem[] = await getMarketPrices(200, tenantId)
 
   // 1. Purchase Summary
   const purchaseCost = Number(purchase.totalAmount)
@@ -876,15 +879,16 @@ export async function getPurchaseProfitabilityReport(filters: {
     where.stockState = filters.stockState
   }
 
+  const { tenantId } = await getTenantContext()
   const purchases = await db.purchase.findMany({
-    where,
+    where: { ...where, tenantId },
     select: { id: true },
     orderBy: { purchaseDate: 'desc' },
   })
 
   const results: PurchaseProfitabilityData[] = []
   for (const p of purchases) {
-    const prof = await getPurchaseProfitability(p.id)
+    const prof = await getPurchaseProfitability(p.id, tenantId)
     if (prof) {
       if (!filters.status || filters.status === 'ALL' || prof.profitability.status === filters.status) {
         results.push(prof)

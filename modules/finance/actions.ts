@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
-import { getTenantContext } from '@/lib/tenant'
+import { assertTenantOwnership, getTenantContext } from '@/lib/tenant'
 import { recordAuditLog } from '@/modules/audit/service'
 import { createExpenseSchema, recordExpensePaymentSchema } from './rules'
 
@@ -58,6 +58,15 @@ export async function createExpenseAction(
     let createdExpenseId = ''
 
     await db.$transaction(async (tx) => {
+      await assertTenantOwnership(
+        context.tenantId,
+        {
+          procurementTripId: data.procurementTripId,
+          workerId: data.workerId,
+        },
+        tx
+      )
+
       const expense = await tx.expense.create({
         data: {
           tenantId: context.tenantId,
@@ -135,7 +144,7 @@ export async function createExpenseAction(
   } catch (err) {
     console.error('Failed to create expense:', err)
     return {
-      error: 'Failed to record expense. Please try again.',
+      error: err instanceof Error ? err.message : 'Failed to record expense. Please try again.',
     }
   }
 }

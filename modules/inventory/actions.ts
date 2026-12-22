@@ -125,6 +125,7 @@ export async function recordStockMovementAction(
       const decrementResult = await tx.stock.updateMany({
         where: {
           id: sourceStock.id,
+          tenantId: context.tenantId,
           quantityKg: { gte: quantityKg },
         },
         data: {
@@ -152,6 +153,7 @@ export async function recordStockMovementAction(
       // Find or create matching stock row at destination
       const destExisting = await tx.stock.findFirst({
         where: {
+          tenantId: context.tenantId,
           storageLocationId: destinationLocationId,
           variety: sourceStock.variety,
           quality: sourceStock.quality,
@@ -291,6 +293,7 @@ export async function adjustStockAction(
         const res = await tx.stock.updateMany({
           where: {
             id: stock.id,
+            tenantId: context.tenantId,
             quantityKg: { gte: quantityKg },
           },
           data: {

@@ -1,5 +1,13 @@
+import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { syncAllAlerts } from '@/modules/alerts/engine'
+
+function verifyBearerToken(provided: string | undefined, expected: string): boolean {
+  if (!provided) return false
+  const a = createHash('sha256').update(provided).digest()
+  const b = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(a, b)
+}
 
 export async function GET(request: NextRequest) {
   // Enforce fail-closed CRON_SECRET authorization
@@ -15,10 +23,9 @@ export async function GET(request: NextRequest) {
 
   if (cronSecret) {
     const authHeader = request.headers.get('authorization')
-    const querySecret = request.nextUrl.searchParams.get('secret')
-    const provided = authHeader ? authHeader.replace(/^Bearer\s+/i, '') : querySecret
+    const provided = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
 
-    if (!provided || provided !== cronSecret) {
+    if (!verifyBearerToken(provided, cronSecret)) {
       return NextResponse.json({ error: 'Unauthorized: Invalid or missing cron secret.' }, { status: 401 })
     }
   }

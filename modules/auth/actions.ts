@@ -51,18 +51,54 @@ export async function loginAction(prevState: AuthState | null, formData: FormDat
   }
   const rateLimitKey = `${clientIp}:${email.toLowerCase()}`
 
-  // 1. Enforce rate limiting against repeated brute force attempts
+  // 1. Enforce per-IP + email rate limiting (both in-memory and shared via DB AuditLog)
+  const windowMs = 15 * 60 * 1000
+  const windowStart = new Date(Date.now() - windowMs)
   const rateCheck = checkRateLimit(rateLimitKey)
-  if (!rateCheck.allowed) {
-    await recordAuditLog({
-      actor: { name: email, email },
+
+  // Reset shared failure count at the most recent successful LOGIN within the 15-min window
+  const lastSuccess = await db.auditLog.findFirst({
+    where: {
+      action: 'LOGIN',
+      actorEmail: { equals: email, mode: 'insensitive' },
+      createdAt: { gte: windowStart },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  })
+  const cutoff =
+    lastSuccess?.createdAt && lastSuccess.createdAt > windowStart
+      ? lastSuccess.createdAt
+      : windowStart
+
+  const recentEmailFailures = await db.auditLog.findMany({
+    where: {
       action: 'LOGIN_FAILED',
-      entityType: 'AUTH',
-      description: `Login attempt blocked by rate limit for ${email}`,
-      metadata: { clientIp, reason: 'RATE_LIMITED' },
-    })
+      actorEmail: { equals: email, mode: 'insensitive' },
+      createdAt: { gte: cutoff },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    select: { createdAt: true, metadata: true },
+  })
+
+  // Scope shared count by clientIp so attackers from other IPs cannot lock out a user globally
+  const sameIpFailures = recentEmailFailures.filter((entry) => {
+    const meta = entry.metadata as { clientIp?: unknown } | null
+    return meta?.clientIp === clientIp
+  })
+
+  if (!rateCheck.allowed || sameIpFailures.length >= 5) {
+    let retryAfterSec = rateCheck.retryAfterSec
+    if (!retryAfterSec && sameIpFailures.length >= 5) {
+      const oldestBlocking = sameIpFailures[4]
+      retryAfterSec = Math.max(
+        1,
+        Math.ceil((oldestBlocking.createdAt.getTime() + windowMs - Date.now()) / 1000)
+      )
+    }
     return {
-      error: `Too many failed login attempts. Please try again in ${rateCheck.retryAfterSec || 900} seconds.`,
+      error: `Too many failed login attempts. Please try again in ${retryAfterSec || 900} seconds.`,
     }
   }
 

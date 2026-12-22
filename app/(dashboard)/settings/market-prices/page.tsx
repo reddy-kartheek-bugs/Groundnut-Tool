@@ -1,4 +1,5 @@
 import { requireAdmin } from '@/lib/auth'
+import { getTenantContext } from '@/lib/tenant'
 import { getTranslations } from '@/lib/i18n/server'
 import { db } from '@/lib/db'
 import {
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function SettingsMarketPricesPage() {
   await requireAdmin()
+  const { tenantId } = await getTenantContext()
   const { locale } = await getTranslations()
   const isTelugu = locale === 'te'
 
@@ -20,6 +22,7 @@ export default async function SettingsMarketPricesPage() {
     getMarketPriceHistory({ limit: 100 }),
     getInventoryValuation(),
     db.stock.findMany({
+      where: { tenantId },
       select: { variety: true },
       distinct: ['variety'],
     }),

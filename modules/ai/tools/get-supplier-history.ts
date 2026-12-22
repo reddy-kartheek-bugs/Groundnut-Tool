@@ -30,6 +30,7 @@ export const getSupplierHistoryTool: AIToolDefinition<GetSupplierHistoryInput> =
       if (!targetSupplierId && input.search && input.search.trim()) {
         const found = await db.contact.findFirst({
           where: {
+            tenantId: context.tenantId,
             contactType: { in: ['FARMER', 'BROKER', 'TRADER'] },
             OR: [
               { name: { contains: input.search.trim(), mode: 'insensitive' } },

@@ -22,16 +22,16 @@ export interface AlertCandidate {
 }
 
 /**
- * Gathers all raw candidate business alerts from the authoritative business models.
+ * Gathers all raw candidate business alerts for a specific tenant.
  * Strictly reuses existing follow-up queries, task queries, processing, and stock states.
  */
-export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
+export async function detectAlertCandidates(tenantId: string): Promise<AlertCandidate[]> {
   const candidates: AlertCandidate[] = []
   const todayStr = new Date().toISOString().split('T')[0]
 
   // 1. CUSTOMER PAYMENT ALERTS (Authoritative follow-up query)
   try {
-    const customerFollowUps = await getCustomerFollowUps()
+    const customerFollowUps = await getCustomerFollowUps({ tenantId })
     for (const cust of customerFollowUps) {
       if (cust.totalOutstanding <= 0) continue
 
@@ -71,7 +71,7 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
 
   // 2. SUPPLIER PAYMENT ALERTS (Authoritative follow-up query)
   try {
-    const supplierFollowUps = await getSupplierFollowUps()
+    const supplierFollowUps = await getSupplierFollowUps({ tenantId })
     for (const supp of supplierFollowUps) {
       if (supp.totalOutstanding <= 0) continue
 
@@ -112,7 +112,7 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
   // 3. EXPENSE PAYMENT ALERTS (Authoritative follow-up query)
   // Per Rule 6: Expense incurred != paid. Alert strictly states the outstanding amount.
   try {
-    const expenseFollowUps = await getExpenseFollowUps()
+    const expenseFollowUps = await getExpenseFollowUps({ tenantId })
     for (const exp of expenseFollowUps) {
       if (exp.amountOutstanding <= 0) continue
 
@@ -152,7 +152,7 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
 
   // 4. TASK ALERTS (Authoritative tasks query)
   try {
-    const tasks = await getTasks({ status: 'PENDING' })
+    const tasks = await getTasks({ status: 'PENDING', tenantId })
     for (const task of tasks) {
       const taskDueDateStr = task.dueDate.toISOString().split('T')[0]
 
@@ -186,10 +186,11 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
     console.error('[Alert Engine] Error checking tasks:', error)
   }
 
-  // 5. PROCESSING ALERTS (Authoritative processing runs)
+  // 5. PROCESSING ALERTS (Authoritative processing runs scoped to tenant)
   try {
     const plannedRuns = await db.processing.findMany({
       where: {
+        tenantId,
         status: { in: ['PLANNED', 'IN_PROGRESS'] },
       },
       select: {
@@ -220,15 +221,16 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
     console.error('[Alert Engine] Error checking processing runs:', error)
   }
 
-  // 6. STOCK ALERTS (Only if configured in SystemSetting per Rule 8)
+  // 6. STOCK ALERTS (Only if configured on Tenant per Rule 8)
   try {
-    const lowStockSetting = await db.systemSetting.findUnique({
-      where: { key: 'LOW_STOCK_THRESHOLD_BAGS' },
+    const tenantConfig = await db.tenant.findUnique({
+      where: { id: tenantId },
+      select: { lowStockThresholdBags: true },
     })
 
-    if (lowStockSetting && Number(lowStockSetting.value) > 0) {
-      const thresholdBags = Number(lowStockSetting.value)
-      const locations = await getStorageLocations()
+    const thresholdBags = tenantConfig?.lowStockThresholdBags ?? 0
+    if (thresholdBags > 0) {
+      const locations = await getStorageLocations(tenantId)
 
       for (const loc of locations) {
         const totalBags = (loc.rawBags || 0) + (loc.processedBags || 0)
@@ -263,7 +265,8 @@ export async function detectAlertCandidates(): Promise<AlertCandidate[]> {
  */
 export async function syncUserAlerts(
   userId: string,
-  precalculatedCandidates?: AlertCandidate[]
+  precalculatedCandidates?: AlertCandidate[],
+  overrideTenantId?: string
 ): Promise<{ created: number; skipped: number }> {
   const user = await db.user.findUnique({
     where: { id: userId },
@@ -275,9 +278,18 @@ export async function syncUserAlerts(
   }
 
   const member = await db.tenantMember.findFirst({
-    where: { userId, status: 'ACTIVE' },
-    select: { tenantId: true },
+    where: {
+      userId,
+      status: 'ACTIVE',
+      ...(overrideTenantId ? { tenantId: overrideTenantId } : {}),
+      tenant: { status: 'ACTIVE' },
+    },
+    select: { tenantId: true, role: true },
   })
+
+  if (!member) {
+    return { created: 0, skipped: 0 }
+  }
 
   const pref = await db.notificationPreference.findUnique({
     where: { userId },
@@ -291,14 +303,15 @@ export async function syncUserAlerts(
   const businessEnabled = pref ? pref.businessEnabled : true
   const pushEnabled = pref ? pref.pushEnabled : true
 
-  const candidates = precalculatedCandidates ?? (await detectAlertCandidates())
+  const candidates =
+    precalculatedCandidates ?? (await detectAlertCandidates(member.tenantId))
 
   let created = 0
   let skipped = 0
 
   for (const candidate of candidates) {
-    // 1. Role Authorization check
-    if (candidate.adminOnly && user.role !== 'ADMIN') {
+    // 1. Role Authorization check using authoritative tenant membership role
+    if (candidate.adminOnly && member.role !== 'ADMIN') {
       skipped++
       continue
     }
@@ -344,7 +357,7 @@ export async function syncUserAlerts(
     try {
       await db.businessAlert.create({
         data: {
-          tenantId: member?.tenantId ?? null,
+          tenantId: member.tenantId,
           userId,
           category: candidate.category,
           priority: candidate.priority,
@@ -385,23 +398,45 @@ export async function syncUserAlerts(
 }
 
 /**
- * System-wide alert synchronization across all active users.
- * Optimized to detect candidates once and filter per-user.
+ * System-wide alert synchronization strictly isolated per active tenant.
+ * Evaluates candidates once per tenant and dispatches only to that tenant's active members.
  */
-export async function syncAllAlerts(): Promise<{ usersProcessed: number; alertsCreated: number }> {
-  const [users, candidates] = await Promise.all([
-    db.user.findMany({
-      where: { isActive: true },
-      select: { id: true },
-    }),
-    detectAlertCandidates(),
-  ])
+export async function syncAllAlerts(): Promise<{
+  tenantsProcessed: number
+  usersProcessed: number
+  alertsCreated: number
+}> {
+  const tenants = await db.tenant.findMany({
+    where: { status: 'ACTIVE' },
+    select: {
+      id: true,
+      members: {
+        where: {
+          status: 'ACTIVE',
+          user: { isActive: true },
+        },
+        select: { userId: true },
+      },
+    },
+  })
 
+  let usersProcessed = 0
   let totalCreated = 0
-  for (const user of users) {
-    const res = await syncUserAlerts(user.id, candidates)
-    totalCreated += res.created
+
+  for (const tenant of tenants) {
+    if (tenant.members.length === 0) continue
+
+    const candidates = await detectAlertCandidates(tenant.id)
+    for (const m of tenant.members) {
+      usersProcessed++
+      const res = await syncUserAlerts(m.userId, candidates, tenant.id)
+      totalCreated += res.created
+    }
   }
 
-  return { usersProcessed: users.length, alertsCreated: totalCreated }
+  return {
+    tenantsProcessed: tenants.length,
+    usersProcessed,
+    alertsCreated: totalCreated,
+  }
 }

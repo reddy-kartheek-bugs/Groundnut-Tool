@@ -28,7 +28,7 @@ export const getPurchaseProfitDetailTool: AIToolDefinition<GetPurchaseProfitDeta
 
     try {
       if (input.purchaseId) {
-        const item = await getPurchaseProfitability(input.purchaseId)
+        const item = await getPurchaseProfitability(input.purchaseId, context.tenantId)
         if (!item) {
           return {
             success: true,

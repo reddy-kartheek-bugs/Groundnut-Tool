@@ -27,7 +27,7 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
 
       // 1. Trace by specific Stock Lot ID
       if (input.stockId) {
-        const lotTrace = await getStockLotTraceability(input.stockId)
+        const lotTrace = await getStockLotTraceability(input.stockId, context.tenantId)
         if (!lotTrace) {
           return {
             success: true,
@@ -107,8 +107,8 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
       let resolvedPurchaseId = input.purchaseId
 
       if (!resolvedPurchaseId && input.processingRunId) {
-        const proc = await db.processing.findUnique({
-          where: { id: input.processingRunId },
+        const proc = await db.processing.findFirst({
+          where: { id: input.processingRunId, tenantId: context.tenantId },
           include: { sourceStock: { select: { sourcePurchaseId: true } } },
         })
         if (proc?.sourceStock?.sourcePurchaseId) {
@@ -117,12 +117,12 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
       }
 
       if (!resolvedPurchaseId && input.saleId) {
-        const sale = await db.sale.findUnique({
-          where: { id: input.saleId },
+        const sale = await db.sale.findFirst({
+          where: { id: input.saleId, tenantId: context.tenantId },
           include: { items: { select: { stockId: true } } },
         })
         if (sale?.items?.[0]?.stockId) {
-          const lot = await getStockLotTraceability(sale.items[0].stockId)
+          const lot = await getStockLotTraceability(sale.items[0].stockId, context.tenantId)
           if (lot?.origin?.purchase?.id) {
             resolvedPurchaseId = lot.origin.purchase.id
           }
@@ -130,7 +130,7 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
       }
 
       if (resolvedPurchaseId) {
-        const trace = await getPurchaseStockTraceability(resolvedPurchaseId)
+        const trace = await getPurchaseStockTraceability(resolvedPurchaseId, context.tenantId)
         if (!trace) {
           return {
             success: true,
@@ -223,6 +223,7 @@ export const getStockTraceabilityTool: AIToolDefinition<GetStockTraceabilityInpu
 
       // If no specific ID, find latest purchases or stock lots with gaps / traceability
       const recentPurchases = await db.purchase.findMany({
+        where: { tenantId: context.tenantId },
         take: 5,
         orderBy: { purchaseDate: 'desc' },
         select: {
