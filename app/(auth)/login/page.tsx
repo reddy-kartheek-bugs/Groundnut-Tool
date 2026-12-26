@@ -1,14 +1,25 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { loginAction } from '@/modules/auth/actions'
-import { Lock, Mail, Store } from 'lucide-react'
+import { KeyRound, Lock, Mail, Store } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import LanguageSwitcher from '@/components/language-switcher'
 
+const SHOW_DEMO_CREDENTIALS = process.env.NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS !== 'false'
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || 'admin@groundnut.com'
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || 'admin123'
+
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(loginAction, null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const { t } = useTranslation()
+
+  const handleFillDemo = () => {
+    setEmail(DEMO_EMAIL)
+    setPassword(DEMO_PASSWORD)
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F4EA] text-[#283128] flex flex-col justify-center items-center px-4 py-8 relative">
@@ -49,6 +60,8 @@ export default function LoginPage() {
               <input
                 type="email"
                 name="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
                 placeholder="name@business.com"
@@ -72,6 +85,8 @@ export default function LoginPage() {
               <input
                 type="password"
                 name="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
                 placeholder="••••••••"
@@ -102,6 +117,44 @@ export default function LoginPage() {
             )}
           </button>
         </form>
+
+        {/* Temporary Demo Credentials Card */}
+        {SHOW_DEMO_CREDENTIALS && (
+          <div className="mt-6 p-4 rounded-xl bg-[#F7F4EA] border border-[#DDD8C9] space-y-3">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 p-1.5 rounded-lg bg-[#C8943D]/15 text-[#8A5A32] shrink-0">
+                <KeyRound className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#283128] uppercase tracking-wider">
+                  {t.common.demoAccessTitle}
+                </p>
+                <p className="text-xs text-[#65705F] mt-0.5 leading-relaxed">
+                  {t.common.demoAccessSubtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs bg-[#FFFDF7] border border-[#DDD8C9] rounded-lg p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#65705F]">{t.common.demoEmailLabel}</span>
+                <code className="font-mono font-semibold text-[#283128] select-all">{DEMO_EMAIL}</code>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#65705F]">{t.common.demoPasswordLabel}</span>
+                <code className="font-mono font-semibold text-[#283128] select-all">{DEMO_PASSWORD}</code>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFillDemo}
+              className="w-full py-2.5 px-3 bg-[#FFFDF7] hover:bg-[#DDD8C9]/40 border border-[#DDD8C9] text-[#3F6B3A] font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+            >
+              {t.common.fillDemoCredentials}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

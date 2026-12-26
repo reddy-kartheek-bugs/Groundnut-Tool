@@ -109,5 +109,10 @@ export const common = {
   loggingIn: 'સાઇન ઇન થઈ રહ્યું છે...',
   groundnutPlatformSubtitle: 'મગફળી ટ્રેડિંગ અને ઑપરેશન્સ પ્લેટફોર્મ',
   loginErrorPrefix: 'ભૂલ:',
+  demoAccessTitle: 'કામચલાઉ ડેમો વિગતો',
+  demoAccessSubtitle: 'નમૂના ડેમો ખાતું — સાઇન ઇન કરીને ઍપ જોવા માટે નીચેની વિગતો વાપરો.',
+  fillDemoCredentials: 'ડેમો વિગતો ભરો',
+  demoEmailLabel: 'ઇમેઇલ',
+  demoPasswordLabel: 'પાસવર્ડ',
 }
 

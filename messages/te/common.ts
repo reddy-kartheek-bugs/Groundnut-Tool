@@ -109,4 +109,9 @@ export const common = {
   loggingIn: 'లాగిన్ అవుతోంది...',
   groundnutPlatformSubtitle: 'వేరుశెనగ వ్యాపార & నిర్వహణ వేదిక',
   loginErrorPrefix: 'లోపం:',
+  demoAccessTitle: 'తాత్కాలిక డెమో వివరాలు',
+  demoAccessSubtitle: 'నమూనా డెమో ఖాతా — సైన్ ఇన్ చేసి యాప్‌ను చూడటానికి ఈ వివరాలను ఉపయోగించండి.',
+  fillDemoCredentials: 'డెమో వివరాలు నింపండి',
+  demoEmailLabel: 'ఈమెయిల్',
+  demoPasswordLabel: 'పాస్‌వర్ಡ್',
 }

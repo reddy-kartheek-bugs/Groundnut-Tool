@@ -109,4 +109,9 @@ export const common = {
   loggingIn: 'Logging in...',
   groundnutPlatformSubtitle: 'Groundnut Trading & Operations Platform',
   loginErrorPrefix: 'Error:',
+  demoAccessTitle: 'Temporary Demo Credentials',
+  demoAccessSubtitle: 'Synthetic demo workspace — use these details to sign in and explore.',
+  fillDemoCredentials: 'Fill Demo Credentials',
+  demoEmailLabel: 'Email',
+  demoPasswordLabel: 'Password',
 }

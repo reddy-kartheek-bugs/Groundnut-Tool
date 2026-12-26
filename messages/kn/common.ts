@@ -109,5 +109,10 @@ export const common = {
   loggingIn: 'ಲಾಗಿನ್ ಆಗುತ್ತಿದೆ...',
   groundnutPlatformSubtitle: 'ಕಡಲೆಕಾಯಿ ವ್ಯಾಪಾರ ಮತ್ತು ಕಾರ್ಯಾಚರಣೆ ವೇದಿಕೆ',
   loginErrorPrefix: 'ದೋಷ:',
+  demoAccessTitle: 'ತಾತ್ಕಾಲಿಕ ಡೆಮೊ ವಿವರಗಳು',
+  demoAccessSubtitle: 'ಮಾದರಿ ಡೆಮೊ ಖಾತೆ — ಸೈನ್ ಇನ್ ಮಾಡಿ ಆ್ಯಪ್ ನೋಡಲು ಈ ವಿವರಗಳನ್ನು ಬಳಸಿ.',
+  fillDemoCredentials: 'ಡೆಮೊ ವಿವರಗಳನ್ನು ತುಂಬಿರಿ',
+  demoEmailLabel: 'ಇಮೇಲ್',
+  demoPasswordLabel: 'ಪಾಸ್‌ವರ್ಡ್',
 }
 
